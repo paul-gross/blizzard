@@ -38,7 +38,6 @@ from winter_fleet.hub.auth.memberships import (
 )
 from winter_fleet.hub.auth.models import Identity, ResolvedIdentity
 from winter_fleet.hub.auth.users import IReadUserRepository
-from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.tenancy import TenantId
 from winter_fleet.wire.user import MemberRoleRequest, MemberView, UserIdentityView
 
@@ -71,30 +70,24 @@ def identity_views(identities: list[Identity]) -> list[UserIdentityView]:
 def change_membership(
     users: IReadUserRepository,
     members: TenantMembers,
-    events: EventBroker,
     actor: ResolvedIdentity,
     user_id: str,
     to_role: Role | None,
 ) -> Member:
     """Move ``user_id`` to ``to_role`` (``None`` revokes) in the actor's tenant, answering each refusal: ``404`` for a
     user that does not exist or is no member, alike; ``422`` for a role no membership holds; ``403`` for changing your
-    own role; ``409`` for the tenant's last admin. A revocation ends the user's open event streams in the tenant."""
+    own role; ``409`` for the tenant's last admin."""
     subject = users.get(user_id)
     if subject is None:
         raise _unknown(NotAMember(user_id))
     try:
-        member = members.change(actor=actor, subject=members.member(subject, tenant=tenant_of(actor)), to_role=to_role)
+        return members.change(actor=actor, subject=members.member(subject, tenant=tenant_of(actor)), to_role=to_role)
     except NotAMember as exc:
         raise _unknown(exc) from exc
     except MembershipChangeRefused as exc:
         raise ProblemHTTPException(partial(problems_admin.membership_change_refused_problem, str(exc))) from exc
     except LastAdminKept as exc:
         raise ProblemHTTPException(partial(problems_admin.last_admin_kept_problem, str(exc))) from exc
-    if member.role is None:
-        # The revocation has committed: the user's open event streams in the tenant end. Every membership role
-        # holds the stream's permission, so a role change ends none.
-        events.end_subscriber(user_id)
-    return member
 
 
 def refuse_membership_role(request: Request, exc: Exception) -> JSONResponse:
@@ -146,14 +139,13 @@ def grant_membership(
     users: FromDishka[IReadUserRepository],
     members_of: FromDishka[TenantMembers],
     identity_reads: FromDishka[IReadIdentityRepository],
-    events: FromDishka[EventBroker],
     actor: _Granter,
 ) -> MemberView:
     """Grant ``user_id`` ``role`` in the request's tenant, or change the role they hold there. A role equal to the one
     in force writes nothing. Refused: a user that does not exist or — without ``membership:grant-any`` — is no member
     (``404``, alike), a role that is no membership role (``422``, after the user is found), your own role (``403``),
     and demoting the tenant's last admin (``409``)."""
-    member = change_membership(users, members_of, events, actor, user_id, body.role)
+    member = change_membership(users, members_of, actor, user_id, body.role)
     return _member_view(
         member,
         identities=identity_reads.list_for_user(user_id),
@@ -168,11 +160,10 @@ def revoke_membership(
     user_id: str,
     users: FromDishka[IReadUserRepository],
     members_of: FromDishka[TenantMembers],
-    events: FromDishka[EventBroker],
     actor: _Granter,
 ) -> Response:
     """Revoke ``user_id``'s membership in the request's tenant. Refused as a grant is: a user that is no member
     (``404``, unless the actor holds ``membership:grant-any``, for whom it writes nothing), your own (``403``), and the
     tenant's last admin (``409``)."""
-    change_membership(users, members_of, events, actor, user_id, None)
+    change_membership(users, members_of, actor, user_id, None)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

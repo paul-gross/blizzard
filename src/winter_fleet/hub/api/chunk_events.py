@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.hub_event_types import ChunkChangeCause
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader, ChunkFrameState
 from winter_fleet.hub.delivery.flow_driver import ITurnRunner
@@ -88,11 +89,14 @@ class ChunkChanged:
         by: str | None = None,
         key: str | None = None,
         reason: str | None = None,
+        dependents: bool = True,
     ) -> ChunkFacts:
         """`publish`'s sibling for a caller already holding the post-write state — loaded through
         :meth:`ChunkFrameLoader.state` or, for a batch, once for every touched chunk through
-        :meth:`ChunkFrameLoader.states`."""
-        return self.frames.publish(
+        :meth:`ChunkFrameLoader.states`. When the write met or unmet the dependencies of the chunks waiting on
+        this one, each of them is published too, unless ``dependents`` is false: a write publishing several frames
+        for one move announces them once."""
+        facts = self.frames.publish(
             self.chunk_id,
             state,
             prev_status=self.prev_status,
@@ -102,6 +106,10 @@ class ChunkChanged:
             key=key,
             reason=reason,
         )
+        now = status if status is not None else state.facts.status().value
+        if dependents and (self.prev_status == ChunkStatus.DONE) != (now == ChunkStatus.DONE):
+            self.frames.publish_dependents(self.chunk_id)
+        return facts
 
 
 @dataclass(frozen=True)
@@ -124,8 +132,8 @@ class AnnouncedTurns:
         if before is not None:
             frames = new_keyed_frames(before, state.facts)
             if frames:
-                for key, cause in frames:
-                    change.publish_from(state, cause=cause, key=key)
+                for index, (key, cause) in enumerate(frames, start=1):
+                    change.publish_from(state, cause=cause, key=key, dependents=index == len(frames))
                 return
         moved = before is None or len(state.facts.transitions) != len(before.transitions)
         if moved or state.facts.status().value != change.prev_status:
@@ -157,4 +165,4 @@ def announce_minted(frames: ChunkFrameLoader, events: EventBroker, minted: Minte
     and the queue's change, since the chunk joins a list."""
     chunk_id = minted.chunk.chunk_id
     ChunkChanged.of(frames, chunk_id, prev_status=None).publish(cause="minted", key=f"chunks:{chunk_id}")
-    events.publish_queue_changed()
+    events.publish_queue_changed([minted.chunk.project_id])

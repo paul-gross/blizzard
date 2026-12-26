@@ -6,8 +6,9 @@ submission re-reads the chunk's standing on the token its chunk's lock returned,
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Collection, Generator, Sequence
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -21,6 +22,7 @@ from tests.support.scaffolding import (
     HubHarness,
     RepositorySeed,
     build_hub,
+    default_project,
     default_tenant,
     emitted_events,
     hub_scoped,
@@ -30,15 +32,14 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.hub_event_types import HubEventType
-from winter_fleet.hub.delivery.flow_changes import publish_flow_facts
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.flow_driver import FlowDriver, FlowLineStores
 from winter_fleet.hub.delivery.flow_turn import TurnRunner
 from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from winter_fleet.hub.domain.delivery.ports.flows import IFlowChangePublisher
 from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.forge.budget_notices import BudgetNoticeDrain
 from winter_fleet.hub.open_tenants import OpenTenants
 from winter_fleet.hub.store import schema as s
@@ -125,7 +126,10 @@ def _chunk(hub: HubHarness, *repos: str) -> str:
 
 
 def _frames(hub: HubHarness, *, since: int = 0) -> list[_Fact]:
-    """Every ``flow-changed`` frame published after ``since``, as ``(flow, kind, submission, chunk, outcome)``."""
+    """Every ``flow-changed`` frame published after ``since``, as ``(flow, kind, submission, chunk, outcome)``, each
+    routed to the project its chunk is in."""
+    routed = {e.touches for e in hub.events.replay_since(since) if e.type == HubEventType.FLOW_CHANGED}
+    assert routed <= {frozenset({default_project(hub.engine)})}
     frames = [
         json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == HubEventType.FLOW_CHANGED
     ]
@@ -166,6 +170,22 @@ def test_a_landed_turn_publishes_one_frame_per_flow_fact_it_wrote(tmp_path: Path
         *[("withdrawn", "landed")] * 2,
     ]
     assert _frames(hub) == facts, "one frame per fact, each published in write order"
+
+
+def test_a_turns_frames_read_their_projects_off_the_event_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = _hub(tmp_path)
+    chunk_id = _chunk(hub, _WIDGET)
+    read = ChunkRecordStore.projects_of
+    on_the_loop: list[bool] = []
+
+    def observed(self: ChunkRecordStore, chunk_ids: Collection[str]) -> dict[str, ProjectId]:
+        on_the_loop.append(asyncio._get_running_loop() is not None)
+        return read(self, chunk_ids)
+
+    monkeypatch.setattr(ChunkRecordStore, "projects_of", observed)
+
+    assert hub.turn_outcome(chunk_id) == "landed"
+    assert on_the_loop and not any(on_the_loop)
 
 
 def test_a_lever_publishes_the_withdrawn_fact_of_each_waiting_submission(tmp_path: Path) -> None:
@@ -219,7 +239,7 @@ def test_a_lever_committed_after_the_reconcile_selected_a_visit_leaves_it_unsubm
 
     monkeypatch.setattr(FlowLineReconciler, "submit", lever_then_submit)
     result = hub.default_adapter(FlowLineReconciler).reconcile(0)
-    publish_flow_facts(hub.default_adapter(EventBroker), result.written)
+    hub.default_adapter(FlowAnnouncer).announce(result.written)
 
     assert pulled == [202]
     assert outcomes == [None], "the submit wrote nothing and raised nothing"
@@ -342,7 +362,7 @@ def test_the_sweep_publishes_the_facts_of_a_turn_it_ends_interrupted(tmp_path: P
         tenants=lambda: hub.resolve_hub(OpenTenants).every().keys(),
         lines=lambda tenant: hub.resolve(tenant, FlowLineReconciler),
         turns=lambda tenant: hub.resolve(tenant, TurnRunner),
-        publishers=lambda tenant: hub.resolve(tenant, IFlowChangePublisher),
+        announcers=lambda tenant: hub.resolve(tenant, FlowAnnouncer),
         notices=lambda tenant: hub.resolve(tenant, BudgetNoticeDrain),
     )
     driver = FlowDriver(stores, hub.clock, tick=lambda: 2.0)

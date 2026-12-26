@@ -1001,7 +1001,7 @@ def test_a_raising_tenant_does_not_stop_the_others(world: World) -> None:
         lines=lines,
         turns=world.stores.turns,
         notices=world.stores.notices,
-        publishers=world.stores.publishers,
+        announcers=world.stores.announcers,
     )
     result = FlowDriver(stores, world.hub.clock, tick=lambda: 2.0).tick(stores, world.hub.clock)
 
@@ -1022,7 +1022,7 @@ def test_a_failing_tick_skips_its_cycle_and_never_ends_run(world: World) -> None
         lines=world.lines,
         turns=world.stores.turns,
         notices=world.stores.notices,
-        publishers=world.stores.publishers,
+        announcers=world.stores.announcers,
     )
     driver = FlowDriver(stores, world.hub.clock, tick=lambda: 2.0)
 

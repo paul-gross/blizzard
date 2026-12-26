@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Protocol
 
 from fastapi import Request
 
 from winter_fleet.foundation.events.broker import Event, EventBroker
-from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.roles import collaborator, domain_model
 
 #: Keepalive cadence for an idle connection — shorter than typical proxy idle timeouts.
 DEFAULT_KEEPALIVE_SECONDS = 15.0
@@ -36,6 +37,8 @@ class Cursor:
     last_event_id: int
     from_latest: bool = False
     readable: bool = True
+    #: The id as the client sent it, which may be an event's random cursor; ``None`` when it sent none.
+    sent: str | None = None
 
     @classmethod
     def of(cls, request: Request) -> Cursor:
@@ -53,9 +56,14 @@ class Cursor:
             from_latest = True
         raw = request.headers.get("last-event-id") or params.get("last_event_id")
         try:
-            return cls(int(raw) if raw is not None else 0, from_latest, raw is not None)
+            return cls(int(raw) if raw is not None else 0, from_latest, raw is not None, raw)
         except ValueError:
-            return cls(0, from_latest, False)
+            return cls(0, from_latest, False, raw)
+
+    def by_cursor(self, broker: EventBroker) -> Cursor | None:
+        """This resume point when the client sent the random cursor of an event ``broker`` still holds."""
+        found = broker.id_at(self.sent) if self.sent is not None else None
+        return None if found is None else replace(self, last_event_id=found, readable=True)
 
     def resume_from(self, joined_at: int) -> int:
         """The event id to replay after, and to dedup live events against, for a subscriber that joined when the
@@ -66,13 +74,50 @@ class Cursor:
         return self.last_event_id if self.last_event_id <= joined_at else 0
 
 
+class StreamView(Protocol):
+    """What one subscriber is sent of its broker's events, and how: applied alike to the replay tail and to live
+    events."""
+
+    def resume(self, cursor: Cursor, broker: EventBroker) -> Cursor:
+        """``cursor`` as this subscriber may use it, an id it may not use read as one the ring does not know."""
+        ...
+
+    async def admits(self, event: Event) -> bool:
+        """Whether ``event`` is sent — awaited on the event loop, so it never reads a store there."""
+        ...
+
+    def framed(self, event: Event) -> str:
+        """``event``'s frame as this subscriber reads it."""
+        ...
+
+
+@collaborator
+@dataclass(frozen=True)
+class WholeView:
+    """Every event, or those ``only`` selects, under their numeric ids. Resumes from either kind of id."""
+
+    only: Callable[[Event], Awaitable[bool]] | None = None
+
+    def resume(self, cursor: Cursor, broker: EventBroker) -> Cursor:
+        return cursor.by_cursor(broker) or cursor
+
+    async def admits(self, event: Event) -> bool:
+        return True if self.only is None else await self.only(event)
+
+    def framed(self, event: Event) -> str:
+        return event.framed()
+
+
+async def _whole() -> StreamView:
+    return WholeView()
+
+
 @dataclass(frozen=True)
 class Stream:
     """One subscriber's live connection — its broker, its request, its resume cursor,
     its daemon's reserved open-of-stream comment, and (optionally) the shutdown signal
-    and keepalive interval it races its live wait against, the predicate selecting which
-    events it is sent, and the principal it is opened for. Without ``admits`` every event is
-    sent."""
+    and keepalive interval it races its live wait against, how its view of the events is settled,
+    and the principal it is opened for. Without ``settle`` every event is sent."""
 
     broker: EventBroker | None
     request: Request
@@ -80,13 +125,15 @@ class Stream:
     reserved_comment: str
     shutdown: asyncio.Event | None = None
     keepalive_seconds: float = DEFAULT_KEEPALIVE_SECONDS
-    #: Whether an event is sent to this subscriber — awaited on the event loop, so it never reads a store
-    #: there. Applied alike to the replay tail and to live events; a refused event is skipped.
-    admits: Callable[[Event], Awaitable[bool]] | None = None
+    #: Reads what this subscriber may be sent, awaited once its subscription is registered — so a change that ends the
+    #: principal's streams is either read here or ends this one. ``None`` when it may be sent nothing: the stream ends.
+    settle: Callable[[], Awaitable[StreamView | None]] = _whole
     #: The principal the subscription is opened for, so its broker can end that principal's streams.
     owner: str | None = None
     #: The session the subscription is opened under, so its broker can end that session's streams alone.
     session: str | None = None
+    #: The automation identity the principal acts as.
+    identity: str | None = None
 
     async def frames(self) -> AsyncIterator[bytes]:
         """Yield the reserved comment, the buffered replay tail, then live events until the broker closes.
@@ -102,15 +149,18 @@ class Stream:
             return
 
         shutdown = self.shutdown if self.shutdown is not None else asyncio.Event()
-        sub = broker.subscribe(self.owner, self.session)
-        # One value, taken against the mark recorded at registration, shared by the replay and the dedup below.
-        resume_from = self.cursor.resume_from(sub.joined_at)
-        last_sent = resume_from
+        sub = broker.subscribe(self.owner, self.session, identity=self.identity)
         try:
+            view = await self.settle()
             yield self.reserved_comment.encode()
+            if view is None:
+                return
+            # One value, taken against the mark recorded at registration, shared by the replay and the dedup below.
+            resume_from = view.resume(self.cursor, broker).resume_from(sub.joined_at)
+            last_sent = resume_from
             for event in broker.replay_since(resume_from):
-                if await self._admits(event):
-                    yield event.framed().encode()
+                if await view.admits(event):
+                    yield view.framed(event).encode()
                 last_sent = event.id
             while True:
                 if await self.request.is_disconnected():
@@ -139,16 +189,13 @@ class Stream:
                 for event in events:
                     if event.id <= last_sent:
                         continue  # already emitted in the replay tail (dedup at the seam)
-                    if await self._admits(event):
-                        yield event.framed().encode()
+                    if await view.admits(event):
+                        yield view.framed(event).encode()
                     last_sent = event.id
                 if ended:
                     return
         finally:
             broker.unsubscribe(sub)
-
-    async def _admits(self, event: Event) -> bool:
-        return True if self.admits is None else await self.admits(event)
 
 
 def _queued(queue: asyncio.Queue[Event]) -> list[Event]:

@@ -28,6 +28,7 @@ from winter_fleet.foundation.sign_in_refusal import SignInRefusal
 from winter_fleet.hub.auth import hub_admins, memberships
 from winter_fleet.hub.auth.auth_state import IWriteAuthStateRepository
 from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.grants import IReachListener
 from winter_fleet.hub.auth.hashing import SessionId
 from winter_fleet.hub.auth.hub_admins import HubAdminFact, IReadHubAdminRepository
 from winter_fleet.hub.auth.identities import IWriteIdentityRepository
@@ -160,6 +161,7 @@ class AuthService:
         invitations: InvitationWriters,
         idle_ttl: Callable[[], timedelta],
         absolute_max_age: Callable[[], timedelta],
+        reach: IReachListener,
         touch_granularity: timedelta = TOUCH_GRANULARITY,
     ) -> None:
         self._users = users
@@ -175,6 +177,7 @@ class AuthService:
         self._invitations = invitations
         self._idle_ttl = idle_ttl
         self._absolute_max_age = absolute_max_age
+        self._reach = reach
         self._touch_granularity = touch_granularity
 
     def touch_session(self, session: Session, *, tenant: TenantId | None) -> ResolvedIdentity | None:
@@ -559,6 +562,7 @@ class AuthService:
         if not _claimable(self._superuser_bootstrap.get(), vouched):
             return user
         now = self._clock.now()
+        granted_in: TenantId | None = None
         with self._transactions.begin() as writes:
             target = writes.bootstrap.get()
             if target is None or not _claimable(target, vouched):
@@ -569,6 +573,7 @@ class AuthService:
                 writes.hub_admins.record(HubAdminFact(user.user_id, True, now, hub_admins.SET_BY_BOOTSTRAP))
             tenant = writes.memberships.only_tenant()
             if tenant is not None and writes.memberships.admin_count(tenant) == 0:
+                granted_in = tenant
                 from_role = writes.memberships.role_in(tenant, user.user_id)
                 record_membership(
                     writes, MembershipFact(tenant, user.user_id, Role.ADMIN, now, memberships.SET_BY_BOOTSTRAP)
@@ -581,6 +586,8 @@ class AuthService:
                     to_role=Role.ADMIN,
                     into=writes.auth_facts,
                 )
+        if granted_in is not None:
+            self._reach.reach_changed(granted_in, user.user_id)
         _log.info("superuser claimed", user_id=user.user_id, email=email)
         return user
 
