@@ -7,6 +7,7 @@ mod access;
 #[cfg(test)]
 mod authority_tests;
 mod automation;
+mod caller;
 mod checks;
 mod connections;
 mod diagnostics;
@@ -24,6 +25,8 @@ mod settings;
 mod status;
 mod submit;
 mod view;
+use caller::Caller;
+use sessions::Sessions;
 fn main() -> ExitCode {
     // SAFETY: no runtime or threads have been started.
     unsafe {
@@ -40,20 +43,36 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
     if i.given("by") && i.command() != "finding supersede" {
         eprintln!("warning: --by is deprecated and ignored; the hub records the signed-in caller");
     }
+    let caller = Caller::of(i)?;
+    let tenant = i.arg("tenant").filter(|s| !s.is_empty());
     let base = i
         .arg("hub-url")
         .filter(|s| !s.is_empty())
         .or_else(|| i.var(setting_names::HUB_URL.name))
         .unwrap_or("http://127.0.0.1:8421")
         .trim_end_matches('/');
-    let sessions = sessions::Sessions::new(i, base);
+    let (base, tenant, sessions, bearer) = match &caller {
+        Caller::Person => {
+            let sessions = Sessions::new(i, base);
+            let bearer = sessions.bearer();
+            (base, tenant, sessions, bearer)
+        }
+        Caller::Fleet(None) => (base, tenant, Sessions::closed(base), None),
+        Caller::Fleet(Some(given)) => (
+            given.hub,
+            // A command that takes no tenant still names none.
+            i.arg("tenant").and(given.tenant),
+            Sessions::closed(given.hub),
+            Some(given.bearer()),
+        ),
+    };
     let client = Client::new(
         api::contract(),
         i.command(),
         base,
         Authority::Hub {
-            tenant: i.arg("tenant").filter(|s| !s.is_empty()).map(str::to_owned),
-            bearer: sessions.bearer(),
+            tenant: tenant.map(str::to_owned),
+            bearer,
         },
         i.parent.clone(),
     )?;
@@ -83,10 +102,13 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
         "direct_work" => direct_work::run(i, &client.port()?),
         area => unreachable!("unknown Hub command area {area}"),
     };
-    result.map_err(|e| refuse(client, e))
+    result.map_err(|e| refuse(client, &caller, e))
 }
-fn refuse(client: Client, e: Failure) -> Failure {
+fn refuse(client: Client, caller: &Caller, e: Failure) -> Failure {
     let Failure::Refusal(p) = &e else { return e };
+    if p.status == 401 && matches!(caller, Caller::Fleet(_)) {
+        return Failure::local("this step has no access to the hub");
+    }
     let mut lines = Vec::new();
     match p.kind.as_str() {
         "tenant-required" | "tenant-not-found" => {

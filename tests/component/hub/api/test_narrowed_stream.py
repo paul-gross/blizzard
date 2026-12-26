@@ -38,6 +38,7 @@ from winter_fleet.foundation.hub_event_types import FlowChangeKind, HubEventType
 from winter_fleet.hub.auth.hashing import SessionId
 from winter_fleet.hub.auth.memberships import TenantMembers
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import EVERY_VERB
 from winter_fleet.hub.auth.service import AuthService
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.config import AUTH_MODE_OAUTH
@@ -439,4 +440,5 @@ def _acting(user_id: str) -> ResolvedIdentity:
         role=Role.ADMIN,
         permissions=frozenset(),
         hub_admin=False,
+        reach=EVERY_VERB,
     )

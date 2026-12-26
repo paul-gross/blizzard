@@ -17,6 +17,7 @@ from tests.support.scaffolding import (
     hub_store_connections,
     ingest,
     pointer_token,
+    rebuilt_default_service,
     resolve_default_tenant_with,
     seed_runner,
     seed_work_item,
@@ -27,12 +28,14 @@ from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepositor
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener
 from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from winter_fleet.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
 from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.store.narrowed_wiring import NarrowedReadsOpener
 from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
 from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
-from winter_fleet.hub.work_sources.source import IWorkSourceRegistry, WorkItem
+from winter_fleet.hub.work_sources.source import WorkItem
 
 
 def _chunk(hub: Any, source: str, ref: str) -> str:
@@ -179,7 +182,8 @@ def test_store_backed_labels_cost_the_same_at_two_and_eight_pointers(
             build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name, title="t")),
             built_in=built_in,
         )
-        resolve_default_tenant_with(hub, monkeypatch, {IWorkSourceRegistry: registry})
+        opener = rebuilt_default_service(hub, NarrowedReadsOpener, sources=registry)
+        resolve_default_tenant_with(hub, monkeypatch, {INarrowedReadsOpener: opener})
         return hub, chunk_id
 
     small, small_id = seeded(tmp_path / "small", 2)
