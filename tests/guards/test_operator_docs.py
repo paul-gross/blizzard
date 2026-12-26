@@ -289,6 +289,7 @@ _NOT_KNOBS = {
         "mode",
         "forbidden_shell_fields",
         "mark",
+        "acts_on_hub",
     },
 }
 _NODE_NAMES = {

@@ -12,6 +12,7 @@ from typing import Annotated
 from pydantic import BaseModel
 
 from winter_fleet.foundation.artifacts import ArtifactKind, ArtifactScope
+from winter_fleet.foundation.flags import FlagGuarded
 from winter_fleet.foundation.node_steps import ApplyOutcome, Executor, JudgedBy, RunnerMode, SessionMode
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.wire.base import WireModel
@@ -111,6 +112,8 @@ class NodeConfig(WireModel):
     retries_max: int | None = None
     # Nudges per attempt for unmet ``produces:``; ``None`` leaves it to the runner's setting.
     nudges: int | None = None
+    # Whether this node's agent acts on the hub.
+    acts_on_hub: Annotated[bool, FlagGuarded("agent-access")] = False
     choices: list[EnvelopeChoice] = []
 
 

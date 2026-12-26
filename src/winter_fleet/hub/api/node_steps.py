@@ -5,6 +5,7 @@ onto the wire."""
 from __future__ import annotations
 
 from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.flags import Flags, without_off_fields
 from winter_fleet.foundation.node_steps import ApplyOutcome
 from winter_fleet.hub.domain.execution.envelope import CarriedArtifact, Envelope
 from winter_fleet.hub.domain.execution.submissions import CheckOutcome, Completion, CompletionArtifact, GateSubmission
@@ -69,14 +70,15 @@ def _artifacts(artifacts: list[SubmittedArtifact]) -> tuple[CompletionArtifact, 
     )
 
 
-def apply_response(outcome: ApplyOutcome, *, detail: str | None, envelope: Envelope | None = None) -> ApplyResponse:
-    return ApplyResponse(
-        outcome=outcome, next_envelope=node_envelope(envelope) if envelope is not None else None, detail=detail
-    )
+def apply_response(
+    outcome: ApplyOutcome, *, detail: str | None, next_envelope: NodeEnvelope | None = None
+) -> ApplyResponse:
+    return ApplyResponse(outcome=outcome, next_envelope=next_envelope, detail=detail)
 
 
-def node_envelope(envelope: Envelope) -> NodeEnvelope:
-    return NodeEnvelope(
+def node_envelope(envelope: Envelope, flags: Flags) -> NodeEnvelope:
+    """The envelope as a runner is served it, each field whose flag is off at its default."""
+    served = NodeEnvelope(
         chunk_id=envelope.chunk.chunk_id,
         graph_id=envelope.chunk.graph_id,
         graph_name=envelope.graph.name,
@@ -90,6 +92,7 @@ def node_envelope(envelope: Envelope) -> NodeEnvelope:
             GraphArtifact(name=a.name, kind=ArtifactKind.ASSET, content=a.content) for a in envelope.graph.artifacts
         ],
     )
+    return without_off_fields(served, flags)
 
 
 def carried_artifacts(artifacts: list[CarriedArtifact]) -> list[EnvelopeArtifact]:
@@ -139,6 +142,7 @@ def _node_config(envelope: Envelope) -> NodeConfig:
         produces=[ProducesEntry(name=p.name, kind=p.kind) for p in node.produces],
         retries_max=node.retries_max,
         nudges=node.nudges,
+        acts_on_hub=node.acts_on_hub,
         choices=[
             EnvelopeChoice(name=c.name, description=c.description, requires_checks=c.requires_checks)
             for c in node.choices

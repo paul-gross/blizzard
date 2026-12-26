@@ -134,6 +134,7 @@ class Validator:
                 node, catalogue=self.catalogue, node_names=self.node_names, session_names=self.session_names
             )
             self.errors.extend(check.errors)
+        self.errors.extend(SessionSharing.of(self.doc).errors)
         self.warnings.extend(Reachability.of(self.doc).warnings)
 
     def _check_reserved_names(self) -> None:
@@ -262,6 +263,7 @@ class NodeCheck:
         self._check_ci_reruns()
         self._check_time_limit()
         self._check_nudges()
+        self._check_acts_on_hub()
         self._check_retired_keys()
 
     def _check_nudges(self) -> None:
@@ -272,6 +274,16 @@ class NodeCheck:
             self.errors.append(f"hub node `{node.name}`: `nudges` is only legal on runner nodes")
         elif not 0 <= node.nudges <= _MAX_STORED_INTEGER:
             self.errors.append(f"node `{node.name}`: `nudges` must be from 0 to {_MAX_STORED_INTEGER}")
+
+    def _check_acts_on_hub(self) -> None:
+        # A shell node's is refused with its other forbidden keys.
+        node = self.node
+        if not node.acts_on_hub:
+            return
+        if node.executor is Executor.HUB:
+            self.errors.append(f"hub node `{node.name}`: `acts_on_hub` is only legal on a runner node in agent mode")
+        elif node.is_gate():
+            self.errors.append(f"node `{node.name}`: `acts_on_hub` is not legal on a human-judged (gate) node")
 
     def _check_shell(self) -> None:
         node = self.node
@@ -608,6 +620,92 @@ class Reachability:
                     continue
                 stack.append(target)
         return seen
+
+
+@domain_model
+@dataclass(frozen=True)
+class SessionSharing:
+    """The pairs of nodes one session can pass between, held to agreeing on ``acts_on_hub``.
+
+    Only direct pairs are needed: every node along a chain of resumes has a value of its own, so a chain
+    joining two nodes that differ holds a direct pair that differs."""
+
+    nodes: dict[str, NodeDoc]
+    #: Each pair in definition order, to how its session passes.
+    pairs: dict[tuple[str, str], str]
+
+    @classmethod
+    def of(cls, doc: GraphDoc) -> SessionSharing:
+        nodes = {node.name: node for node in doc.nodes if node.runs_agent()}
+        order = {name: position for position, name in enumerate(nodes)}
+        pairs: dict[tuple[str, str], str] = {}
+
+        def share(one: str, other: str, how: str) -> None:
+            first, second = sorted((one, other), key=order.__getitem__)
+            if first != second:
+                pairs.setdefault((first, second), how)
+
+        pools: dict[str, list[str]] = {}
+        arrivals = _session_arrivals(doc, nodes)
+        for name, node in nodes.items():
+            source = node.session_source
+            if node.session_malformed:
+                continue
+            if source is not None and source in doc.sessions:
+                for member in pools.setdefault(source, []):
+                    share(member, name, f"both use the declared session `{source}`")
+                pools[source].append(name)
+            elif node.session is SessionMode.FRESH:
+                continue
+            elif source is None:
+                for earlier in arrivals[name]:
+                    share(earlier, name, f"`{name}` resumes the chunk's latest session, which `{earlier}` can leave")
+            elif source in nodes:
+                share(source, name, f"`{name}` resumes `{source}`")
+        return cls(nodes, pairs)
+
+    @property
+    def errors(self) -> list[str]:  # ast-grep-ignore: bzh:property-delegates
+        errors: list[str] = []
+        for (first, second), how in self.pairs.items():
+            if self.nodes[first].acts_on_hub == self.nodes[second].acts_on_hub:
+                continue
+            acting, other = (first, second) if self.nodes[first].acts_on_hub else (second, first)
+            errors.append(
+                f"node `{acting}` sets `acts_on_hub` and can share a session with node `{other}`, which does not: "
+                f"{how} — give them separate sessions"
+            )
+        return errors
+
+
+def _session_arrivals(doc: GraphDoc, agents: Collection[str]) -> dict[str, list[str]]:
+    """For each node, the agent nodes whose session can be the chunk's latest on arrival: those with a path to it
+    through only nodes that run no agent, and so leave no session of their own."""
+    targets = Reachability.of(doc).edges
+    arrivals: dict[str, list[str]] = {name: [] for name in targets}
+    for agent in agents:
+        seen: set[str] = set()
+        stack = list(targets[agent])
+        while stack:
+            current = stack.pop()
+            if current in seen or current not in targets:
+                continue
+            seen.add(current)
+            arrivals[current].append(agent)
+            if current not in agents:
+                stack.extend(targets[current])
+    return arrivals
+
+
+def acts_on_hub_warnings(doc: GraphDoc, *, agent_access: bool) -> list[str]:
+    """A warning naming every node that acts on the hub while the flag that gives it access is off."""
+    names = [f"`{node.name}`" for node in doc.nodes if node.acts_on_hub]
+    if agent_access or not names:
+        return []
+    return [
+        f"`acts_on_hub` has no effect yet on {', '.join(names)}: the `agent-access` flag is off, so each runs as a "
+        f"node that does not act on the hub"
+    ]
 
 
 def cross_graph_warnings(graph: Graph, *, enabled_names: Collection[str]) -> list[str]:
