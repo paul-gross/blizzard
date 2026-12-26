@@ -20,7 +20,7 @@ from **human in the loop** to **human on the loop**, one gate at a time.
 Winter Fleet is pre-1.0. It is built on its own fleet every day, and a minor release may still carry a breaking change,
 as [versioning](./docs/versioning.md) explains.
 
-📚 **Documentation:** <https://paul-gross.github.io/winter-docs/fleet/>
+📚 **Documentation:** <https://winter.c5xlabs.com/docs/fleet/>
 
 ## ✨ Features
 
