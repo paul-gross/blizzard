@@ -267,6 +267,7 @@ class _RecordingLauncher:
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None = None,
         defer_disarm: bool = False,
     ) -> LaunchedProcess:
         self.envs.append(env.variables)

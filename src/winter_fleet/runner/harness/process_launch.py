@@ -43,11 +43,11 @@ class IProcessLauncher(Protocol):
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None = None,
         defer_disarm: bool = False,
     ) -> LaunchedProcess:
         """Start ``argv`` under its own process group and a parent-death signal, with the worker profile ``env``.
-        A ``cwd`` of ``None`` inherits the launcher's own; stdin is always ``/dev/null``, never the launcher's own,
-        so a child that drains stdin before its turn sees EOF at once.
+        A ``cwd`` of ``None`` inherits the launcher's own; stdin receives UTF-8 text or defaults to ``/dev/null``.
         Raises ``OSError`` on a launch failure — each adapter translates it into its own
         ``HarnessSpawnError``. ``defer_disarm=True`` holds the real binary's ``exec()``
         behind a trampoline until the returned handle's ``confirm_durable()`` is called."""

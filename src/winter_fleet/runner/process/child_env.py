@@ -10,11 +10,12 @@ import os
 import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.setting_names import HUB_TOKEN_PREFIX, RUNNER_HOST_TOKEN
 from winter_fleet.foundation.worker_identity import IDENTITY_VARIABLES
 
 _log = get_logger("winter_fleet.runner.process")
@@ -183,6 +184,31 @@ class AllowlistedEnv:
         """The worker profile: the tool profile plus the worker-only layer, the configured shell, and the per-spawn
         ``identity`` a worker reads to reach its runner."""
         return worker_profile(self.tool(), self.worker_overlay(env_file_text), self.shell, identity)
+
+    def sentinel(
+        self, env_file_text: IEnvFileText, *, sign_in_env: Sequence[str], sentinel_env: Sequence[str]
+    ) -> ChildEnv:
+        """Resolve worker sources in precedence order, admitting only session credentials and configured names."""
+        reserved = {
+            "WH_TOKEN",
+            "BZ_HUB_TOKEN",
+            "WR_HUB_TOKEN",
+            RUNNER_HOST_TOKEN.name,
+            RUNNER_HOST_TOKEN.legacy,
+            "WR_SENTINEL_SOCKET",
+            "WR_SENTINEL_SECRET",
+            *IDENTITY_VARIABLES,
+        }
+        allowed = (set(sign_in_env) | set(sentinel_env)) - reserved
+        base = replace(self, passthrough=()).tool()
+        resolved = {**self.variables, **self.worker_overlay(env_file_text)}
+        return base.adding(
+            {
+                name: value
+                for name, value in resolved.items()
+                if name in allowed and not name.startswith((HUB_TOKEN_PREFIX.name, HUB_TOKEN_PREFIX.legacy))
+            }
+        )
 
     def worker_overlay(self, env_file_text: IEnvFileText) -> dict[str, str]:
         """The worker-only layer — ``env_file``'s values, then ``values`` over them — which no tool child takes.

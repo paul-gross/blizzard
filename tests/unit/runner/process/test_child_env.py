@@ -53,3 +53,38 @@ def test_a_worker_env_carries_the_configured_shell(monkeypatch: pytest.MonkeyPat
 
 def test_the_tool_profile_carries_no_worker_shell() -> None:
     assert "CLAUDE_CODE_SHELL" not in AllowlistedEnv.of(()).tool().variables
+
+
+def test_sentinel_filters_every_worker_source_and_never_admits_hub_or_server_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class File:
+        def read(self, path: str) -> str:
+            return "FILE_ONLY=excluded\nPROVIDER=file\nLOGIN=file\nREGION=file"
+
+    secrets = (
+        "WH_TOKEN",
+        "WR_HUB_TOKEN_ONE",
+        "BZ_HUB_TOKEN_ONE",
+        "WR_HOST_TOKEN",
+        "WR_LEASE_TOKEN",
+        "WR_SENTINEL_SOCKET",
+        "WR_SENTINEL_SECRET",
+    )
+    for name in (*secrets, "LOGIN", "REGION", "PASSED_ONLY", "CONFIG_DIR"):
+        monkeypatch.setenv(name, "daemon")
+    profile = AllowlistedEnv.of(
+        (*secrets, "LOGIN", "REGION", "PASSED_ONLY", "CONFIG_DIR"),
+        values={"LOGIN": "inline", "INLINE_ONLY": "excluded"},
+        env_file="/worker.env",
+    )
+    session = profile.sentinel(
+        File(), sign_in_env=("LOGIN", "CONFIG_DIR"), sentinel_env=("PROVIDER", "REGION", *secrets)
+    )
+    assert session.variables == {
+        **AllowlistedEnv.of(()).variables,
+        "LOGIN": "inline",
+        "CONFIG_DIR": "daemon",
+        "REGION": "file",
+        "PROVIDER": "file",
+    }
