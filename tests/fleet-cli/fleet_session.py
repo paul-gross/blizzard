@@ -115,6 +115,7 @@ class FleetSession(unittest.TestCase):
         ):
             self.peer.invoke(command, SIGN_IN, stdin="from stdin\n", code=1)
             _, _, body, headers = self.peer.calls[0]
+            assert isinstance(body, dict)
             self.assertEqual(body[field], "from stdin\n")
             self.assertEqual(headers["X-Winter-Call"], "call_test")
             self.assertEqual(headers["Authorization"], f"Bearer {TOKEN}")
