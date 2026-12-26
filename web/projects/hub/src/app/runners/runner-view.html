@@ -89,6 +89,10 @@
                 <fleet-marked-name owner="host" [ownerId]="group.hostId" [name]="group.label" />
               }
             </h3>
+            @if (mobileOverview() && canMove() && group.hostId !== null) {
+              <app-host-move-buttons [ids]="hostIds()" [index]="$index" [name]="group.label" [moving]="moving()"
+                (move)="moveHost.emit($event)" />
+            }
             <fleet-kit-divided-list class="runners" data-testid="runner-list" [label]="group.label + ' runners'">
               @for (entry of group.rows; track entry.row.runner_id) {
                 <ng-template fleetKitDividedItem>

@@ -234,7 +234,7 @@ class TimelineRunner:
 @domain_model
 @dataclass(frozen=True)
 class Roster:
-    """Every registered runner by id, and every host's name by id."""
+    """Runners in registration order and host names in tenant display order, each keyed by id."""
 
     runners: Mapping[str, TimelineRunner]
     hosts: Mapping[str, str]
@@ -586,18 +586,21 @@ def env_timeline(facts: EnvTimelineFacts, *, since: datetime, until: datetime, n
     for (host_id, workspace_id, env), segments in lanes.items():
         if segments:
             by_host[host_id][workspace_id].append(EnvLane(env, tuple(sorted(segments, key=lambda s: s.started_at))))
+    rank = {key: i for i, key in enumerate(facts.roster.hosts)}
     runners = facts.roster.runners.values()
     hosts = tuple(
         HostLanes(
             host_id=host_id,
             host_name=facts.roster.hosts.get(host_id) if host_id else None,
-            runner_names=tuple(sorted(r.name for r in runners if r.host_id == host_id)),
+            runner_names=tuple(r.name for r in runners if r.host_id == host_id),
             workspaces=tuple(
                 WorkspaceLanes(ws, tuple(sorted(envs, key=lambda e: e.environment_id)))
                 for ws, envs in sorted(workspaces.items())
             ),
         )
-        for host_id, workspaces in sorted(by_host.items(), key=lambda kv: (kv[0] is None, kv[0] or ""))
+        for host_id, workspaces in sorted(
+            by_host.items(), key=lambda kv: len(rank) + 1 if kv[0] is None else rank.get(kv[0], len(rank))
+        )
     )
     return EnvTimeline(since=since, until=until, generated_at=now, hosts=hosts)
 

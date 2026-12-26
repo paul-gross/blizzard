@@ -1,3 +1,4 @@
+import type { HostMove } from './fleet-page.model';
 import { inject } from '@angular/core';
 import {
   QueryClient,
@@ -8,11 +9,13 @@ import { problemType } from 'fleet/core';
 import {
   enrollHostApiHostsHostIdEnrollmentsPost,
   hubApi,
+  moveHostApiHostsHostIdMovePost,
   retireHostApiHostsHostIdRetirePost,
   revokeHostTokenApiHostsHostIdTokenRevocationsPost,
 } from 'fleet/hub-api';
 import {
   hostEnrollMutationKey,
+  hostMoveMutationKey,
   hostRetireMutationKey,
   hostRevokeTokenMutationKey,
 } from '../core/mutation-keys';
@@ -101,6 +104,22 @@ export function injectHostEnrollMutation() {
       });
       if (error) throw error;
       return data!.token;
+    },
+    onSettled: () => settleHostReads(queryClient),
+  }));
+}
+
+export function injectHostMoveMutation() {
+  const queryClient = inject(QueryClient);
+  return injectMutation(() => ({
+    mutationKey: hostMoveMutationKey,
+    mutationFn: async ({ hostId, position }: HostMove): Promise<void> => {
+      const { error } = await moveHostApiHostsHostIdMovePost({
+        path: { host_id: hostId },
+        body: position,
+        throwOnError: false,
+      });
+      if (error) throw error;
     },
     onSettled: () => settleHostReads(queryClient),
   }));

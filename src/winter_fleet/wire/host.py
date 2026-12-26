@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from winter_fleet.foundation.runner_connection import RunnerConnection
 from winter_fleet.foundation.subscription_miss import SampleMissReason
@@ -182,9 +182,24 @@ class HostRegistryView(WireModel):
 
 
 class HostRegistryListResponse(WireModel):
-    """The host registry as operators list it — every added host, oldest first."""
+    """The host registry as operators list it — hosts in tenant display order."""
 
     hosts: list[HostRegistryView] = []
+
+
+class HostMoveRequest(BaseModel):
+    """Choose exactly one placement in the tenant's display order. Anchors are live host ids."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    front: bool = False
+    before: str | None = Field(default=None, min_length=1)
+    after: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def one_placement(self) -> HostMoveRequest:
+        if sum((self.front, self.before is not None, self.after is not None)) != 1:
+            raise ValueError("choose exactly one of front, before or after")
+        return self
 
 
 class HostRunnersRequest(BaseModel):

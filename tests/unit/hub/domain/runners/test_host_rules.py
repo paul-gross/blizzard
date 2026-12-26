@@ -14,6 +14,7 @@ from winter_fleet.hub.domain.runners.host import (
     HostHoldsRoutes,
     HostLifecycleFact,
     HostNotEnrolled,
+    HostOrderUnavailable,
     HostReport,
     HostRetired,
     HostRetirementUnfinished,
@@ -22,8 +23,10 @@ from winter_fleet.hub.domain.runners.host import (
     HostTokenRotation,
     HostVerb,
     HostWorkspace,
+    InvalidHostPlacement,
     RunnerAlreadyHosted,
     RunnerNotUnderHost,
+    moved_hosts,
     origins_of,
 )
 from winter_fleet.hub.domain.runners.registration import (
@@ -229,3 +232,17 @@ def test_the_origins_of_a_report_are_the_given_list_or_the_one_url_of_a_reporter
     urls: list[str] | None, url: str | None, expected: tuple[str, ...]
 ) -> None:
     assert origins_of(urls, url) == expected
+
+
+def test_host_placement_requires_distinct_live_participants() -> None:
+    other = replace(_NEW, host_id="hs_b")
+    hosts = [_NEW, other]
+    assert moved_hosts(hosts, "hs_a", before=None, after="hs_b") == (_NEW, ["hs_b", "hs_a"])
+    for before, after in (("hs_a", None), (None, "hs_a"), ("hs_b", "hs_c")):
+        with pytest.raises(InvalidHostPlacement):
+            moved_hosts(hosts, "hs_a", before=before, after=after)
+    for unavailable in ([_RETIRED, other], [other]):
+        with pytest.raises(HostOrderUnavailable):
+            moved_hosts(unavailable, "hs_b", before="hs_a", after=None)
+        with pytest.raises(HostOrderUnavailable):
+            moved_hosts(unavailable, "hs_a", before=None, after=None)

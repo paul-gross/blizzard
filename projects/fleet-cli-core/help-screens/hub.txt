@@ -40,7 +40,7 @@ Graphs and settings:
 
 Runners:
   runner              List, add, pause and retire runners
-  runner-host         Add and retire the machines that hold runners
+  runner-host         Register, order and retire the machines that hold runners
 
 People and access:
   member              List members and change their roles

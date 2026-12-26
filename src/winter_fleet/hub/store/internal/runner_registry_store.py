@@ -37,6 +37,7 @@ from winter_fleet.hub.domain.runners.registration import (
     TokenRotation,
 )
 from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.host_order import HOST_ORDER
 from winter_fleet.hub.store.internal.host_usage import read_host_rosters, read_host_usage, stored_usage_windows
 from winter_fleet.hub.store.internal.lifecycle_versions import require_host_lifecycle, require_runner_lifecycles
 from winter_fleet.hub.store.internal.mark_columns import mark_columns
@@ -103,11 +104,13 @@ class RunnerRegistryStore:
         transaction: ReadTransaction | None = None,
     ) -> list[RunnerRegistration]:
         with connection_in(self._store, transaction, "list_runners") as conn:
-            query = self._store.select(s.runner_registrations)
+            runners, hosts = s.runner_registrations, s.hosts
+            joined = self._store.scope_join(runners, hosts, runners.c.host_id == hosts.c.host_id, isouter=True)
+            query = self._store.select(joined, *runners.c)
             if host_id is not None:
                 query = query.where(s.runner_registrations.c.host_id == host_id)
             rows = conn.execute(
-                query.order_by(s.runner_registrations.c.added_at, s.runner_registrations.c.runner_id)
+                query.order_by(hosts.c.host_id.is_(None), *HOST_ORDER, runners.c.added_at, runners.c.runner_id)
             ).all()
             return self._hydrate(conn, rows, include_retired=include_retired)
 

@@ -1,3 +1,4 @@
+import { injectHostOrder } from './host-order';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -59,6 +60,7 @@ export class FleetPage {
   protected readonly hostOrigin = computed(() => selectHostOrigin(this.selection(), this.document.location?.hostname));
 
   protected readonly actionError = signal<string | null>(null);
+  protected readonly order = injectHostOrder((message) => this.actionError.set(message));
   private readonly hostVerbs = injectHostVerbs((message) => this.actionError.set(message));
   protected readonly hostVerbsVm = this.hostVerbs.vm;
 
