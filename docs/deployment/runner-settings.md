@@ -189,7 +189,10 @@ inherited `PATH`.
 
 Default: `28800` seconds (8 hours). Sets how long a sign-in to the runner's pages lasts: both the session's expiry and
 its cookie's lifetime. Shorten it to make people sign in again sooner or lengthen it to bounce through the hub less
-often. A change applies to the next sign-in; a session already minted keeps its expiry.
+often. A change applies to the next sign-in; a session already minted keeps its expiry. A longer session does not keep a
+person in longer once the hub stops granting them: the host checks each person with the hub again, so a lost grant is
+felt within 15 minutes while the hub answers and up to an hour while it cannot be reached
+([human-auth.md](./human-auth.md#checking-a-signed-in-person-again)).
 
 ## The host's mark
 

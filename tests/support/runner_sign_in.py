@@ -66,6 +66,9 @@ class _Client:
     def client_id(self) -> str | None:
         return self.id
 
+    def session_client_id(self) -> str | None:
+        return self.id
+
 
 def ungated(registry: RecordingRegistry) -> OverrideSet:
     """A hub offering no IdP surface, so the human lane is open and no probe reaches the hub."""

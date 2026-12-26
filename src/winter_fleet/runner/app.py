@@ -119,6 +119,7 @@ from winter_fleet.runner.api.wiring import (
 from winter_fleet.runner.api.work_items import router as work_items_router
 from winter_fleet.runner.api.workspace_prompt import router as workspace_prompt_router
 from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
+from winter_fleet.runner.auth.sign_in_checks import SignInChecks
 from winter_fleet.runner.auth.tokens import IReadTokenRepository
 from winter_fleet.runner.composition import (
     HostProcess,
@@ -452,6 +453,7 @@ def create_app(
         federation=resolver.get(FederationSettings | None),
         secret=resolver.get(SessionSecret),
         clock=resolver.get(IClock),
+        checks=resolver.get(SignInChecks | None),
     )
 
     @app.middleware("http")
@@ -854,6 +856,7 @@ _SERVED: tuple[Any, ...] = (
     IHubAuthMode,
     FederationSettings | None,
     SessionSecret,
+    SignInChecks | None,
     IClock,
     ICurrentRunnerIdentity,
     HubProxies,

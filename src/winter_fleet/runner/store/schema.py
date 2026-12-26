@@ -942,6 +942,22 @@ jwt_jti_seen = Table(
     info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "jti_cache"},
 )
 
+# --- Sign-in checks ----------------------------------------------
+# Per person the hub signed in to the host's pages: when it last confirmed them, with which role and verbs (a JSON
+# array, or NULL from a token without them), and when it last refused them. The row `*` holds the refusal of the host's
+# own credential, which ends every session begun before it.
+
+sign_in_checks = Table(
+    "sign_in_checks",
+    metadata,
+    Column("user_id", String, primary_key=True),
+    Column("confirmed_at", UtcDateTime, nullable=True),
+    Column("role", String, nullable=True),
+    Column("verbs", Text, nullable=True),
+    Column("refused_at", UtcDateTime, nullable=True),
+    info={"scope": "host", "transfer": HOST_TRANSFER_NONE, "owner": "sign_in_checks"},
+)
+
 # --- Git-commit declarations -------------------------------------
 # Latest-wins-per-``(lease_id, repo)``: a chunk may span multiple repos.
 
