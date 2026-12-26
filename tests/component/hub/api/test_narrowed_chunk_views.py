@@ -318,6 +318,24 @@ def test_a_control_verb_answers_a_member_without_the_runner(shared: _Shared) -> 
     assert [paused.json()[key] for key in ("runner_id", "runner_name", "workspace_id")] == [None] * 3
 
 
+def test_a_control_verb_answers_a_tenant_wide_viewer_from_the_whole_line(shared: _Shared) -> None:
+    hidden, behind = shared.in_line(shared.blizzard, shared.winter)
+    shared.world.poll_due()
+    guest, contributor = (builtin_role(shared.hub, role) for role in (Role.GUEST, Role.CONTRIBUTOR))
+    both = seed_member_with(shared.hub, "both", {None: guest, shared.winter: contributor})
+    confined = seed_member_with(shared.hub, "confined", {shared.winter: contributor})
+
+    def detached(headers: dict[str, str]) -> list[tuple[str, int]]:
+        answer = shared.reader.post(f"/api/chunks/{behind}/detach", headers=headers)
+        assert answer.status_code == 202, answer.text
+        assert hidden not in answer.text
+        return [(place["state"], place["position"]) for place in answer.json()["flow_places"]]
+
+    assert detached(both) == [("waiting", 2)]
+    assert [place["position"] for place in shared.get(f"chunks/{behind}", both)["flow_places"]] == [2]
+    assert detached(confined) == [("waiting", 1)]
+
+
 def test_a_client_reads_a_chunk_from_a_hub_that_never_says_blocked_elsewhere(shared: _Shared) -> None:
     chunk, _ = shared.chunk(shared.winter), shared.chunk(shared.winter, promote=False)
     answers = [

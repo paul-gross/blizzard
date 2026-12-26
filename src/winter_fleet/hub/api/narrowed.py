@@ -11,11 +11,19 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends
 
 from winter_fleet.auth_core import Permission
-from winter_fleet.hub.api.access import RequestAccess
+from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.auth.reach import TENANT
 from winter_fleet.hub.auth.reach import AllProjects as HeldEverywhere
 from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener, NarrowedReads
 from winter_fleet.hub.tenancy import AllProjects
+
+
+def _opened(access: Access, opener: INarrowedReadsOpener, verb: Permission) -> NarrowedReads:
+    held = access.where(verb)
+    return opener.open(
+        AllProjects() if isinstance(held, HeldEverywhere) else frozenset(held),
+        tenant_view=access.allows(Permission.FLEET_VIEW, TENANT),
+    )
 
 
 def narrowed(verb: Permission) -> Callable[..., NarrowedReads]:
@@ -24,14 +32,18 @@ def narrowed(verb: Permission) -> Callable[..., NarrowedReads]:
 
     @inject_sync
     def _narrowed(access: RequestAccess, opener: FromDishka[INarrowedReadsOpener]) -> NarrowedReads:
-        held = access.where(verb)
-        return opener.open(
-            AllProjects() if isinstance(held, HeldEverywhere) else frozenset(held),
-            tenant_view=access.allows(Permission.FLEET_VIEW, TENANT),
-        )
+        return _opened(access, opener, verb)
 
     setattr(_narrowed, "__narrows__", verb)  # noqa: B010 — a function carries no declared attribute to assign
     return _narrowed
+
+
+@inject_sync
+def controlled(access: RequestAccess, opener: FromDishka[INarrowedReadsOpener]) -> NarrowedReads:
+    """The reads a chunk's control verb answers from: every project for a caller who views the whole tenant, wherever
+    they hold ``chunk:control``; else the projects it counts in."""
+    views_all = access.allows(Permission.FLEET_VIEW, TENANT)
+    return _opened(access, opener, Permission.FLEET_VIEW if views_all else Permission.CHUNK_CONTROL)
 
 
 def narrows(dependency: Any) -> Permission | None:

@@ -7,13 +7,12 @@ from typing import Annotated
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends
 
-from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.hub.api.chunk_audience import ChunkAudience, Confined
 from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader
 from winter_fleet.hub.api.chunk_views import ChunkViewAssembler
 from winter_fleet.hub.api.flow_places import FlowLineReads
-from winter_fleet.hub.api.narrowed import Viewed, narrowed
+from winter_fleet.hub.api.narrowed import Viewed, controlled
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.hub.tenancy import AllProjects
@@ -70,7 +69,7 @@ def viewed_chunks(reads: Viewed, clock: FromDishka[IClock]) -> ChunkViewAssemble
 
 @inject_sync
 def controlled_chunks(
-    reads: Annotated[NarrowedReads, Depends(narrowed(Permission.CHUNK_CONTROL))], clock: FromDishka[IClock]
+    reads: Annotated[NarrowedReads, Depends(controlled)], clock: FromDishka[IClock]
 ) -> ChunkViewAssembler:
     return _views(reads, clock)
 
