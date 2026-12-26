@@ -46,6 +46,7 @@ def test_a_marked_definition_mints_and_every_read_carries_its_marks(hub: HubHarn
         assert view["nodes"][0]["mark"] == node_mark
     assert [g["mark"] for g in hub.client.get("/api/graphs").json()] == [graph_mark]
     assert hub.client.get("/api/marks/graphs").json() == {
+        "ends": [],
         "graphs": [{"graph_id": graph_id, "mark": graph_mark}],
         "nodes": [{"node_id": shown["nodes"][0]["node_id"], "mark": node_mark}],
     }
@@ -118,3 +119,36 @@ def test_no_listing_or_graph_read_loads_icon_bytes(hub: HubHarness) -> None:
             assert hub.client.get(path).status_code == 200
     assert statements
     assert not [sql for sql, _ in statements if "mark_icons" in sql]
+
+
+def test_end_marks_follow_the_mint_and_serve_their_icons(hub: HubHarness) -> None:
+    ends = {"done": {"icon": _ICON}, "stopped": {"emoji": "🛑"}}
+    first = _mint(hub, _definition("release", graph={"ends": ends}))
+    second = _mint(hub, _definition("release", graph={"ends": {"done": {"emoji": "✅"}}}))
+    plain = _mint(hub, _definition("plain"))
+    expected = {"done": {"emoji": None, "icon_digest": _DIGEST}, "stopped": {"emoji": "🛑", "icon_digest": None}}
+    assert first["ends"] == expected
+    assert second["ends"] == {"done": {"emoji": "✅", "icon_digest": None}}
+    assert plain["ends"] == {}
+    listed = {g["graph_id"]: g["ends"] for g in hub.client.get("/api/graphs").json()}
+    for graph in (first, second, plain):
+        key = graph["graph_id"]
+        assert hub.client.get(f"/api/graphs/{key}").json()["ends"] == listed[key] == graph["ends"]
+    index = hub.client.get("/api/marks/graphs").json()["ends"]
+    assert {(item["graph_id"], item["end"]): item["mark"] for item in index} == {
+        (graph["graph_id"], end): mark for graph in (first, second) for end, mark in graph["ends"].items()
+    }
+    assert hub.client.get(f"/api/marks/icons/{_DIGEST}").content == _PNG
+
+
+def test_end_errors_are_reported_alongside_node_errors(hub: HubHarness) -> None:
+    ends = {"done": {"emoji": "bad"}, "stopped": {"icon": _ICON, "emoji": "🛑"}, "escalate": {"emoji": "🚀"}}
+    definition = _definition("bad", graph={"ends": ends}, node={"icon": "bad.png"})
+    refused = hub.client.post("/api/graphs", json={"definition_yaml": definition})
+    assert refused.status_code == 422
+    assert {error.split(":")[0] for error in refused.json()["errors"]} == {
+        "end `done`",
+        "end `stopped`",
+        "end `escalate`",
+        "node `build`",
+    }

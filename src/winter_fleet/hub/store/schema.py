@@ -151,10 +151,18 @@ graphs = Table(
     # The mark: an emoji, or the digest of an icon ``mark_icons`` holds for the tenant; both null when unmarked.
     Column("emoji", String, nullable=True),
     Column("icon_digest", String, nullable=True),
+    Column("done_emoji", String, nullable=True),
+    Column("done_icon_digest", String, nullable=True),
+    Column("stopped_emoji", String, nullable=True),
+    Column("stopped_icon_digest", String, nullable=True),
     info={"reach": "shared"},
 )
 Index("ix_graphs_tenant_emoji", graphs.c.tenant_id, graphs.c.emoji)
 Index("ix_graphs_tenant_icon_digest", graphs.c.tenant_id, graphs.c.icon_digest)
+Index("ix_graphs_tenant_done_emoji", graphs.c.tenant_id, graphs.c.done_emoji)
+Index("ix_graphs_tenant_done_icon_digest", graphs.c.tenant_id, graphs.c.done_icon_digest)
+Index("ix_graphs_tenant_stopped_emoji", graphs.c.tenant_id, graphs.c.stopped_emoji)
+Index("ix_graphs_tenant_stopped_icon_digest", graphs.c.tenant_id, graphs.c.stopped_icon_digest)
 Index("ix_graphs_tenant_name", graphs.c.tenant_id, graphs.c.name)
 
 graph_nodes = Table(

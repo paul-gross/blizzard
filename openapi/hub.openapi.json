@@ -3924,6 +3924,17 @@
             "title": "Open Prs",
             "type": "array"
           },
+          "operator_completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Completed At"
+          },
           "pausable": {
             "default": false,
             "title": "Pausable",
@@ -4060,6 +4071,17 @@
               }
             ]
           },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
           "terminal": {
             "default": false,
             "title": "Terminal",
@@ -4113,6 +4135,8 @@
           "pausable",
           "status_if_paused",
           "completable",
+          "stopped_at",
+          "operator_completed_at",
           "deletable",
           "delete_refusal",
           "promotable",
@@ -10191,6 +10215,28 @@
         "title": "EgressStatusResponse",
         "type": "object"
       },
+      "EndMarkView": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "graph_id": {
+            "title": "Graph Id",
+            "type": "string"
+          },
+          "mark": {
+            "$ref": "#/components/schemas/MarkView"
+          }
+        },
+        "required": [
+          "graph_id",
+          "end",
+          "mark"
+        ],
+        "title": "EndMarkView",
+        "type": "object"
+      },
       "EnvTimelineBlockView": {
         "description": "One node step on an environment's track, its chunk, runner and node named by id into the view's tables.\nEvery field reads as on ``EnvTimelineSegmentView``.",
         "properties": {
@@ -15795,8 +15841,16 @@
         "type": "object"
       },
       "GraphMarksView": {
-        "description": "Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.",
+        "description": "Marked graphs, nodes and ends of the tenant, superseded and retired graphs included.",
         "properties": {
+          "ends": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EndMarkView"
+            },
+            "title": "Ends",
+            "type": "array"
+          },
           "graphs": {
             "default": [],
             "items": {
@@ -15816,7 +15870,8 @@
         },
         "required": [
           "graphs",
-          "nodes"
+          "nodes",
+          "ends"
         ],
         "title": "GraphMarksView",
         "type": "object"
@@ -16331,6 +16386,14 @@
             "title": "Effective",
             "type": "boolean"
           },
+          "ends": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MarkView"
+            },
+            "default": {},
+            "title": "Ends",
+            "type": "object"
+          },
           "entry_node_id": {
             "title": "Entry Node Id",
             "type": "string"
@@ -16372,7 +16435,8 @@
           "effective",
           "retired",
           "lifecycle",
-          "mark"
+          "mark",
+          "ends"
         ],
         "title": "GraphSummaryView",
         "type": "object"
@@ -16529,6 +16593,14 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "ends": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MarkView"
+            },
+            "default": {},
+            "title": "Ends",
+            "type": "object"
+          },
           "entry_node_id": {
             "title": "Entry Node Id",
             "type": "string"
@@ -16605,7 +16677,8 @@
           "edges",
           "warnings",
           "definition_yaml",
-          "mark"
+          "mark",
+          "ends"
         ],
         "title": "GraphView",
         "type": "object"
@@ -61572,7 +61645,7 @@
     },
     "/api/marks/graphs": {
       "get": {
-        "description": "Every marked graph by `graph_id`, and every marked node by `node_id`. An unmarked one is not listed.\n\nUnpaged: a reader looks marks up by the ids other reads name, a chunk's among them, and those can name any mint\never made. The read costs only the marked rows.",
+        "description": "Marked graphs by `graph_id`, nodes by `node_id` and ends by `graph_id` and `end`.\n\nUnpaged: a reader looks marks up by the ids other reads name, a chunk's among them, and those can name any mint\never made. The read costs only the marked rows.",
         "operationId": "list_graph_marks_api_marks_graphs_get",
         "responses": {
           "200": {

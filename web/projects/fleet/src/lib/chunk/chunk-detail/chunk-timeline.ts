@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import type { TimelineDetail } from './chunk-timeline-rows';
+import { FLEET_MARKS } from '../../core/marks/fleet-marks';
+import { openWord } from '../../core/open-vocabulary.domain';
 import { MarkedName } from '../../core/marks/marked-name';
 import { MarkedNames } from '../../core/marks/marked-names';
 import { type NamePart, namePartsText } from '../../core/marks/name-part';
@@ -124,6 +126,15 @@ export class ChunkTimeline {
 
   protected readonly graphHeaders = computed(() => deriveGraphHeaders(this.historyRows()));
 
+  private readonly marks = inject(FLEET_MARKS);
+  protected readonly markedStop = computed(() => {
+    const detail = this.detail();
+    return (detail.stopped_at || openWord(detail.status) === 'stopped') && this.marks().stopped.has(detail.graph_id);
+  });
+  protected readonly markedCompletion = computed(() => {
+    const detail = this.detail();
+    return detail.operator_completed_at && this.marks().done.has(detail.graph_id);
+  });
   protected readonly activeGraphHeader = computed(() => deriveActiveGraphHeader(this.historyRows(), this.detail()));
 
   /** The node currently in flight, as a synthetic timeline row — `RUN` while a worker

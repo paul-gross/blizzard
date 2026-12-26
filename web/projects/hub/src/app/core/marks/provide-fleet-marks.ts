@@ -17,6 +17,8 @@ export function provideFleetMarks(): Provider {
       const hosts = injectHostMarksQuery();
       const held = computed<HeldMarks>(() => ({
         graphs: graphs.data()?.graphs ?? [],
+        done: graphs.data()?.done ?? [],
+        stopped: graphs.data()?.stopped ?? [],
         nodes: graphs.data()?.nodes ?? [],
         runners: runners.data() ?? [],
         hosts: hosts.data() ?? [],

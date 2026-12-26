@@ -22,7 +22,7 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.marks import IconShape
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import gate
+from winter_fleet.hub.api.access import Access, RequestAccess, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import RequestTenant, tenant_bound
 from winter_fleet.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
@@ -32,7 +32,6 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import PROJECT_REQUIRED, QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.api.user_names import user_names
-from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.permissions import may_admit
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.documents import ConfigDecodeError, codec_for_media_type
@@ -700,11 +699,12 @@ def _refuse_moved_to_credential(mapping: Mapping[str, object]) -> None:
 
 def _apply(
     document: ConfigDocumentV3WithHistory,
-    identity: ResolvedIdentity,
+    access: Access,
     applying: _Applying,
     *,
     dry_run: bool,
 ) -> ConfigApplyResponse:
+    identity = access.identity
     try:
         applied = applying.application.apply(
             _entries(document), actor=identity.user_id, dry_run=dry_run, may_admit=may_admit(identity.permissions)
@@ -712,7 +712,7 @@ def _apply(
     except ApplyEntryRefused as exc:
         raise _refusal(exc) from exc
     except CadenceAdmissionRefused as exc:
-        raise admission_refused(exc) from exc
+        raise admission_refused(exc, access) from exc
     for write in applied.committed:
         if isinstance(write.record, UrgencyOrderWrite):
             # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
@@ -756,10 +756,15 @@ def install_config_request_schemas(app: FastAPI) -> None:
     app.openapi = openapi
 
 
-@router.post("/apply", response_model=ConfigApplyResponse, openapi_extra={"requestBody": _APPLY_BODY})
+@router.post(
+    "/apply",
+    response_model=ConfigApplyResponse,
+    openapi_extra={"requestBody": _APPLY_BODY},
+    dependencies=[Depends(gate(Permission.CONFIG_EDIT))],
+)
 async def apply_config(
     request: Request,
-    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
+    access: RequestAccess,
     applying: Annotated[_Applying, Depends(_applying)],
     dry_run: bool = False,
 ) -> ConfigApplyResponse:
@@ -769,7 +774,7 @@ async def apply_config(
     A dry run rolls the transaction back; a refusal leaves the store unchanged.
     See the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md)."""
     document = _document(await request.body(), request.headers.get("content-type"))
-    return await run_in_threadpool(_apply, document, identity, applying, dry_run=dry_run)
+    return await run_in_threadpool(_apply, document, access, applying, dry_run=dry_run)
 
 
 @router.get("/export/full", response_model=ConfigDocumentV3WithHistory, dependencies=[_VIEW])

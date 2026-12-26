@@ -969,7 +969,9 @@ def group_chunks(
             chunk_id, request.merge_chunk_ids, sees=lambda project_id: access.sees(ProjectId(project_id))
         )
     except FoldWaitsOnUnseen as exc:
-        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, exc.folded_chunk_id)) from exc
+        raise access.refusing(
+            ProblemHTTPException(partial(problems.chunk_not_found_problem, exc.folded_chunk_id)), Permission.FLEET_VIEW
+        ) from exc
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotGroupable as exc:

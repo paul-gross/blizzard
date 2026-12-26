@@ -8,7 +8,12 @@ function fromMarkView(wire: MarkView): Mark {
 }
 
 export function fromGraphMarksView(wire: GraphMarksView): GraphMarks {
+  const ends = (name: 'done' | 'stopped') => (wire.ends ?? [])
+    .filter(({ end }) => end === name)
+    .map(({ graph_id, mark }) => ({ id: graph_id, mark: fromMarkView(mark) }));
   return {
+    done: ends('done'),
+    stopped: ends('stopped'),
     graphs: wire.graphs.map((graph) => ({ id: graph.graph_id, mark: fromMarkView(graph.mark) })),
     nodes: wire.nodes.map((node) => ({ id: node.node_id, mark: fromMarkView(node.mark) })),
   };

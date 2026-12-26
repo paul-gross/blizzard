@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -53,9 +54,11 @@ def _matrix_filter() -> str:
     ],
 )
 def test_the_matrix_holds_the_published_releases_and_is_never_empty(listed: str, published: str, expected: str) -> None:
+    # A mise-shimmed jq refuses to run under the suite's isolated state home, which holds none of mise's trust records.
+    trusting = {**os.environ, "MISE_TRUSTED_CONFIG_PATHS": "/"}
     done = subprocess.run(
         ["jq", "-c", "--argjson", "published", published, _matrix_filter()],
-        input=listed, capture_output=True, text=True, check=True,
+        input=listed, capture_output=True, text=True, check=True, env=trusting,
     )  # fmt: skip
     assert done.stdout.strip() == expected
 

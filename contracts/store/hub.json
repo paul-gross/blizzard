@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261225_0900_step_starts",
+  "head_revision": "20261225_1000_end_marks",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -5238,6 +5238,18 @@
           "server_default": false,
           "type": "Text"
         },
+        "done_emoji": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
+        "done_icon_digest": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "emoji": {
           "deprecated": null,
           "nullable": true,
@@ -5265,6 +5277,18 @@
         "name": {
           "deprecated": null,
           "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "stopped_emoji": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
+        "stopped_icon_digest": {
+          "deprecated": null,
+          "nullable": true,
           "server_default": false,
           "type": "String"
         },
