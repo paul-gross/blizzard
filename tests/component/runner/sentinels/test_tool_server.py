@@ -83,6 +83,8 @@ sys.exit(7)
 async def test_waits_for_start_and_refuses_failed_start_and_wrong_secret(tmp_path: Path) -> None:
     async with WakeSocket(_client(tmp_path, "print('ok')")) as sock:
         server = ToolServer(str(sock.path), sock.secret, SystemClock(), CHILDREN)
+        async with asyncio.timeout(2):
+            assert (await server.winter([])).stderr == "No active wake"
         sock.register(_WAKE)
         waiting = asyncio.create_task(server.winter([]))
         assert not (await asyncio.wait([waiting], timeout=0.05))[0]

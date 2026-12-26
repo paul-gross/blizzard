@@ -38,6 +38,7 @@ class WakeSocket:
         self.secret = secrets.token_urlsafe(32)
         self._wake: Wake | None = None
         self._ready = asyncio.Event()
+        self._ready.set()  # Only a registered wake can await an acknowledgement.
         self._connections: set[asyncio.StreamWriter] = set()
 
     async def __aenter__(self) -> Self:
