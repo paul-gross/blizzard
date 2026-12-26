@@ -57,6 +57,10 @@ approved secret storage, never in Markdown or committed instructions, and do not
 human session and a runner's machine token are different identities: never borrow one to bypass the other. A permission
 refusal calls for the right access, not another identity.
 
+In a session the fleet launched, where `WR_FLEET` is set, hub commands use only the token that session was given and
+never a saved sign-in, and `login` and `logout` refuse. `this step has no access to the hub` means the hub wants a
+credential the session does not hold: report it, and do not look for another.
+
 ## Know which version answers
 
 This guide describes the client that printed it; its last line names that client's version. `winter hub --version` and
