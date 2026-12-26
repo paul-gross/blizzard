@@ -477,14 +477,16 @@ mise run postgres-migration-fixtures
 [`scripts/postgres-migration-fixtures.sh`](../scripts/postgres-migration-fixtures.sh), which runs with both backends and
 retired revisions included. Its first pass (`census`) runs both shipped migration test trees with a census that
 reconciles each collected case and backend execution, and tallies the passed cases per store and backend; its second
-pass (`backends`) runs all fixture-marked cases, including those outside the trees, and fails on a skipped one. Both
-passes run even if the first fails; naming one as the script's argument runs it alone. The census requires the complete,
+pass (`backends`) runs fixture-marked cases outside those trees. Both passes fail on skipped backend cases. Both passes
+run even if the first fails; naming one as the script's argument runs it alone. The census requires the complete,
 unfiltered trees; a focused module run is not a substitute. Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to bound parallelism
-when needed. Each pass can outlast ten minutes against a server with default settings on a busy host; a throwaway server
-started with `-c fsync=off` after the image name is much faster.
+when needed. The census can outlast ten minutes against a server with default settings on a busy host; a throwaway
+server started with `-c fsync=off` after the image name is much faster.
 
 **In CI.** [`.github/workflows/migration-backends.yml`](../.github/workflows/migration-backends.yml) runs the same two
-passes, one to a step, against a `postgres:16` service, and writes the census tally to the job summary. It runs:
+passes, one to a step, against a `postgres:16` service. It writes the census tally to the job summary and uploads both
+passes' timings on success. On pull requests the store baseline result job compares the completed migration job's
+duration with the baseline in its summary. The proof runs:
 
 - on a pull request that changes a path [`scripts/migration-paths-changed.sh`](../scripts/migration-paths-changed.sh)
   lists, which the required `store baseline (blizzard:store-baseline)` check enforces (§The store baseline); any other

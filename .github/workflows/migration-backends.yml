@@ -1,5 +1,5 @@
 # The two-backend migration proof (blizzard:postgres-migration-fixtures) — both stores' migration trees and every case
-# that takes its store from the backend-selecting fixtures, on SQLite and on a disposable Postgres service.
+# outside them that uses backend-selecting fixtures. Both passes refuse skips on SQLite and PostgreSQL.
 #
 # `pr.yml` calls it on a pull request that changes a path `scripts/migration-paths-changed.sh` lists, and reports it
 # through the required `store baseline (blizzard:store-baseline)` result job. It also runs daily and on demand, so the
@@ -46,6 +46,8 @@ jobs:
       - name: provision blizzard (the proof drives the Postgres driver)
         run: uv sync --extra postgres
       - name: census over both migration trees, both backends
+        env:
+          BLIZZARD_TEST_TIMINGS: timings-postgres-migration-fixtures-1.json
         shell: bash
         run: |
           status=0
@@ -55,16 +57,18 @@ jobs:
             grep '^tally: ' "$RUNNER_TEMP/census.log" || echo "no tally: the census did not finish"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-      - name: every backend-selecting case, both backends, none skipped
+      - name: backend-selecting cases outside the migration trees, both backends
         if: ${{ !cancelled() }}
         env:
-          BLIZZARD_TEST_TIMINGS: timings-postgres-migration-fixtures.json
+          BLIZZARD_TEST_TIMINGS: timings-postgres-migration-fixtures-2.json
         run: scripts/postgres-migration-fixtures.sh backends
-      - name: keep the timing evidence (success only, the timing file alone)
+      - name: keep both passes' timing files on success
         if: ${{ success() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: timings-postgres-migration-fixtures
-          path: timings-postgres-migration-fixtures.json
+          path: |
+            timings-postgres-migration-fixtures-1.json
+            timings-postgres-migration-fixtures-2.json
           retention-days: 14
           if-no-files-found: ignore

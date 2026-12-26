@@ -45,11 +45,13 @@ def test_the_census_pass_publishes_its_tally_and_keeps_its_exit_status() -> None
 def test_the_second_pass_runs_after_a_failed_first_and_records_the_timings() -> None:
     assert _BACKENDS["run"] == "scripts/postgres-migration-fixtures.sh backends"
     assert _BACKENDS["if"] == "${{ !cancelled() }}"
-    assert _BACKENDS["env"] == {"BLIZZARD_TEST_TIMINGS": "timings-postgres-migration-fixtures.json"}
-    assert "BLIZZARD_TEST_TIMINGS" not in str(_CENSUS)
+    assert _BACKENDS["env"] == {"BLIZZARD_TEST_TIMINGS": "timings-postgres-migration-fixtures-2.json"}
+    assert _CENSUS["env"] == {"BLIZZARD_TEST_TIMINGS": "timings-postgres-migration-fixtures-1.json"}
 
 
 def test_the_timing_evidence_is_uploaded_on_success_only() -> None:
     upload = next(s for s in _JOB["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@"))
     assert upload["if"] == "${{ success() }}"
-    assert upload["with"]["path"] == "timings-postgres-migration-fixtures.json"
+    assert upload["with"]["path"].splitlines() == [
+        step["env"]["BLIZZARD_TEST_TIMINGS"] for step in (_CENSUS, _BACKENDS)
+    ]

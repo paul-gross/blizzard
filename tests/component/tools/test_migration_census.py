@@ -161,7 +161,7 @@ def test_metadata():
 
 
 @pytest.mark.parametrize("workers", [0, 2])
-@pytest.mark.parametrize("scenario", ["complete", "call", "marker", "xfail", "module"])
+@pytest.mark.parametrize("scenario", ["complete", "outside", "call", "marker", "xfail", "module", "census"])
 def test_skip_refusal_fails_a_skipped_backend_case(tmp_path: Path, workers: int, scenario: str) -> None:
     (tmp_path / "conftest.py").write_text(
         """
@@ -207,9 +207,41 @@ if os.environ["SCENARIO"] == "module":
     pytest.skip("deliberate", allow_module_level=True)
 """
     )
+    for root in ROOTS:
+        directory = tmp_path / root
+        directory.mkdir(parents=True)
+        (directory / f"test_{root.split('/')[2]}.py").write_text(
+            """
+import pytest
+import sqlalchemy as sa
+
+def test_inside(store_backend):
+    if store_backend == "postgres":
+        pytest.skip("deliberate")
+    with sa.create_engine("sqlite://").connect():
+        pass
+"""
+        )
+    if scenario == "census":
+        selection = ["--migration-census", *ROOTS]
+    elif scenario == "complete":
+        selection = ["test_cases.py"]
+    else:
+        selection = ["-m", "store_backends", *(f"--deselect={root}" for root in ROOTS)]
     env = dict(os.environ, PYTHONPATH=str(repo_root()), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", SCENARIO=scenario)
+    env["BLIZZARD_RUN_RETIRED_MIGRATION_TESTS"] = "1"
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "xdist.plugin", "-n", str(workers), "--refuse-store-backend-skips"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "xdist.plugin",
+            "-n",
+            str(workers),
+            "--refuse-store-backend-skips",
+            *selection,
+        ],
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -219,6 +251,13 @@ if os.environ["SCENARIO"] == "module":
     if scenario == "complete":
         assert result.returncode == 0, result.stdout + result.stderr
         assert "5 passed, 1 skipped" in result.stdout
+    elif scenario == "outside":
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "5 passed" in result.stdout
+    elif scenario == "census":
+        assert result.returncode == pytest.ExitCode.TESTS_FAILED, result.stdout + result.stderr
+        for root in ROOTS:
+            assert f"ERROR: skipped: {root}test_{root.split('/')[2]}.py::test_inside[postgres]" in result.stdout
     else:
         assert result.returncode == pytest.ExitCode.TESTS_FAILED, result.stdout + result.stderr
         skipped = "test_optional.py" if scenario == "module" else "test_cases.py::test_"

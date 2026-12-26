@@ -29,10 +29,13 @@ def _run(tmp_path: Path, *args: str, failing: str = "") -> tuple[int, list[str]]
 
 
 _CENSUS = (
-    "both 1 run --extra postgres pytest -n auto --migration-census "
-    "src/winter_fleet/hub/store/migrations/tests src/winter_fleet/runner/store/migrations/tests"
+    "both 1 run --extra postgres pytest -n auto --migration-census --refuse-store-backend-skips "
+    "src/winter_fleet/hub/store/migrations/tests/ src/winter_fleet/runner/store/migrations/tests/"
 )
-_BACKENDS = "both 1 run --extra postgres pytest -n auto -m store_backends --refuse-store-backend-skips"
+_BACKENDS = (
+    "both 1 run --extra postgres pytest -n auto -m store_backends --refuse-store-backend-skips "
+    "--deselect=src/winter_fleet/hub/store/migrations/tests/ --deselect=src/winter_fleet/runner/store/migrations/tests/"
+)
 
 
 @pytest.mark.parametrize(

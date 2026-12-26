@@ -112,7 +112,10 @@ def test_both_store_proofs_are_required_through_one_always_running_result_job() 
     assert job["name"] == "store baseline (blizzard:store-baseline)"
     assert job["needs"] == ["versions-changed", "store-baseline", "migrations-changed", "migration-backends"]
     assert job["if"] == "${{ !cancelled() }}"
-    checkout, verdict = job["steps"]
+    checkout, verdict, timing = job["steps"]
+    assert job["permissions"] == {"contents": "read", "actions": "read"}
+    assert "42m47s" in timing["run"]
+    assert "GITHUB_STEP_SUMMARY" in timing["run"]
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"] == {"persist-credentials": False}
     assert verdict["env"] == {
