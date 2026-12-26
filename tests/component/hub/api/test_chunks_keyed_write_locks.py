@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
+from tests.support.acts import person
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
@@ -203,7 +204,7 @@ def test_a_chunk_stopped_after_its_caller_resolved_it_is_not_promoted(tmp_path: 
     assert stopped.status_code == 202, stopped.text
 
     with pytest.raises(ChunkNotPromotable):
-        hub.default_adapter(PromoteService).promote(chunk)
+        hub.default_adapter(PromoteService).promote(chunk, by=person())
 
     with hub.engine.connect() as conn:
         assert (

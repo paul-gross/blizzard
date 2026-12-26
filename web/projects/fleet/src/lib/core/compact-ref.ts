@@ -1,6 +1,6 @@
 import { openLookup } from './open-lookup';
 
-export type KnownEntityPrefix = 'ch' | 'lease' | 'qn' | 'tko' | 'gr' | 'nd' | 'dec' | 'cho' | 'art' | 'tr' | 'self' | 'fin' | 'fins' | 'gprop' | 'rtn' | 'rn' | 'proj' | 'hs' | 'cad' | 'chr' | 'cred' | 'mg' | 'usr' | 'seg' | 'wi' | 'scp' | 'dep' | 'apl' | 'ten' | 'inv' | 'repo' | 'wsrc' | 'frg' | 'flw' | 'fsub' | 'htn' | 'urg' | 'rol' | 'sst';
+export type KnownEntityPrefix = 'ch' | 'lease' | 'qn' | 'tko' | 'gr' | 'nd' | 'dec' | 'cho' | 'art' | 'tr' | 'self' | 'fin' | 'fins' | 'gprop' | 'rtn' | 'rn' | 'proj' | 'hs' | 'cad' | 'chr' | 'cred' | 'mg' | 'usr' | 'seg' | 'wi' | 'scp' | 'dep' | 'apl' | 'ten' | 'inv' | 'repo' | 'wsrc' | 'frg' | 'flw' | 'fsub' | 'htn' | 'urg' | 'rol' | 'sst' | 'act';
 
 /** How one entity kind displays: its sigil and how much of the ULID body's tail to keep. */
 interface EntityDisplay {
@@ -74,6 +74,8 @@ export const entityDisplay = openLookup<KnownEntityPrefix, EntityDisplay>(
     rol: { sigil: 'ROL', tailLength: 4 },
     /* `sst` (a step start) would default to `S`, colliding with `self`. */
     sst: { sigil: 'SST', tailLength: 4 },
+    /* `act` (an act) would default to `A`, colliding with `art` (an artifact). */
+    act: { sigil: 'ACT', tailLength: 4 },
   },
   defaultDisplay,
 );

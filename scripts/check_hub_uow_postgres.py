@@ -1216,7 +1216,11 @@ def _case_ingest_against_unlink(hub: _Hub, *, ingest_first: bool, key_alone: boo
         raise RuntimeError("the source link is not stored")
 
     def ingest() -> object:
-        return world.get(IngestService).ingest([WorkRef(source, "1")], graph=world.graph, project=project_id)
+        from tests.support.acts import person
+
+        return world.get(IngestService).ingest(
+            [WorkRef(source, "1")], graph=world.graph, project=project_id, by=person()
+        )
 
     def unlink() -> object:
         return world.get(ProjectAuthoring).unlink_source(link, OP)
@@ -1342,7 +1346,9 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
         return world.get(FactIngestService).ingest(runner_id, [fact])
 
     def stop() -> object:
-        return world.get(StopService).stop(chunk, by="proof")
+        from tests.support.acts import person
+
+        return world.get(StopService).stop(chunk, by=person("proof"))
 
     answers = _race(
         hub,

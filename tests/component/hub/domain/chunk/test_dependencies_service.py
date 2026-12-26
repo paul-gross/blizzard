@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from tests.support.acts import person
 from tests.support.scaffolding import HubHarness, build_hub, claim_route, hub_scoped, ingest
 from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
@@ -44,13 +45,13 @@ def test_an_edge_onto_a_done_prerequisite_is_accepted_with_no_satisfaction_state
     hub = build_hub(tmp_path)
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}], promote=False)
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}], promote=False)
-    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by="user:alice")
+    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by=person("user:alice"))
     prerequisite_facts = hub.default_adapter(IReadChunkFactsRepository).load_facts(prerequisite_id)
     assert prerequisite_facts is not None
     assert prerequisite_facts.status().value == "done"
 
     edge = hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="user:alice"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("user:alice")
     )
 
     assert edge.prerequisite_chunk_id == prerequisite_id
@@ -74,13 +75,13 @@ def test_declaring_against_a_stopped_prerequisite_is_accepted(tmp_path: Path) ->
     hub = build_hub(tmp_path)
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}], promote=False)
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}], promote=False)
-    hub.default_adapter(StopService).stop(_resolve(hub, prerequisite_id), by="operator")
+    hub.default_adapter(StopService).stop(_resolve(hub, prerequisite_id), by=person("operator"))
     prerequisite_facts = hub.default_adapter(IReadChunkFactsRepository).load_facts(prerequisite_id)
     assert prerequisite_facts is not None
     assert prerequisite_facts.status().value == "stopped"
 
     edge = hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="user:alice"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("user:alice")
     )
 
     assert edge.standing is True
@@ -93,9 +94,9 @@ def _claimed_dependent_with_a_standing_edge(hub: HubHarness) -> tuple[str, Depen
     """A dependent claimed past a declared (met) edge onto a done prerequisite — running, edge standing."""
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}], promote=False)
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}], promote=False)
-    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by="operator")
+    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by=person("operator"))
     edge = hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="operator"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("operator")
     )
     claim_route(hub, dependent_id)
     return dependent_id, edge
@@ -111,7 +112,9 @@ def test_releasing_an_edge_has_no_status_window_on_the_dependent(tmp_path: Path,
     assert facts is not None
     assert facts.status().value == ("paused" if paused else "running")
 
-    released = hub.default_adapter(DependencyService).release(edge, by="operator")
+    released = hub.default_adapter(DependencyService).release(
+        edge, dependent=_resolve(hub, dependent_id), by=person("operator")
+    )
 
     assert released.released_by == "operator"
     assert hub.default_adapter(IReadChunkDependenciesRepository).list_standing_edges() == []
@@ -127,12 +130,12 @@ def test_a_second_release_of_the_same_pair_is_refused_and_the_first_release_stan
     dependent = _resolve(hub, dependent_id)
     prerequisite = _resolve(hub, prerequisite_id)
     edge = hub.default_adapter(DependencyService).declare(
-        dependent, PrerequisiteScope(prerequisite.chunk_id), by="user:alice"
+        dependent, PrerequisiteScope(prerequisite.chunk_id), by=person("user:alice")
     )
-    released = hub.default_adapter(DependencyService).release(edge, by="user:bob")
+    released = hub.default_adapter(DependencyService).release(edge, dependent=dependent, by=person("user:bob"))
 
     with pytest.raises(NoStandingDependencyToRelease):
-        hub.default_adapter(DependencyService).release(edge, by="user:carol")
+        hub.default_adapter(DependencyService).release(edge, dependent=dependent, by=person("user:carol"))
 
     with hub.engine.connect() as conn:
         rows = conn.execute(hub_scoped(select(s.chunk_dependencies))).mappings().all()
@@ -151,11 +154,11 @@ def test_declaring_against_a_dependent_deleted_after_resolution_is_refused(tmp_p
     dependent = _resolve(hub, dependent_id)
     prerequisite = _resolve(hub, prerequisite_id)
 
-    hub.default_adapter(DeleteService).delete(dependent, by="operator")
+    hub.default_adapter(DeleteService).delete(dependent, by=person("operator"))
 
     with pytest.raises(ChunkNotFound):
         hub.default_adapter(DependencyService).declare(
-            dependent, PrerequisiteScope(prerequisite.chunk_id), by="user:alice"
+            dependent, PrerequisiteScope(prerequisite.chunk_id), by=person("user:alice")
         )
 
     assert hub.default_adapter(IReadChunkDependenciesRepository).list_standing_edges() == []
@@ -171,11 +174,11 @@ def test_declaring_against_a_prerequisite_deleted_after_resolution_is_refused(tm
     dependent = _resolve(hub, dependent_id)
     prerequisite = _resolve(hub, prerequisite_id)
 
-    hub.default_adapter(DeleteService).delete(prerequisite, by="operator")
+    hub.default_adapter(DeleteService).delete(prerequisite, by=person("operator"))
 
     with pytest.raises(PrerequisiteIsEphemeral) as exc_info:
         hub.default_adapter(DependencyService).declare(
-            dependent, PrerequisiteScope(prerequisite.chunk_id), by="user:alice"
+            dependent, PrerequisiteScope(prerequisite.chunk_id), by=person("user:alice")
         )
 
     assert exc_info.value.chunk_id == prerequisite_id
@@ -193,11 +196,11 @@ def test_declaring_against_a_prerequisite_grouped_away_after_resolution_is_refus
     dependent = _resolve(hub, dependent_id)
     prerequisite = _resolve(hub, prerequisite_id)
 
-    hub.default_adapter(GroupService).group(survivor_id, [prerequisite_id])
+    hub.default_adapter(GroupService).group(survivor_id, [prerequisite_id], by=person())
 
     with pytest.raises(PrerequisiteIsEphemeral) as exc_info:
         hub.default_adapter(DependencyService).declare(
-            dependent, PrerequisiteScope(prerequisite.chunk_id), by="user:alice"
+            dependent, PrerequisiteScope(prerequisite.chunk_id), by=person("user:alice")
         )
 
     assert exc_info.value.chunk_id == prerequisite_id

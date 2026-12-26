@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.event_log import EventLogService, close_skipped_events
 from winter_fleet.hub.domain.chunk.flow_writes import LeverWrite, waiting
@@ -185,11 +187,13 @@ class RestartService:
         transactions: IHubTransactions,
         record: IReadChunkRecordRepository,
         closer_available: Callable[[str], bool],
+        acts: IWriteActRepository,
         events: EventLogService,
     ) -> None:
         self._movement = movement
         self._submissions = submissions
         self._events = events
+        self._acts = acts
         self._decisions = decisions
         # Read for the gate decision's terminal verdict, under the unit's lock.
         self._facts = facts
@@ -207,7 +211,7 @@ class RestartService:
         graph: Graph,
         *,
         node_name: str | None,
-        by: str,
+        by: Actor,
         to_graph: Graph | None = None,
         note: str | None = None,
     ) -> LeverWrite:
@@ -238,12 +242,13 @@ class RestartService:
                 and self._graphs.is_retired(to_graph.graph_id, transaction=locked),
             )
             open_submissions = self._submissions.open_flow_submissions(chunk.chunk_id, transaction=locked)
+            at = self._clock.now()
             written = self._movement.record_restart(
                 chunk.chunk_id,
                 from_node_id=plan.from_node_id,
                 to_node_id=plan.to_node_id,
-                by=by,
-                at=self._clock.now(),
+                by=person_of(by),
+                at=at,
                 decision_id=plan.decision_id,
                 answered_question_ids=plan.answered_question_ids,
                 answer=plan.answer,
@@ -266,5 +271,6 @@ class RestartService:
                 epoch=landed.epoch_floor(),
                 close_decision=decide_close_enqueue(current.work_refs, self._closer_available),
             )
+            self._acts.record(chunk_act(by, "restart", chunk.chunk_id, current.project_id, at=at), transaction=locked)
         self._events.publish(*close_skipped_events(close_skipped, chunk=current))
         return written

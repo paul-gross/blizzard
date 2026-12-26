@@ -58,6 +58,115 @@
         "title": "AbsorberNotLiveProblem",
         "type": "object"
       },
+      "ActPageView": {
+        "description": "A page of acts, newest first \u2014 ``next_cursor`` is ``None`` exactly when this page is the last one.",
+        "properties": {
+          "entries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ActView"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "entries",
+          "next_cursor"
+        ],
+        "title": "ActPageView",
+        "type": "object"
+      },
+      "ActView": {
+        "description": "One act. ``kind`` is ``<record>.<act>``, and ``verb`` the permission it was made under \u2014 ``null`` for a member's\nown thing. ``person`` is ``null`` when a runner acted and named nobody. ``via`` says how the caller came:\n``session`` or ``runner``. A runner's ``via_name`` is ``null`` to a caller without ``fleet:view`` across the\ntenant.",
+        "properties": {
+          "act_id": {
+            "title": "Act Id",
+            "type": "string"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "verb": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Permission",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via": {
+            "title": "Via",
+            "type": "string"
+          },
+          "via_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via Name"
+          }
+        },
+        "required": [
+          "act_id",
+          "at",
+          "kind",
+          "verb",
+          "subject",
+          "person",
+          "identity",
+          "via",
+          "via_name"
+        ],
+        "title": "ActView",
+        "type": "object"
+      },
       "ActiveDormantReleaseRequest": {
         "description": "Release an observed active route whose local worker is dormant.",
         "properties": {
@@ -18359,10 +18468,30 @@
           "chr",
           "urg",
           "rol",
-          "sst"
+          "sst",
+          "act"
         ],
         "title": "IdPrefix",
         "type": "string"
+      },
+      "IdentityRef": {
+        "description": "An automation identity, and its name as it was when it acted.",
+        "properties": {
+          "identity_id": {
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_id",
+          "name"
+        ],
+        "title": "IdentityRef",
+        "type": "object"
       },
       "IdpDisabledProblem": {
         "additionalProperties": true,
@@ -21650,6 +21779,25 @@
           "area"
         ],
         "title": "PermissionRequiredProblem",
+        "type": "object"
+      },
+      "PersonRef": {
+        "description": "A person, by their user id and current username.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "PersonRef",
         "type": "object"
       },
       "PinnedGraphMissingProblem": {
@@ -30379,6 +30527,30 @@
           "revision"
         ],
         "title": "StaleChecksProblem",
+        "type": "object"
+      },
+      "SubjectRef": {
+        "description": "The record an act changed. ``name`` is its name as it was then \u2014 its id, for a record with no name.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "SubjectRef",
         "type": "object"
       },
       "SubmissionNotFoundProblem": {
@@ -44010,6 +44182,149 @@
         ]
       }
     },
+    "/api/chunks/{chunk_id}/acts": {
+      "get": {
+        "description": "Who did what to CHUNK, newest first, each person by their current username. ``cursor`` is a prior page's\n``next_cursor``; 422 for one that names no act on CHUNK. 404 for an unknown chunk or one the caller cannot see. An\nact on something of a project the caller cannot see is left out. A runner's name is shown only to a caller\nholding ``fleet:view`` across the tenant.",
+        "operationId": "list_chunk_acts_api_chunks__chunk_id__acts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActPageView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TenantNotFoundProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChunkNotFoundProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedCursorProblem"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "List Chunk Acts",
+        "tags": [
+          "chunks"
+        ]
+      }
+    },
     "/api/chunks/{chunk_id}/close-diagnostic": {
       "get": {
         "description": "Page close evidence independently in durable write order; never return failure details.",
@@ -53580,7 +53895,7 @@
     },
     "/api/fleet/chunks/{chunk_id}/pause": {
       "post": {
-        "description": "Pause the chunk with a runner's own bearer token \u2014 the same transition as the\noperator route, recorded as ``operator``.",
+        "description": "Pause the chunk with a runner's own bearer token \u2014 the same transition as the\noperator route, recorded as the runner's own act, naming no person.",
         "operationId": "pause_chunk_api_fleet_chunks__chunk_id__pause_post",
         "parameters": [
           {
@@ -54230,7 +54545,7 @@
     },
     "/api/fleet/chunks/{chunk_id}/resume": {
       "post": {
-        "description": "Resume the chunk with a runner's own bearer token. Takes no body, so the\nresume is always recorded as ``operator``.",
+        "description": "Resume the chunk with a runner's own bearer token, recorded as the runner's own act,\nnaming no person.",
         "operationId": "resume_chunk_api_fleet_chunks__chunk_id__resume_post",
         "parameters": [
           {

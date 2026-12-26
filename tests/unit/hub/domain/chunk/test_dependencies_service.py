@@ -16,6 +16,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
@@ -175,8 +176,8 @@ def test_declare_and_release_declare_their_exact_lock_sets(monkeypatch: pytest.M
 
     monkeypatch.setattr(_FakeUnit, "lock_set", lock_set)
     service, _ = _service(_FakeDependenciesRepo())
-    edge = service.declare(_DEPENDENT, _PREREQUISITE, by="user:alice")
-    service.release(edge, by="user:bob")
+    edge = service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:alice"))
+    service.release(edge, dependent=_DEPENDENT, by=person("user:bob"))
 
     assert calls == [(["chk_dependent", "chk_prereq"], [DEPENDENCIES_LOCK]), ((), [DEPENDENCIES_LOCK])]
 
@@ -206,6 +207,7 @@ def _service(
             lifecycle=cast(IReadChunkLifecycleRepository, lifecycle_repo),
             transactions=cast(IHubTransactions, _FakeTransactions()),
             clock=FixedClock(instant=_T0),
+            acts=RecordedActs(),
         ),
         facts_repo,
     )
@@ -215,7 +217,7 @@ def test_declare_on_an_unclaimed_dependent_stores_the_edge() -> None:
     repo = _FakeDependenciesRepo()
     service, _ = _service(repo)
 
-    edge = service.declare(_DEPENDENT, _PREREQUISITE, by="user:alice")
+    edge = service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:alice"))
 
     assert edge.dependent_chunk_id == "chk_dependent"
     assert edge.prerequisite_chunk_id == "chk_prereq"
@@ -228,9 +230,9 @@ def test_declare_on_an_unclaimed_dependent_stores_the_edge() -> None:
 def test_declare_is_an_idempotent_no_op_on_an_already_standing_edge() -> None:
     repo = _FakeDependenciesRepo()
     service, _ = _service(repo)
-    first = service.declare(_DEPENDENT, _PREREQUISITE, by="user:alice")
+    first = service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:alice"))
 
-    second = service.declare(_DEPENDENT, _PREREQUISITE, by="user:bob")
+    second = service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:bob"))
 
     assert second == first
     # No second write — the standing edge is reported, not re-declared.
@@ -240,9 +242,9 @@ def test_declare_is_an_idempotent_no_op_on_an_already_standing_edge() -> None:
 def test_release_on_a_standing_edge_marks_it_released_once() -> None:
     repo = _FakeDependenciesRepo()
     service, _ = _service(repo)
-    edge = service.declare(_DEPENDENT, _PREREQUISITE, by="user:alice")
+    edge = service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:alice"))
 
-    released = service.release(edge, by="user:bob")
+    released = service.release(edge, dependent=_DEPENDENT, by=person("user:bob"))
 
     assert released.standing is False
     assert released.released_at == _T0
@@ -256,7 +258,7 @@ def test_declare_is_refused_when_the_dependent_has_left_pre_claim_and_writes_not
     service, _ = _service(repo, _FakeFactsRepo(facts=_running_facts()))
 
     with pytest.raises(DependentNotEditable) as exc_info:
-        service.declare(_DEPENDENT, _PREREQUISITE, by="user:alice")
+        service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:alice"))
 
     assert exc_info.value.chunk_id == "chk_dependent"
     assert exc_info.value.status.value == "running"
@@ -268,12 +270,12 @@ def test_declare_is_refused_when_it_would_close_a_cycle_and_writes_nothing() -> 
     # Standing: A depends on B, B depends on C. Declaring "C depends on A" closes the cycle.
     repo = _FakeDependenciesRepo()
     service, _ = _service(repo)
-    service.declare(_chunk("chk_a"), PrerequisiteScope("chk_b"), by="user:alice")
-    service.declare(_chunk("chk_b"), PrerequisiteScope("chk_c"), by="user:alice")
+    service.declare(_chunk("chk_a"), PrerequisiteScope("chk_b"), by=person("user:alice"))
+    service.declare(_chunk("chk_b"), PrerequisiteScope("chk_c"), by=person("user:alice"))
     before = list(repo.standing)
 
     with pytest.raises(DependencyWouldCloseCycle) as exc_info:
-        service.declare(_chunk("chk_c"), PrerequisiteScope("chk_a"), by="user:alice")
+        service.declare(_chunk("chk_c"), PrerequisiteScope("chk_a"), by=person("user:alice"))
 
     assert exc_info.value.dependent_chunk_id == "chk_c"
     assert exc_info.value.prerequisite_chunk_id == "chk_a"
@@ -285,7 +287,7 @@ def test_declare_of_a_self_edge_is_refused_as_the_trivial_cycle_and_writes_nothi
     service, _ = _service(repo)
 
     with pytest.raises(DependencyWouldCloseCycle) as exc_info:
-        service.declare(_DEPENDENT, PrerequisiteScope("chk_dependent"), by="user:alice")
+        service.declare(_DEPENDENT, PrerequisiteScope("chk_dependent"), by=person("user:alice"))
 
     assert exc_info.value.dependent_chunk_id == "chk_dependent"
     assert exc_info.value.prerequisite_chunk_id == "chk_dependent"
@@ -307,7 +309,7 @@ def test_release_is_refused_when_the_loaded_edge_no_longer_stands_and_writes_not
     )
 
     with pytest.raises(NoStandingDependencyToRelease) as exc_info:
-        service.release(stale, by="user:bob")
+        service.release(stale, dependent=_DEPENDENT, by=person("user:bob"))
 
     assert exc_info.value.dependent_chunk_id == "chk_dependent"
     assert exc_info.value.prerequisite_chunk_id == "chk_prereq"
@@ -321,7 +323,7 @@ def test_declare_onto_a_done_prerequisite_is_accepted_with_no_satisfaction_state
     repo = _FakeDependenciesRepo()
     service, facts_repo = _service(repo)
 
-    edge = service.declare(_DEPENDENT, PrerequisiteScope("chk_prereq_done"), by="user:alice")
+    edge = service.declare(_DEPENDENT, PrerequisiteScope("chk_prereq_done"), by=person("user:alice"))
 
     assert edge.dependent_chunk_id == "chk_dependent"
     assert edge.prerequisite_chunk_id == "chk_prereq_done"
@@ -344,7 +346,7 @@ def test_re_declaring_a_standing_edge_is_still_a_no_op_after_the_dependent_leave
     repo = _FakeDependenciesRepo(standing=[standing])
     service, _ = _service(repo, _FakeFactsRepo(facts=_running_facts()))
 
-    reported = service.declare(_DEPENDENT, _PREREQUISITE, by="user:bob")
+    reported = service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:bob"))
 
     assert reported == standing
     assert repo.declared == []
@@ -359,7 +361,7 @@ def test_declare_is_refused_when_the_prerequisite_is_ephemeral_under_the_lock_an
     service, _ = _service(repo, lifecycle=lifecycle)
 
     with pytest.raises(PrerequisiteIsEphemeral) as exc_info:
-        service.declare(_DEPENDENT, _PREREQUISITE, by="user:alice")
+        service.declare(_DEPENDENT, _PREREQUISITE, by=person("user:alice"))
 
     assert exc_info.value.chunk_id == "chk_prereq"
     assert repo.declared == []

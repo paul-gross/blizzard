@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
+from tests.support.acts import person
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import (
@@ -353,7 +354,9 @@ def test_claim_409_variants_are_all_observed(tmp_path: Path) -> None:
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prerequisite"}])
     dependent = hub.default_adapter(IReadChunkRecordRepository).get(dependent_id)
     assert dependent is not None
-    hub.default_adapter(DependencyService).declare(dependent, PrerequisiteScope(prerequisite_id), by="user:alice")
+    hub.default_adapter(DependencyService).declare(
+        dependent, PrerequisiteScope(prerequisite_id), by=person("user:alice")
+    )
     dependency = claim("r1", dependent_id)
     assert dependency.json()["detail"] == "chunk depends on an unmet prerequisite"
     observe(dependency, RouteClaimDependencyProblem)

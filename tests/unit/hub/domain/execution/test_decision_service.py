@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from tests.support.acts import RecordedActs
 from tests.support.completion_facts import BUILD, CHUNK, GRAPH, T1, arrived_at, decision_fact
 from tests.support.fake_transactions import FakeTransactions
 from winter_fleet.foundation.clock import FixedClock
@@ -28,6 +29,7 @@ def test_a_decision_at_the_key_that_the_probe_missed_replays_without_a_write(clo
         clock=FixedClock(T1),
         closer_available=Mock(return_value=False),
         events=Mock(),
+        acts=RecordedActs(),
     )
     submission = GateSubmission(from_node_id=BUILD.node_id, epoch=1, runner_id="r1")
 

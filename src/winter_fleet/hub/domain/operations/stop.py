@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.flow_writes import LeverWrite, waiting
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, ChunkVerb
@@ -42,17 +44,19 @@ class StopService:
         lifecycle: IWriteChunkLifecycleRepository,
         submissions: IReadChunkFlowSubmissions,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
     ) -> None:
         self._lifecycle = lifecycle
         self._submissions = submissions
         self._facts = facts
+        self._acts = acts
         self._clock = clock
         # ``bzh:store-exclusive-write``.
         self._transactions = transactions
 
-    def stop(self, chunk: Chunk, *, by: str) -> LeverWrite:
+    def stop(self, chunk: Chunk, *, by: Actor) -> LeverWrite:
         """Append ``chunk.stopped``, release the chunk's live route, and close ``stopped`` each of its flow
         submissions waiting its turn, atomically; a submission mid-turn closes at its turn's end. Takes the loaded
         chunk (``bzh:domain-takes-objects``); the terminal-status guard is re-derived fresh under the row lock
@@ -68,10 +72,13 @@ class StopService:
                 raise ChunkNotFound(chunk.chunk_id)
             require_stoppable(chunk.chunk_id, facts)
             open_submissions = self._submissions.open_flow_submissions(chunk.chunk_id, transaction=transaction)
-            return self._lifecycle.record_stop(
+            at = self._clock.now()
+            written = self._lifecycle.record_stop(
                 chunk.chunk_id,
-                by=by,
-                at=self._clock.now(),
+                by=person_of(by),
+                at=at,
                 waiting=waiting(open_submissions),
                 transaction=transaction,
             )
+            self._acts.record(chunk_act(by, "stop", chunk.chunk_id, chunk.project_id, at=at), transaction=transaction)
+            return written

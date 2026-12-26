@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, cast
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, PauseFact
@@ -104,6 +105,7 @@ def _service(repo: _FakeChunkRepo, clock: FixedClock) -> PromoteService:
         facts=cast(IReadChunkFactsRepository, repo),
         transactions=cast(IHubTransactions, repo),
         clock=clock,
+        acts=RecordedActs(),
     )
 
 
@@ -112,7 +114,7 @@ def test_promote_stamps_zero_when_no_chunk_is_currently_ready() -> None:
     repo = _FakeChunkRepo(facts=ChunkFacts(minted=True), ready=[])
     service = _service(repo, clock)
 
-    service.promote(_chunk("chk_1"))
+    service.promote(_chunk("chk_1"), by=person())
 
     assert repo.promoted == [("chk_1", _T0)]
     assert repo.stamped == [("chk_1", 0.0, _T0)]
@@ -128,7 +130,7 @@ def test_promote_stamps_one_past_the_max_effective_position_of_ready_chunks() ->
     )
     service = _service(repo, clock)
 
-    service.promote(_chunk("chk_new"))
+    service.promote(_chunk("chk_new"), by=person())
 
     assert repo.stamped == [("chk_new", 5.0, _T0)]
 
@@ -146,7 +148,7 @@ def test_promote_uses_the_effective_position_fallback_for_ready_chunks_with_no_e
     )
     service = _service(repo, clock)
 
-    service.promote(_chunk("chk_new"))
+    service.promote(_chunk("chk_new"), by=person())
 
     expected = datetime(2025, 6, 1, tzinfo=UTC).timestamp() + 1.0
     assert repo.stamped == [("chk_new", expected, _T0)]
@@ -159,7 +161,7 @@ def test_promote_is_a_complete_no_op_on_an_already_promoted_chunk() -> None:
     repo = _FakeChunkRepo(facts=ChunkFacts(minted=True, promoted=True))
     service = _service(repo, clock)
 
-    service.promote(_chunk("chk_1"))
+    service.promote(_chunk("chk_1"), by=person())
 
     assert repo.promoted == []
     assert repo.stamped == []
@@ -171,7 +173,7 @@ def test_promote_uses_the_injected_clock_not_the_wall_clock() -> None:
     repo = _FakeChunkRepo(facts=ChunkFacts(minted=True), ready=[])
     service = _service(repo, clock)
 
-    service.promote(_chunk("chk_1"))
+    service.promote(_chunk("chk_1"), by=person())
 
     assert repo.promoted == [("chk_1", later)]
     assert repo.stamped == [("chk_1", 0.0, later)]
@@ -192,7 +194,7 @@ def test_promote_stamps_past_a_paused_promoted_chunk_holding_a_high_explicit_pos
     )
     service = _service(repo, clock)
 
-    service.promote(_chunk("chk_new"))
+    service.promote(_chunk("chk_new"), by=person())
 
     assert repo.stamped == [("chk_new", 10.0, _T0)]
 
@@ -200,7 +202,9 @@ def test_promote_stamps_past_a_paused_promoted_chunk_holding_a_high_explicit_pos
 def test_promote_locks_the_chunk_its_anchor_and_both_rankings_in_one_declaration() -> None:
     repo = _FakeChunkRepo(facts=ChunkFacts(minted=True), ready=[_chunk("chk_a")], positions={"chk_a": 0.0})
 
-    _service(repo, FixedClock(instant=_T0)).promote(_chunk("chk_new"), placement=Placement(after_chunk_id="chk_a"))
+    _service(repo, FixedClock(instant=_T0)).promote(
+        _chunk("chk_new"), placement=Placement(after_chunk_id="chk_a"), by=person()
+    )
 
     assert repo.locks == [(["chk_a", "chk_new"], [READY_RANKING_LOCK, BACKLOG_RANKING_LOCK])]
     assert repo.stamped == [("chk_new", 1.0, _T0)]

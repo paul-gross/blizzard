@@ -44,6 +44,7 @@ from winter_fleet.hub.api.work_item_reads import read_chunk_work_items, viewed_c
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import AllProjects, Project
 from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
+from winter_fleet.hub.domain.accountability.model import Actor
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import (
     EmptyIngest,
@@ -228,10 +229,10 @@ def ingest_project_refusal(
     "/chunks",
     response_model=ChunkIngestResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(gate(Permission.CHUNK_INGEST, at=in_body))],
 )
 @inject_sync
 def ingest_chunk(
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_INGEST, at=in_body))],
     request: ChunkIngestRequest,
     http_request: Request,
     projects: FromDishka[IReadProjectRepository],
@@ -281,7 +282,7 @@ def ingest_chunk(
     except DefaultGraphRetired as exc:
         raise ProblemHTTPException(partial(problems_chunks.default_graph_retired_problem, str(exc))) from exc
     try:
-        chunk_id = ingest.ingest(pointers, graph=graph, project=project, urgency=urgency)
+        chunk_id = ingest.ingest(pointers, graph=graph, project=project, by=identity.principal(), urgency=urgency)
     except (UrgencyUnknown, UrgencyRetired) as exc:  # retired after the edge's check
         raise urgency_refusal(exc) from exc
     except IngestSourceNotLinked as exc:  # unlinked after the project was chosen
@@ -564,7 +565,9 @@ def requeue_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        requeue_id = requeues.requeue(chunk, by=identity.user_id, note=request.note if request is not None else None)
+        requeue_id = requeues.requeue(
+            chunk, by=identity.principal(), note=request.note if request is not None else None
+        )
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except NotEscalated as exc:
@@ -608,7 +611,7 @@ def restart_chunk(
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
         restarted = restarts.restart(
-            chunk, graph, node_name=request.node, by=identity.user_id, to_graph=to_graph, note=request.note
+            chunk, graph, node_name=request.node, by=identity.principal(), to_graph=to_graph, note=request.note
         )
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
@@ -635,11 +638,16 @@ def restart_chunk(
     "/chunks/{chunk_id}/detach",
     response_model=ChunkSummary,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def detach_chunk(
-    chunk_id: str, records: Records, detaches: FromDishka[DetachService], frames: Frames, events: Events, views: Views
+    chunk_id: str,
+    records: Records,
+    detaches: FromDishka[DetachService],
+    frames: Frames,
+    events: Events,
+    views: Views,
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Forcibly release a chunk from its runner without touching any escalation."""
     chunk = records.get(chunk_id)
@@ -647,7 +655,7 @@ def detach_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        released_id = detaches.detach(chunk)
+        released_id = detaches.detach(chunk, by=identity.principal())
     except NotRouted as exc:
         raise ProblemHTTPException(partial(problems_chunks.chunk_not_routed_problem, str(exc))) from exc
     facts = change.publish(cause="detached", key=f"route_released:{released_id}")
@@ -672,12 +680,12 @@ def pause_chunk(
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Set a chunk's operator pause brake — the claim is kept, unlike detach."""
-    return paused(chunk_id, identity.user_id, records, pauses, frames, events, views, shown_as=identity.username)
+    return paused(chunk_id, identity.principal(), records, pauses, frames, events, views, shown_as=identity.username)
 
 
 def paused(
     chunk_id: str,
-    by: str,
+    by: Actor,
     records: IReadChunkRecordRepository,
     pauses: PauseService,
     frames: ChunkFrameLoader,
@@ -686,7 +694,8 @@ def paused(
     *,
     shown_as: str | None = None,
 ) -> ChunkSummary:
-    """Pause ``chunk_id`` as ``by``, as the operator and the fleet pause it; 404 unknown, 409 unpausable.
+    """Pause ``chunk_id`` as ``by``, as the operator and the fleet pause it; 404 unknown, 409 unpausable. Pausing a
+    paused chunk changes nothing.
     ``shown_as`` names the acting person on the live update — their username, never ``by``'s user id."""
     chunk = records.get(chunk_id)
     if chunk is None:
@@ -698,6 +707,8 @@ def paused(
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotPausable as exc:
         raise ProblemHTTPException(partial(problems.chunk_not_pausable_problem, exc)) from exc
+    if pause_fact_id is None:
+        return views.view(chunk).summary()
     facts = change.publish(cause="paused", key=f"chunk_pause_facts:{pause_fact_id}", by=shown_as)
     events.publish_queue_changed([chunk.project_id])  # a pause moves the chunk out of the ready queue
     return views.view(chunk, facts=facts).summary()
@@ -720,12 +731,12 @@ def resume_chunk(
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Clear a chunk's operator pause brake — idempotent, never refused."""
-    return resumed(chunk_id, identity.user_id, records, pauses, frames, events, views, shown_as=identity.username)
+    return resumed(chunk_id, identity.principal(), records, pauses, frames, events, views, shown_as=identity.username)
 
 
 def resumed(
     chunk_id: str,
-    by: str,
+    by: Actor,
     records: IReadChunkRecordRepository,
     pauses: PauseService,
     frames: ChunkFrameLoader,
@@ -734,13 +745,19 @@ def resumed(
     *,
     shown_as: str | None = None,
 ) -> ChunkSummary:
-    """Resume ``chunk_id`` as ``by``, as the operator and the fleet resume it; 404 unknown.
+    """Resume ``chunk_id`` as ``by``, as the operator and the fleet resume it; 404 unknown. Resuming a chunk that is not
+    paused changes nothing.
     ``shown_as`` names the acting person on the live update — their username, never ``by``'s user id."""
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
-    pause_fact_id = pauses.resume(chunk, by=by)
+    try:
+        pause_fact_id = pauses.resume(chunk, by=by)
+    except ChunkNotFound as exc:
+        raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
+    if pause_fact_id is None:
+        return views.view(chunk).summary()
     facts = change.publish(cause="resumed", key=f"chunk_pause_facts:{pause_fact_id}", by=shown_as)
     events.publish_queue_changed([chunk.project_id])  # a resume can re-admit the chunk to the queue
     return views.view(chunk, facts=facts).summary()
@@ -773,7 +790,7 @@ def stop_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        stopped = stops.stop(chunk, by=identity.user_id)
+        stopped = stops.stop(chunk, by=identity.principal())
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotStoppable as exc:
@@ -811,7 +828,7 @@ def complete_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        completed = completions.complete(chunk, by=identity.user_id)
+        completed = completions.complete(chunk, by=identity.principal())
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     key = f"chunk_completed:{completed.fact_id}" if completed is not None else None
@@ -836,7 +853,6 @@ def _placement_of(request: ChunkPlacementRequest | None) -> Placement:
     "/chunks/{chunk_id}/promote",
     response_model=ChunkSummary,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def promote_chunk(
@@ -846,6 +862,7 @@ def promote_chunk(
     frames: Frames,
     events: Events,
     views: Views,
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
     request: ChunkPlacementRequest | None = None,
 ) -> ChunkSummary:
     """Promote a not-ready chunk to ready so a runner may claim it.
@@ -860,7 +877,7 @@ def promote_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        promoted_id = promotions.promote(chunk, placement=placement)
+        promoted_id = promotions.promote(chunk, by=identity.principal(), placement=placement)
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotPromotable as exc:
@@ -879,7 +896,6 @@ def promote_chunk(
     "/chunks/{chunk_id}/demote",
     response_model=ChunkSummary,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def demote_chunk(
@@ -889,6 +905,7 @@ def demote_chunk(
     frames: Frames,
     events: Events,
     views: Views,
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
     request: ChunkPlacementRequest | None = None,
 ) -> ChunkSummary:
     """Demote a ready chunk back to not-ready, keeping its id, history, edges, pin, and defaults.
@@ -903,7 +920,7 @@ def demote_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        demoted_id = demotions.demote(chunk, placement=placement)
+        demoted_id = demotions.demote(chunk, by=identity.principal(), placement=placement)
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotDemotable as exc:
@@ -922,7 +939,6 @@ def demote_chunk(
     "/chunks/{chunk_id}",
     response_model=ChunkPatchResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def patch_chunk(
@@ -936,6 +952,7 @@ def patch_chunk(
     frames: Frames,
     events: Events,
     views: Views,
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkPatchResponse:
     """Apply the body's fields in one all-or-nothing edit; an urgency change also publishes the queue's change.
     404 for an unknown chunk or an unresolvable graph, 422 for a blank value, ``urgency_unknown``/``urgency_retired``,
@@ -945,7 +962,7 @@ def patch_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        plan = ChunkPatchBody(request, edits, graphs, urgencies).apply(chunk)
+        plan = ChunkPatchBody(request, edits, graphs, urgencies).apply(chunk, by=identity.principal())
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotEditable as exc:
@@ -1005,7 +1022,7 @@ def delete_chunk(
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        deleted_id = deletes.delete(chunk, by=identity.user_id)
+        deleted_id = deletes.delete(chunk, by=identity.principal())
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotDeletable as exc:

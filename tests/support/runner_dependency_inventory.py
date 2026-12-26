@@ -47,8 +47,6 @@ GET /api/fleet/system-artifacts
 GET /api/fleet/system-artifacts/{name}
 POST /api/fleet/chunks/{chunk_id}/artifact-check
 POST /api/fleet/chunks/{chunk_id}/hub-advance
-POST /api/fleet/chunks/{chunk_id}/pause
-POST /api/fleet/chunks/{chunk_id}/resume
 POST /api/fleet/queue/peek
 """,
     ),
@@ -67,20 +65,22 @@ GET /api/fleet/chunks/{chunk_id}/analytics/spend/nodes
         FLEET_REQUEST,
         """
 GET /api/fleet/chunks/{chunk_id}/envelope
-POST /api/fleet/chunks/{chunk_id}/check-plan
 GET /api/fleet/runners/{runner_id}
 GET /api/fleet/runners/{runner_id}/decisions
-PUT /api/fleet/runners/{runner_id}/mark/icon
-POST /api/fleet/transcripts
+POST /api/fleet/chunks/{chunk_id}/check-plan
 POST /api/fleet/chunks/{chunk_id}/completions
 POST /api/fleet/chunks/{chunk_id}/decisions
+POST /api/fleet/chunks/{chunk_id}/pause
 POST /api/fleet/chunks/{chunk_id}/release
 POST /api/fleet/chunks/{chunk_id}/release-incomplete-binding
 POST /api/fleet/chunks/{chunk_id}/release-throttled
+POST /api/fleet/chunks/{chunk_id}/resume
 POST /api/fleet/chunks/{chunk_id}/route-token
 POST /api/fleet/chunks/{chunk_id}/route-token/recovery
 POST /api/fleet/events
 POST /api/fleet/runners
+POST /api/fleet/transcripts
+PUT /api/fleet/runners/{runner_id}/mark/icon
 """,
     ),
     (

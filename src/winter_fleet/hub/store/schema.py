@@ -3192,6 +3192,37 @@ Index(
     postgresql_where=step_starts.c.ended_at.is_(None),
 )
 
+# --- Acts ------------------------------------------------------------------------
+# One append-only row per act that changed something, written in that change's transaction. ``user_id`` and
+# ``identity_id`` carry no FK, and a name is the record's as it was then.
+
+acts = Table(
+    "acts",
+    metadata,
+    Column("act_id", String, primary_key=True, info={"hub_unique": True}),  # act_<ulid>
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_acts_tenant_id"), nullable=False),
+    Column("at", UtcDateTime, nullable=False),
+    Column("kind", String, nullable=False),  # <record>.<act>
+    Column("verb", String, nullable=True),  # a winter_fleet.auth_core.Permission value; null for a member's own thing
+    # Null for an act on something of the tenant's.
+    Column("project_id", String, ForeignKey("projects.project_id", name="fk_acts_projects"), nullable=True),
+    Column("subject_kind", String, nullable=False),
+    Column("subject_id", String, nullable=False),
+    Column("subject_name", String, nullable=False),
+    Column("chunk_id", String, ForeignKey("chunks.chunk_id", name="fk_acts_chunks"), nullable=True),
+    Column("user_id", String, nullable=True),  # null when a runner acted and named nobody
+    Column("identity_id", String, nullable=True),
+    Column("identity_name", String, nullable=True),
+    Column("via", String, nullable=False),  # session | runner
+    Column("via_id", String, nullable=True),
+    Column("via_name", String, nullable=True),
+    info={"reach": "project"},
+)
+Index("ix_acts_tenant_at", acts.c.tenant_id, acts.c.at, acts.c.act_id)
+Index("ix_acts_tenant_chunk", acts.c.tenant_id, acts.c.chunk_id, acts.c.at, acts.c.act_id)
+Index("ix_acts_tenant_identity", acts.c.tenant_id, acts.c.identity_id, acts.c.at)
+Index("ix_acts_tenant_via", acts.c.tenant_id, acts.c.via, acts.c.via_id, acts.c.at)
+
 # --- Invitations -----------------------------------------------------------------
 # One invitation admits one email address into one tenant with one role. ``email`` is stored
 # lowercased; ``token_hash`` is the sha256 of the link's token, which is never stored.

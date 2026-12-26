@@ -12,6 +12,7 @@ from typing import Any
 
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.event_log import EventLogService
 from winter_fleet.hub.domain.chunk.model import WorkRefLabel
 from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
@@ -128,6 +129,7 @@ def decision_service(
     retired: RetiredRunnerGuard,
     clock: IClock,
     closers: IWorkClosers,
+    acts: IWriteActRepository,
     events: EventLogService,
 ) -> DecisionService:
     """The tenant's decision service, its source closers judged against the tenant's configured work sources."""
@@ -139,6 +141,7 @@ def decision_service(
         retired=retired,
         clock=clock,
         closer_available=lambda source: closers.closer(source) is not None,
+        acts=acts,
         events=events,
     )
 
@@ -153,6 +156,7 @@ def requeue_service(
     transactions: IHubTransactions,
     clock: IClock,
     closers: IWorkClosers,
+    acts: IWriteActRepository,
     events: EventLogService,
 ) -> RequeueService:
     """The tenant's requeue, its source closers judged against the tenant's configured work sources."""
@@ -166,6 +170,7 @@ def requeue_service(
         transactions=transactions,
         clock=clock,
         closer_available=lambda source: closers.closer(source) is not None,
+        acts=acts,
         events=events,
     )
 

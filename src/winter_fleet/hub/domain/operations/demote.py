@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, ChunkVerb
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -57,16 +59,18 @@ class DemoteService:
         record: IReadChunkRecordRepository,
         queue: IWriteChunkQueueRepository,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
     ) -> None:
         self._record = record
         self._queue = queue
         self._facts = facts
+        self._acts = acts
         self._transactions = transactions
         self._clock = clock
 
-    def demote(self, chunk: Chunk, *, placement: Placement = TAIL_PLACEMENT) -> int | None:
+    def demote(self, chunk: Chunk, *, by: Actor, placement: Placement = TAIL_PLACEMENT) -> int | None:
         """Append the ``chunk.demoted`` fact and stamp an explicit backlog position, in one unit, as
         :func:`demotion_writes` decides over the chunk's facts read in it: ``None`` for a replay on a
         chunk not currently promoted, :class:`ChunkNotDemotable` for one outside the window,
@@ -97,6 +101,8 @@ class DemoteService:
             now = self._clock.now()
             if landing.renormalized:
                 write_positions(self._queue, QueueList.NOT_READY, landing.renormalized, at=now, transaction=locked)
-            return self._queue.record_demote_with_position(
+            demoted_id = self._queue.record_demote_with_position(
                 chunk.chunk_id, position=landing.position, at=now, transaction=locked
             )
+            self._acts.record(chunk_act(by, "demote", chunk.chunk_id, chunk.project_id, at=now), transaction=locked)
+            return demoted_id

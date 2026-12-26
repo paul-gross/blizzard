@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.model import Chunk, RouteReleaseCause
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -96,6 +97,7 @@ def _service(route: Route | None, *, clock: FixedClock | None = None) -> tuple[D
         facts=cast(IReadChunkFactsRepository, _FakeFacts()),
         transactions=cast(IHubTransactions, _FakeTransactions()),
         clock=clock or FixedClock(instant=_T0),
+        acts=RecordedActs(),
     )
     return service, repo
 
@@ -103,7 +105,7 @@ def _service(route: Route | None, *, clock: FixedClock | None = None) -> tuple[D
 def test_detach_releases_the_live_route_with_the_injected_clocks_now() -> None:
     service, repo = _service(_route())
 
-    service.detach(_CHUNK)
+    service.detach(_CHUNK, by=person())
 
     assert repo.released == [("chk_1", _T0)]
 
@@ -112,7 +114,7 @@ def test_detach_raises_not_routed_and_writes_nothing_when_there_is_no_live_route
     service, repo = _service(None)
 
     with pytest.raises(NotRouted):
-        service.detach(_CHUNK)
+        service.detach(_CHUNK, by=person())
 
     assert repo.released == []
 
@@ -121,7 +123,7 @@ def test_detach_uses_the_injected_clock_not_the_wall_clock() -> None:
     later = datetime(2026, 6, 1, tzinfo=UTC)
     service, repo = _service(_route(), clock=FixedClock(instant=later))
 
-    service.detach(_CHUNK)
+    service.detach(_CHUNK, by=person())
 
     assert repo.released == [("chk_1", later)]
 
@@ -129,7 +131,7 @@ def test_detach_uses_the_injected_clock_not_the_wall_clock() -> None:
 def test_detach_records_its_own_cause() -> None:
     service, repo = _service(_route())
 
-    service.detach(_CHUNK)
+    service.detach(_CHUNK, by=person())
 
     assert repo.causes == [RouteReleaseCause.DETACH]
 

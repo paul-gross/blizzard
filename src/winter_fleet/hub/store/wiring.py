@@ -37,6 +37,7 @@ from winter_fleet.hub.open_tenants import IReadOpenTenants, OpenTenants
 from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener
 from winter_fleet.hub.store import MIGRATIONS_DIR
 from winter_fleet.hub.store.errors import HubStoreConnections
+from winter_fleet.hub.store.internal.act_store import ActStore
 from winter_fleet.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
 from winter_fleet.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
 from winter_fleet.hub.store.internal.cadence_store import CadenceStore
@@ -250,11 +251,12 @@ class ChunkOperationsRefs:
     chunks: ChunkStoreRefs
     work_items: Ref[WorkItemStore]
     flows: Ref[FlowStore]
+    acts: Ref[ActStore]
 
 
 def register_chunk_operations(registry: Registry) -> ChunkOperationsRefs:
-    """Declare the tenant's chunk-seam adapters, hub work-item store and flow store once per tenant, handing back the
-    ``Ref`` of each, which the chunk, operations and work-items areas' ports alias."""
+    """Declare the tenant's chunk-seam adapters, hub work-item store, flow store and act store once per tenant, handing
+    back the ``Ref`` of each, which the chunk, operations, work-items and accountability areas' ports alias."""
     refs = StoreRefs({each: registry.service(each, lifetime=Lifetime.TENANT) for each in _CHUNK_SERVICES})
     return ChunkOperationsRefs(
         chunks=ChunkStoreRefs(
@@ -278,12 +280,13 @@ def register_chunk_operations(registry: Registry) -> ChunkOperationsRefs:
         ),
         work_items=registry.service(WorkItemStore, lifetime=Lifetime.TENANT),
         flows=registry.factory(tenant_flows, lifetime=Lifetime.TENANT),
+        acts=registry.service(ActStore, lifetime=Lifetime.TENANT),
     )
 
 
 def register_chunk_operations_absent(registry: Registry) -> None:
     """Declare the chunk operations' adapters absent, for the store-free graph."""
-    for missing in (*_CHUNK_SERVICES, WorkItemStore, FlowStore):
+    for missing in (*_CHUNK_SERVICES, WorkItemStore, FlowStore, ActStore):
         registry.absent(port(missing), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
 
 

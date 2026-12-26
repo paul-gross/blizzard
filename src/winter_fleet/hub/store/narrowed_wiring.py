@@ -14,6 +14,7 @@ from winter_fleet.hub.domain.garden.runs.history import GardenRunService
 from winter_fleet.hub.domain.garden.runs.sweeps import GardenSweepsService
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.scopes.narrowed import (
+    NarrowedActReads,
     NarrowedCheckReads,
     NarrowedChunkReads,
     NarrowedCredentialReads,
@@ -41,6 +42,7 @@ from winter_fleet.hub.scopes.narrowed_garden import (
     NarrowedScopeReads,
 )
 from winter_fleet.hub.store.errors import HubStoreConnections
+from winter_fleet.hub.store.internal.act_store import ActStore
 from winter_fleet.hub.store.internal.cadence_store import CadenceStore
 from winter_fleet.hub.store.internal.check_definitions import CheckDefinitionStore
 from winter_fleet.hub.store.internal.chunk_delivery_store import ChunkDeliveryStore
@@ -119,6 +121,7 @@ class NarrowedReadsOpener:
             tenant_view=tenant_view,
             units=NarrowedReadUnits(HubReadUnits(store)),
             chunks=NarrowedChunkReads(ChunkRecordStore(store, self._clock)),
+            acts=NarrowedActReads(ActStore(store)),
             projects=NarrowedProjectReads(ProjectStore(store), None if tenants is None else ProjectStore(tenants)),
             links=NarrowedLinkReads(ProjectLinkStore(store)),
             checks=NarrowedCheckReads(CheckDefinitionStore(store)),

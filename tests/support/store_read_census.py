@@ -16,6 +16,7 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tests.support.acts import person
 from tests.support.chunk_stores import ChunkStores, resolved_chunk_stores
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.finding_units import seed_fact
@@ -91,6 +92,7 @@ from winter_fleet.hub.auth.service import AuthService
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.auth.superuser_bootstrap import IReadSuperuserBootstrapRepository
 from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.domain.accountability.ports import IReadActRepository
 from winter_fleet.hub.domain.cadence.errands import ErrandKey, errands
 from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
 from winter_fleet.hub.domain.cadence.model import CadenceShape, ChoreShape
@@ -1547,6 +1549,7 @@ class HubWorld:
     chunk_question: str
     chunk_artifacts: str
     chunk_delivery_a: str
+    chunk_acted: str
     chunk_dependency_dependent: str
     chunk_dependency_prerequisite: str
     chunk_lifecycle_merged: str
@@ -2488,7 +2491,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
     chunk_lifecycle_merged = "ch_hub_lifecycle_merged"
     _mint(chunk_lifecycle_survivor, "1021", at=_ht(83))
     _mint(chunk_lifecycle_merged, "1022", at=_ht(84))
-    hub.default_adapter(GroupService).group(chunk_lifecycle_survivor, [chunk_lifecycle_merged])
+    hub.default_adapter(GroupService).group(chunk_lifecycle_survivor, [chunk_lifecycle_merged], by=person())
 
     # --- route ---------------------------------------------------------------------------------
     chunk_route_a = "ch_hub_route_a"
@@ -2803,6 +2806,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
         chunk_question=chunk_question,
         chunk_artifacts=chunk_artifacts,
         chunk_delivery_a=chunk_delivery_a,
+        chunk_acted=chunk_lifecycle_survivor,
         chunk_dependency_dependent=chunk_dependency_dependent,
         chunk_dependency_prerequisite=chunk_dependency_prerequisite,
         chunk_lifecycle_merged=chunk_lifecycle_merged,
@@ -2849,6 +2853,12 @@ def _loaded(chunk: Chunk | None) -> Chunk:
 def _owns_shell_lease(w: HubWorld) -> bool:
     with chunk_unit(w.store_connections, w.chunk_route_a) as transaction:
         return w.read.facts.owns_shell_lease(w.chunk_route_a, 1, HUB_RUNNER_ID, "lease", transaction=transaction)
+
+
+def _read_acts(acts: IReadActRepository, chunk_id: str) -> None:
+    """The first page and the page after one of its acts, whose query differs."""
+    first = acts.chunk_acts(chunk_id, cursor=None, limit=1)
+    acts.chunk_acts(chunk_id, cursor=first.acts[0].act_id, limit=1)
 
 
 HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
@@ -3076,6 +3086,7 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
         [("acme/widget", _HUB_BASE)]
     ),
     (IReadChunkDeliveryRepository, "pending_close_intents"): lambda w: w.read.delivery.pending_close_intents(),
+    (IReadActRepository, "chunk_acts"): lambda w: _read_acts(w.hub.default_adapter(IReadActRepository), w.chunk_acted),
     (IReadChunkDependenciesRepository, "list_standing_edges"): lambda w: w.read.dependencies.list_standing_edges(),
     (IReadChunkDependenciesRepository, "standing_edge"): lambda w: w.read.dependencies.standing_edge(
         w.chunk_dependency_dependent, w.chunk_dependency_prerequisite

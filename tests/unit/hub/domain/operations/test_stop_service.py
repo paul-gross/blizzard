@@ -20,6 +20,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.node_steps import Executor
@@ -117,6 +118,7 @@ def _service(facts: ChunkFacts | None) -> tuple[StopService, _FakeChunkRepo]:
         facts=cast(IReadChunkFactsRepository, _FakeFacts(facts)),
         transactions=cast(IHubTransactions, _FakeTransactions(clock)),
         clock=clock,
+        acts=RecordedActs(),
     )
     return service, repo
 
@@ -182,7 +184,7 @@ def test_stop_refuses_done_and_stopped(facts_factory: Callable[[], ChunkFacts]) 
     service, repo = _service(facts_factory())
 
     with pytest.raises(ChunkNotStoppable):
-        service.stop(_CHUNK, by="operator")
+        service.stop(_CHUNK, by=person("operator"))
 
     assert repo.stopped == []
 
@@ -195,7 +197,7 @@ def test_stop_refuses_done_and_stopped(facts_factory: Callable[[], ChunkFacts]) 
 def test_stop_allows_every_non_terminal_status(facts_factory: Callable[[], ChunkFacts]) -> None:
     service, repo = _service(facts_factory())
 
-    service.stop(_CHUNK, by="operator")
+    service.stop(_CHUNK, by=person("operator"))
 
     assert repo.stopped == [("chk_1", "operator")]
 
@@ -204,7 +206,7 @@ def test_stop_refusal_carries_the_offending_status_on_the_exception() -> None:
     service, _ = _service(_done_facts())
 
     with pytest.raises(ChunkNotStoppable) as excinfo:
-        service.stop(_CHUNK, by="operator")
+        service.stop(_CHUNK, by=person("operator"))
 
     assert excinfo.value.status is ChunkStatus.DONE
     assert excinfo.value.chunk_id == "chk_1"
@@ -215,7 +217,7 @@ def test_stop_refusal_carries_the_offending_status_on_the_exception() -> None:
 def test_stop_records_who_stopped_it() -> None:
     service, repo = _service(_not_ready_facts())
 
-    service.stop(_CHUNK, by="paul")
+    service.stop(_CHUNK, by=person("paul"))
 
     assert repo.stopped == [("chk_1", "paul")]
 
@@ -226,7 +228,7 @@ def test_stop_raises_chunk_not_found_for_a_chunk_gone_under_the_lock() -> None:
     service, repo = _service(None)
 
     with pytest.raises(ChunkNotFound):
-        service.stop(_CHUNK, by="operator")
+        service.stop(_CHUNK, by=person("operator"))
 
     assert repo.stopped == []
 
@@ -234,7 +236,7 @@ def test_stop_raises_chunk_not_found_for_a_chunk_gone_under_the_lock() -> None:
 def test_stop_stamps_at_after_the_row_lock_is_taken() -> None:
     service, repo = _service(_not_ready_facts())
 
-    service.stop(_CHUNK, by="operator")
+    service.stop(_CHUNK, by=person("operator"))
 
     assert repo.stamps == [_T0 + _LOCK_WAIT]
 
@@ -243,6 +245,6 @@ def test_stop_names_the_waiting_submissions_it_read_on_the_handle_unit() -> None
     """The stop withdraws the submissions waiting their turn, in arrival order; one mid-turn is left to its turn."""
     service, repo = _service(_delivering_facts())
 
-    service.stop(_CHUNK, by="operator")
+    service.stop(_CHUNK, by=person("operator"))
 
     assert repo.waiting == [("fs_1", "fs_3")]

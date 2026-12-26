@@ -14,12 +14,15 @@ from datetime import datetime
 from enum import Enum
 from typing import Protocol
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.hub.domain.accountability.model import Actor, Subject, act_by, chunk_act
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.dependencies import FoldEdgePlan, plan_fold, would_close_a_cycle
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import (
@@ -58,7 +61,7 @@ from winter_fleet.hub.domain.urgency.ports import IReadUrgencyOrder
 
 _log = get_logger("winter_fleet.hub.queue")
 
-# Grouping stays actor-less on the wire; every fold edge is stamped with this fixed actor.
+# Every fold edge is stamped with this fixed actor; the act the group records names who folded.
 FOLD_ACTOR = "fold"
 
 
@@ -936,6 +939,7 @@ class QueueService:
         *,
         queue: IWriteChunkQueueRepository,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
         order: QueueOrder,
@@ -945,37 +949,60 @@ class QueueService:
         self._transactions = transactions
         self._clock = clock
         self._order = order
+        self._acts = acts
 
-    def reorder(self, list_: QueueList, chunks: Sequence[Chunk]) -> RankedOrder:
+    def reorder(self, list_: QueueList, chunks: Sequence[Chunk], *, by: Actor) -> RankedOrder:
         """Replace ``list_``'s whole order with the named ``chunks`` first, then every unnamed member
         in its current order, and return the order written with the statuses it was decided on: one
         ascending explicit position per member, front to back. One unit locks the named chunks and
         the list's ranking, re-reads the list in it, decides with :func:`replacement_order`, and
-        writes with the same token (``bzh:write-reestablishes-read``)."""
+        writes with the same token (``bzh:write-reestablishes-read``). An order already standing is
+        written over by nothing."""
         with self._transactions.begin() as transaction:
             locked = ranking_lock_set(transaction, [list_], [chunk.chunk_id for chunk in chunks])
             statuses, candidates = self._locked_candidates(list_, locked)
             current = read_ranking(self._queue, candidates, transaction=locked).ordered(candidates)
             ordered = replacement_order(list_, current, chunks, statuses)
+            if _same_order(ordered, current):
+                return RankedOrder(ordered, statuses, [])
             positions = [(chunk.chunk_id, float(position)) for position, chunk in enumerate(ordered)]
-            write_positions(self._queue, list_, positions, at=self._clock.now(), transaction=locked)
+            at = self._clock.now()
+            write_positions(self._queue, list_, positions, at=at, transaction=locked)
+            projects = {chunk.project_id for chunk in chunks}
+            act = act_by(
+                by,
+                "queue.reorder",
+                Permission.QUEUE_REORDER,
+                Subject("queue", list_.value, list_.value),
+                project_id=next(iter(projects)) if len(projects) == 1 else None,
+                chunk_id=None,
+                at=at,
+            )
+            self._acts.record(act, transaction=locked)
         _log.info("queue order replaced", list=list_.value, chunk_ids=[c.chunk_id for c in ordered])
         return RankedOrder(ordered, statuses, moved_between(current, ordered))
 
-    def place(self, list_: QueueList, chunk: Chunk, intent: PlacementIntent) -> RankedOrder:
+    def place(self, list_: QueueList, chunk: Chunk, intent: PlacementIntent, *, by: Actor) -> RankedOrder:
         """Single-chunk fractional move within ``list_`` by ``intent``: stamp ``chunk`` one new explicit position
         without restamping any other chunk unless the stretch is spent, and return the order that leaves with the
         statuses it was decided on. One unit locks the moving chunk, every anchor and the list's ranking, re-reads
         the list in it, decides with :meth:`QueueRanking.place` — a refusal raises before any write — and writes
-        the landing with the same token (``bzh:write-reestablishes-read``)."""
+        the landing with the same token (``bzh:write-reestablishes-read``). A move that leaves the order as it stands
+        writes nothing."""
         with self._transactions.begin() as transaction:
             anchor_ids = [anchor.chunk_id for anchor in intent.anchors()]
             locked = ranking_lock_set(transaction, [list_], [chunk.chunk_id, *anchor_ids])
             statuses, candidates = self._locked_candidates(list_, locked)
             ranking = read_ranking(self._queue, candidates, transaction=locked)
             landing = ranking.place(list_, candidates, chunk, intent, statuses)
+            ordered = ranking.landed(chunk.chunk_id, landing).ordered(candidates)
+            if _same_order(ordered, ranking.ordered(candidates)):
+                return RankedOrder(ordered, statuses, [])
             positions = [*landing.renormalized, (chunk.chunk_id, landing.position)]
-            write_positions(self._queue, list_, positions, at=self._clock.now(), transaction=locked)
+            at = self._clock.now()
+            write_positions(self._queue, list_, positions, at=at, transaction=locked)
+            act = chunk_act(by, "reorder", chunk.chunk_id, chunk.project_id, at=at, verb=Permission.QUEUE_REORDER)
+            self._acts.record(act, transaction=locked)
         _log.info(
             "queue chunk placed",
             list=list_.value,
@@ -984,9 +1011,7 @@ class QueueService:
             anchor_chunk_ids=anchor_ids,
             position=landing.position,
         )
-        moving = next(c for c in candidates if c.chunk_id == chunk.chunk_id)
-        others = [c for c in candidates if c.chunk_id != moving.chunk_id]
-        return RankedOrder(ranking.landed(moving.chunk_id, landing).ordered([*others, moving]), statuses, [moving])
+        return RankedOrder(ordered, statuses, [next(c for c in candidates if c.chunk_id == chunk.chunk_id)])
 
     def _locked_candidates(
         self, list_: QueueList, transaction: LockedTransaction
@@ -994,6 +1019,10 @@ class QueueService:
         """The live statuses and ``list_``'s members, both read in ``transaction``."""
         statuses = self._facts.load_live_statuses(transaction=transaction)
         return statuses, self._order.candidates(list_, statuses=statuses, transaction=transaction)
+
+
+def _same_order(one: Sequence[Chunk], other: Sequence[Chunk]) -> bool:
+    return [chunk.chunk_id for chunk in one] == [chunk.chunk_id for chunk in other]
 
 
 @domain_model
@@ -1067,8 +1096,10 @@ class GroupService:
         transactions: IHubTransactions,
         facts: IReadChunkFactsRepository,
         record: IReadChunkRecordRepository,
+        acts: IWriteActRepository,
         clock: IClock,
     ) -> None:
+        self._acts = acts
         self._work_refs = work_refs
         self._dependencies = dependencies
         self._transactions = transactions
@@ -1077,7 +1108,7 @@ class GroupService:
         self._clock = clock
 
     def group(
-        self, survivor_id: str, merge_ids: list[str], *, sees: Callable[[str], bool] | None = None
+        self, survivor_id: str, merge_ids: list[str], *, by: Actor, sees: Callable[[str], bool] | None = None
     ) -> GroupResult:
         """Fold ``merge_ids`` into ``survivor_id``; the survivor absorbs their pointers
         and each folded chunk's standing dependency edges. Refused before any
@@ -1086,13 +1117,14 @@ class GroupService:
         ``sees``, when the survivor would wait on a chunk of another (:class:`FoldWaitsOnUnseen`)."""
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(chunks=[survivor_id, *merge_ids], keys=[DEPENDENCIES_LOCK])
-            return self._group(locked, survivor_id, merge_ids, sees)
+            return self._group(locked, survivor_id, merge_ids, by, sees)
 
     def _group(
         self,
         transaction: LockedTransaction,
         survivor_id: str,
         merge_ids: list[str],
+        by: Actor,
         sees: Callable[[str], bool] | None,
     ) -> GroupResult:
         # One read each for the survivor and every merge id.
@@ -1126,6 +1158,7 @@ class GroupService:
                 fold_targets, grouped_into=survivor_id, by=FOLD_ACTOR, at=now, transaction=transaction
             )
             grouped_id = grouped_ids[targets[-1].chunk_id]
+            self._acts.record(chunk_act(by, "group", survivor_id, survivor.project_id, at=now), transaction=transaction)
         _log.info(
             "chunks grouped",
             survivor=survivor_id,

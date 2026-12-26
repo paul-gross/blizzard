@@ -10,6 +10,8 @@ from collections.abc import Callable
 
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.event_log import EventLogService, close_skipped_events
 from winter_fleet.hub.domain.chunk.flow_writes import LeverWrite, waiting
@@ -39,6 +41,7 @@ class CompleteService:
         transactions: IHubTransactions,
         clock: IClock,
         closer_available: Callable[[str], bool],
+        acts: IWriteActRepository,
         events: EventLogService,
     ) -> None:
         self._lifecycle = lifecycle
@@ -46,12 +49,13 @@ class CompleteService:
         self._facts = facts
         self._record = record
         self._events = events
+        self._acts = acts
         self._clock = clock
         self._closer_available = closer_available
         # ``bzh:store-exclusive-write``.
         self._transactions = transactions
 
-    def complete(self, chunk: Chunk, *, by: str) -> LeverWrite | None:
+    def complete(self, chunk: Chunk, *, by: Actor) -> LeverWrite | None:
         """Append ``chunk.completed``, release the chunk's live route, and close ``completed`` each of its
         flow submissions waiting its turn, atomically; a submission mid-turn closes at its turn's end. Takes the
         loaded chunk (``bzh:domain-takes-objects``); the already-``done`` guard is re-derived fresh under the row
@@ -71,13 +75,17 @@ class CompleteService:
             if current is None:
                 raise ChunkNotFound(chunk.chunk_id)
             open_submissions = self._submissions.open_flow_submissions(chunk.chunk_id, transaction=transaction)
+            at = self._clock.now()
             written = self._lifecycle.record_completion(
                 chunk.chunk_id,
-                by=by,
-                at=self._clock.now(),
+                by=person_of(by),
+                at=at,
                 close_decision=decide_close_enqueue(current.work_refs, self._closer_available),
                 waiting=waiting(open_submissions),
                 transaction=transaction,
+            )
+            self._acts.record(
+                chunk_act(by, "complete", chunk.chunk_id, current.project_id, at=at), transaction=transaction
             )
         self._events.publish(*close_skipped_events(written.close_skipped, chunk=chunk))
         return written

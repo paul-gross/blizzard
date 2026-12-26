@@ -38,6 +38,7 @@ from sqlalchemy.sql.base import Executable
 from typing_extensions import TypeIs
 
 from tests.support import engine_lifecycle
+from tests.support.acts import person
 from tests.support.chunk_stores import ChunkStores, build_chunk_stores
 from tests.support.config_inputs import HUB_FLAGS, VERSION_WINDOW, create_hub_app
 from tests.support.registry_overrides import ForgeRegistryBuild, replaced_adapters
@@ -2920,7 +2921,7 @@ def make_ready(hub: HubHarness, chunk_id: str) -> None:
     finds it ``ready``. Bypasses the HTTP route: no operator session and no SSE frame."""
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None, f"unknown chunk {chunk_id}"
-    hub.default_adapter(PromoteService).promote(chunk)
+    hub.default_adapter(PromoteService).promote(chunk, by=person())
 
 
 def claim_route(hub: HubHarness, chunk_id: str, *, runner_id: str = "r1") -> RouteClaimReply:

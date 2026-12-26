@@ -11,6 +11,7 @@ from typing import Any, TypedDict, Unpack, cast
 import httpx2
 import pytest
 
+from tests.support.acts import person
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -714,11 +715,13 @@ def test_a_same_graph_restart_refuses_a_graph_that_changed_since_the_caller_load
     target_id = _target_graph(hub)
     target_graph = hub.default_adapter(IReadGraphRepository).get(target_id)
     assert target_graph is not None
-    hub.default_adapter(EditService).set_graph(stale_chunk, graph=target_graph)  # a concurrent edit re-pins it
+    hub.default_adapter(EditService).set_graph(
+        stale_chunk, graph=target_graph, by=person()
+    )  # a concurrent edit re-pins it
 
     with pytest.raises(RestartGraphPinChanged):
         hub.default_adapter(RestartService).restart(
-            stale_chunk, stale_graph, node_name=None, by="operator", to_graph=None
+            stale_chunk, stale_graph, node_name=None, by=person("operator"), to_graph=None
         )
 
     # Refused writing nothing.

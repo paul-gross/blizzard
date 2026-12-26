@@ -147,7 +147,9 @@ def resolve_decision(
         )
     change = chunk_events.ChunkChanged.before(frames, pre_decision.chunk_id)
     try:
-        result = decisions.resolve(pre_decision, choice=request.choice, resolved_by=identity.user_id, note=request.note)
+        result = decisions.resolve(
+            pre_decision, choice=request.choice, resolved_by=identity.principal(), note=request.note
+        )
     except NotADecisionChoice as exc:
         raise ProblemHTTPException(partial(problems_chunks.not_a_decision_choice_problem, str(exc))) from exc
     except DecisionClosed as exc:

@@ -100,7 +100,6 @@ def asked_question(fact: QuestionAsked) -> AskedQuestion:
 @router.post(
     "/questions",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(gate(Permission.QUESTION_ANSWER, at=in_body))],
 )
 @inject_sync
 def ask_question(
@@ -109,6 +108,7 @@ def ask_question(
     records: FromDishka[IReadChunkRecordRepository],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.QUESTION_ANSWER, at=in_body))],
     access: RequestAccess,
 ) -> dict[str, str]:
     """Land a ``question.asked`` row — the chunk parks ``waiting_on_human``; 409 when fenced out. A chunk the caller
@@ -123,7 +123,7 @@ def ask_question(
             not_found=partial(problems.chunk_not_found_problem, fact.chunk_id),
         )
     change = chunk_events.ChunkChanged.before(frames, fact.chunk_id)
-    refusal = questions.record_asked(asked_question(fact))
+    refusal = questions.record_asked(asked_question(fact), chunk=chunk, by=identity.principal())
     if refusal is not None:
         raise ProblemHTTPException(partial(problems_chunks.question_write_fenced_problem, refusal.detail))
     key = f"questions:{fact.question_id}"
@@ -153,7 +153,7 @@ def answer_question(
         raise ProblemHTTPException(partial(problems.question_not_found_problem, question_id))
     change = chunk_events.ChunkChanged.before(frames, pre_answer.chunk_id)
     try:
-        outcome = questions.answer(pre_answer, answer=request.answer, answered_by=identity.user_id)
+        outcome = questions.answer(pre_answer, answer=request.answer, answered_by=identity.principal())
     except QuestionClosed as exc:
         raise ProblemHTTPException(partial(problems_chunks.question_closed_problem, str(exc))) from exc
     answerer = username_of(usernames(users, [outcome.answered_by]), outcome.answered_by)

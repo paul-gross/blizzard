@@ -8,16 +8,18 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from tests.support.scaffolding import make_graph
 from tests.support.urgency import urgency
 from winter_fleet.foundation.chunk_migration import MigrationMode
 from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import (
@@ -194,7 +196,11 @@ class _FakeUrgencyRepo:
 
 
 def _service(
-    repo: _FakeChunkRepo, graphs: _FakeGraphRepo | None = None, urgencies: _FakeUrgencyRepo | None = None
+    repo: _FakeChunkRepo,
+    graphs: _FakeGraphRepo | None = None,
+    urgencies: _FakeUrgencyRepo | None = None,
+    *,
+    acts: RecordedActs | None = None,
 ) -> EditService:
     """Build an ``EditService`` over ``repo`` with a fresh, single-test row lock (see
     module docstring — the shared-lock race is proven at the component tier).
@@ -205,6 +211,8 @@ def _service(
         facts=_as_facts(repo),
         transactions=cast(IHubTransactions, _FakeTransactions(repo)),
         urgencies=cast(IReadUrgencyRepository, urgencies or _FakeUrgencyRepo()),
+        acts=acts or RecordedActs(),
+        clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)),
     )
 
 
@@ -278,7 +286,7 @@ def test_set_graph_writes_on_a_not_ready_chunk() -> None:
     repo = _FakeChunkRepo(facts=_not_ready_facts())
     service = _service(repo)
 
-    service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+    service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert repo.graphs_set == [("chk_1", "gr_2")]
 
@@ -287,7 +295,7 @@ def test_set_defaults_writes_on_a_not_ready_chunk() -> None:
     repo = _FakeChunkRepo(facts=_not_ready_facts())
     service = _service(repo)
 
-    service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort="medium")
+    service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort="medium", by=person())
 
     assert repo.defaults_set == [("chk_1", ["blizzard:basic"], "medium", [])]
 
@@ -297,7 +305,11 @@ def test_set_defaults_also_writes_default_harnesses() -> None:
     service = _service(repo)
 
     service.set_defaults(
-        _CHUNK, default_model=["blizzard:basic"], default_effort="medium", default_harnesses=["claude_code"]
+        _CHUNK,
+        default_model=["blizzard:basic"],
+        default_effort="medium",
+        default_harnesses=["claude_code"],
+        by=person(),
     )
 
     assert repo.defaults_set == [("chk_1", ["blizzard:basic"], "medium", ["claude_code"])]
@@ -308,7 +320,7 @@ def test_direct_edit_refuses_invalid_harnesses_without_writing(entries: list[str
     repo = _FakeChunkRepo(facts=_ready_facts())
 
     with pytest.raises(InvalidHarnesses):
-        _service(repo).edit(_CHUNK, ChunkEdit(default_model=["blizzard:basic"], default_harnesses=entries))
+        _service(repo).edit(_CHUNK, ChunkEdit(default_model=["blizzard:basic"], default_harnesses=entries), by=person())
 
     assert repo.defaults_set == []
 
@@ -316,7 +328,7 @@ def test_direct_edit_refuses_invalid_harnesses_without_writing(entries: list[str
 def test_direct_edit_normalizes_harnesses_before_writing() -> None:
     repo = _FakeChunkRepo(facts=_ready_facts())
 
-    _service(repo).edit(_CHUNK, ChunkEdit(default_harnesses=[" claude_code ", "codex"]))
+    _service(repo).edit(_CHUNK, ChunkEdit(default_harnesses=[" claude_code ", "codex"]), by=person())
 
     assert repo.defaults_set == [("chk_1", [], None, ["claude_code", "codex"])]
 
@@ -327,7 +339,7 @@ def test_set_defaults_omitting_default_harnesses_leaves_it_at_its_current_value(
     repo = _FakeChunkRepo(facts=_not_ready_facts(), current=chunk)
     service = _service(repo)
 
-    service.set_defaults(chunk, default_model=["blizzard:basic"], default_effort="medium")
+    service.set_defaults(chunk, default_model=["blizzard:basic"], default_effort="medium", by=person())
 
     assert repo.defaults_set == [("chk_1", ["blizzard:basic"], "medium", ["claude_code"])]
 
@@ -337,7 +349,7 @@ def test_set_graph_writes_on_a_ready_unclaimed_chunk() -> None:
     repo = _FakeChunkRepo(facts=_ready_facts())
     service = _service(repo)
 
-    service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+    service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert repo.graphs_set == [("chk_1", "gr_2")]
 
@@ -347,7 +359,7 @@ def test_set_defaults_writes_on_a_ready_unclaimed_chunk() -> None:
     repo = _FakeChunkRepo(facts=_ready_facts())
     service = _service(repo)
 
-    service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort="medium")
+    service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort="medium", by=person())
 
     assert repo.defaults_set == [("chk_1", ["blizzard:basic"], "medium", [])]
 
@@ -362,7 +374,7 @@ def test_set_graph_refuses_every_status_once_claimed(facts_factory: Callable[[],
     service = _service(repo)
 
     with pytest.raises(ChunkNotEditable):
-        service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+        service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert repo.graphs_set == []
 
@@ -377,7 +389,7 @@ def test_set_defaults_refuses_every_status_once_claimed(facts_factory: Callable[
     service = _service(repo)
 
     with pytest.raises(ChunkNotEditable):
-        service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort=None)
+        service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort=None, by=person())
 
     assert repo.defaults_set == []
 
@@ -387,7 +399,7 @@ def test_refusal_carries_the_offending_field_and_status_on_the_exception() -> No
     service = _service(repo)
 
     with pytest.raises(ChunkNotEditable) as excinfo:
-        service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort=None)
+        service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort=None, by=person())
 
     assert excinfo.value.status is ChunkStatus.RUNNING
     assert excinfo.value.chunk_id == "chk_1"
@@ -419,9 +431,11 @@ def test_set_graph_holds_the_locked_transaction_across_its_check_and_write() -> 
         facts=_as_facts(repo),
         transactions=cast(IHubTransactions, _SpyTransactions(repo)),
         urgencies=cast(IReadUrgencyRepository, _FakeUrgencyRepo()),
+        acts=RecordedActs(),
+        clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)),
     )
 
-    service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+    service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert calls == ["acquire", "release"]
     # The write happened inside the acquire/release pair, not before or after it.
@@ -433,7 +447,7 @@ def test_set_graph_refuses_a_retired_target_on_an_editable_chunk() -> None:
     service = _service(repo, graphs=_FakeGraphRepo(retired=frozenset({"gr_2"})))
 
     with pytest.raises(TargetGraphRetired) as excinfo:
-        service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+        service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert excinfo.value.graph_id == "gr_2"
     assert repo.graphs_set == []
@@ -460,7 +474,7 @@ def test_set_graph_refuses_a_ready_chunk_that_has_already_moved() -> None:
     service = _service(repo)
 
     with pytest.raises(ChunkAlreadyMoved) as excinfo:
-        service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+        service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert excinfo.value.chunk_id == "chk_1"
     assert repo.graphs_set == []
@@ -471,7 +485,7 @@ def test_defaults_stay_editable_on_a_ready_chunk_that_has_already_moved() -> Non
     repo = _FakeChunkRepo(facts=_detached_after_running_facts())
     service = _service(repo)
 
-    service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort="medium")
+    service.set_defaults(_CHUNK, default_model=["blizzard:basic"], default_effort="medium", by=person())
 
     assert repo.defaults_set == [("chk_1", ["blizzard:basic"], "medium", [])]
 
@@ -483,7 +497,7 @@ def test_set_graph_reports_chunk_not_editable_before_checking_a_retired_target()
     service = _service(repo, graphs=_FakeGraphRepo(retired=frozenset({"gr_2"})))
 
     with pytest.raises(ChunkNotEditable):
-        service.set_graph(_CHUNK, graph=_TARGET_GRAPH)
+        service.set_graph(_CHUNK, graph=_TARGET_GRAPH, by=person())
 
     assert repo.graphs_set == []
 
@@ -510,7 +524,7 @@ def test_edit_intended_migration_writes_on_every_non_terminal_status(facts_facto
     repo = _FakeChunkRepo(facts=facts_factory())
     service = _service(repo)
 
-    service.edit(_CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH)
+    service.edit(_CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH, by=person())
 
     assert repo.intended_migrations_set == [("chk_1", _MIGRATION_TO_GR2)]
 
@@ -521,7 +535,9 @@ def test_edit_intended_migration_refuses_a_terminal_status(facts_factory: Callab
     service = _service(repo)
 
     with pytest.raises(ChunkNotEditable) as excinfo:
-        service.edit(_CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH)
+        service.edit(
+            _CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH, by=person()
+        )
 
     assert excinfo.value.field == "intended_migration"
     assert repo.intended_migrations_set == []
@@ -558,7 +574,7 @@ def _urgency_service(facts: ChunkFacts, *held: Urgency) -> tuple[EditService, _F
 def test_edit_urgency_writes_on_every_non_terminal_status(facts_factory: Callable[[], ChunkFacts]) -> None:
     service, repo = _urgency_service(facts_factory(), _URGENT)
 
-    plan = service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT))
+    plan = service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT), by=person())
 
     assert repo.urgencies_set == [("chk_1", _URGENT.urgency_id)]
     assert plan.urgency_id == _URGENT.urgency_id
@@ -570,7 +586,7 @@ def test_edit_urgency_refuses_a_terminal_status(facts_factory: Callable[[], Chun
     service, repo = _urgency_service(facts_factory(), _URGENT)
 
     with pytest.raises(ChunkNotEditable) as excinfo:
-        service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT))
+        service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT), by=person())
 
     assert excinfo.value.field == "urgency"
     assert repo.urgencies_set == []
@@ -579,7 +595,7 @@ def test_edit_urgency_refuses_a_terminal_status(facts_factory: Callable[[], Chun
 def test_edit_urgency_the_chunk_already_carries_writes_nothing() -> None:
     service, repo = _urgency_service(_ready_facts(), _STANDARD)
 
-    plan = service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_STANDARD))
+    plan = service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_STANDARD), by=person())
 
     assert repo.urgencies_set == []
     assert plan.urgency_id is None
@@ -589,7 +605,7 @@ def test_edit_urgency_retired_under_the_lock_is_refused_and_writes_nothing() -> 
     service, repo = _urgency_service(_ready_facts(), urgency("urgent", retired=True))
 
     with pytest.raises(UrgencyRetired):
-        service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT))
+        service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT), by=person())
 
     assert repo.urgencies_set == []
 
@@ -598,7 +614,7 @@ def test_edit_urgency_gone_under_the_lock_is_refused_unknown() -> None:
     service, repo = _urgency_service(_ready_facts())
 
     with pytest.raises(UrgencyUnknown):
-        service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT))
+        service.edit(_CARRYING_STANDARD, ChunkEdit(urgency=_URGENT), by=person())
 
     assert repo.urgencies_set == []
 
@@ -606,7 +622,7 @@ def test_edit_urgency_gone_under_the_lock_is_refused_unknown() -> None:
 def test_edit_without_an_urgency_locks_no_urgency_key() -> None:
     service, repo = _urgency_service(_ready_facts())
 
-    service.edit(_CARRYING_STANDARD, ChunkEdit(default_effort="high"))
+    service.edit(_CARRYING_STANDARD, ChunkEdit(default_effort="high"), by=person())
 
     assert repo.keys_locked == [[]]
     assert repo.urgencies_set == []
@@ -615,19 +631,39 @@ def test_edit_without_an_urgency_locks_no_urgency_key() -> None:
 def test_edit_intended_migration_clear_via_null_is_distinct_from_absent() -> None:
     """``None`` clears the intent; leaving the field off ``ChunkEdit`` entirely
     (``UNSET``, the default) leaves it untouched — the two must not collapse."""
-    repo = _FakeChunkRepo(facts=_running_facts())
+    standing = IntendedMigration(mode=MigrationMode.AUTO, graph_id="gr_2", node_name=None)
+    repo = _FakeChunkRepo(facts=_running_facts(), current=replace(_CHUNK, intended_migration=standing))
     service = _service(repo)
 
-    service.edit(_CHUNK, ChunkEdit(intended_migration=None))
+    service.edit(_CHUNK, ChunkEdit(intended_migration=None), by=person())
 
     assert repo.intended_migrations_set == [("chk_1", None)]
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        ChunkEdit(),
+        ChunkEdit(intended_migration=None),
+        ChunkEdit(default_model=[], default_effort=None, default_harnesses=[]),
+        ChunkEdit(environments_wanted=1),
+    ],
+    ids=["empty", "migration", "defaults", "environments"],
+)
+def test_an_edit_naming_what_already_stands_writes_nothing(edit: ChunkEdit) -> None:
+    repo = _FakeChunkRepo(facts=_ready_facts())
+    acts = RecordedActs()
+
+    _service(repo, acts=acts).edit(_CHUNK, edit, by=person())
+
+    assert (repo.defaults_set, repo.intended_migrations_set, acts.acts) == ([], [], [])
 
 
 def test_edit_with_no_intended_migration_field_at_all_leaves_it_untouched() -> None:
     repo = _FakeChunkRepo(facts=_ready_facts())
     service = _service(repo)
 
-    service.edit(_CHUNK, ChunkEdit(default_model=["blizzard:basic"]))
+    service.edit(_CHUNK, ChunkEdit(default_model=["blizzard:basic"]), by=person())
 
     assert repo.intended_migrations_set == []
     # `default_effort` was not supplied, so the write carries its current value.
@@ -644,7 +680,9 @@ def test_edit_intended_migration_refuses_a_retired_target() -> None:
     service = _service(repo, graphs=_FakeGraphRepo(retired=frozenset({"gr_2"})))
 
     with pytest.raises(TargetGraphRetired) as excinfo:
-        service.edit(_CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH)
+        service.edit(
+            _CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH, by=person()
+        )
 
     assert excinfo.value.graph_id == "gr_2"
     assert repo.intended_migrations_set == []
@@ -657,7 +695,7 @@ def test_edit_intended_migration_refuses_a_target_equal_to_the_current_pin() -> 
     intent = IntendedMigration(mode=MigrationMode.AUTO, graph_id=_CHUNK.graph_id, node_name=None)
 
     with pytest.raises(MigrationTargetIsCurrentPin) as excinfo:
-        service.edit(_CHUNK, ChunkEdit(intended_migration=intent), migration_target=current_pin_graph)
+        service.edit(_CHUNK, ChunkEdit(intended_migration=intent), migration_target=current_pin_graph, by=person())
 
     assert excinfo.value.graph_id == _CHUNK.graph_id
     assert repo.intended_migrations_set == []
@@ -674,7 +712,7 @@ def test_edit_intended_migration_pin_check_uses_the_locked_reads_graph_id_not_th
     intent = IntendedMigration(mode=MigrationMode.AUTO, graph_id="gr_2", node_name=None)
 
     with pytest.raises(MigrationTargetIsCurrentPin) as excinfo:
-        service.edit(stale_chunk, ChunkEdit(intended_migration=intent), migration_target=_TARGET_GRAPH)
+        service.edit(stale_chunk, ChunkEdit(intended_migration=intent), migration_target=_TARGET_GRAPH, by=person())
 
     assert excinfo.value.graph_id == "gr_2"
     assert repo.intended_migrations_set == []
@@ -686,7 +724,9 @@ def test_edit_intended_migration_forced_refuses_a_node_absent_from_the_target() 
     intent = IntendedMigration(mode=MigrationMode.FORCED, graph_id="gr_2", node_name="nope")
 
     with pytest.raises(ForcedNodeUnknown) as excinfo:
-        service.edit(_CHUNK, ChunkEdit(intended_migration=intent), migration_target=_TARGET_GRAPH_WITH_BUILD)
+        service.edit(
+            _CHUNK, ChunkEdit(intended_migration=intent), migration_target=_TARGET_GRAPH_WITH_BUILD, by=person()
+        )
 
     assert excinfo.value.node_name == "nope"
     assert excinfo.value.graph_id == "gr_2"
@@ -698,7 +738,7 @@ def test_edit_intended_migration_forced_writes_when_the_node_exists_on_the_targe
     service = _service(repo)
     intent = IntendedMigration(mode=MigrationMode.FORCED, graph_id="gr_2", node_name="build")
 
-    service.edit(_CHUNK, ChunkEdit(intended_migration=intent), migration_target=_TARGET_GRAPH_WITH_BUILD)
+    service.edit(_CHUNK, ChunkEdit(intended_migration=intent), migration_target=_TARGET_GRAPH_WITH_BUILD, by=person())
 
     assert repo.intended_migrations_set == [("chk_1", intent)]
 
@@ -708,7 +748,7 @@ def test_edit_intended_migration_auto_does_not_check_node_names() -> None:
     repo = _FakeChunkRepo(facts=_running_facts())
     service = _service(repo)
 
-    service.edit(_CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH)
+    service.edit(_CHUNK, ChunkEdit(intended_migration=_MIGRATION_TO_GR2), migration_target=_TARGET_GRAPH, by=person())
 
     assert repo.intended_migrations_set == [("chk_1", _MIGRATION_TO_GR2)]
 
@@ -728,6 +768,7 @@ def test_edit_graph_id_retirement_check_is_not_bypassed_by_a_different_migration
             ChunkEdit(graph_id="gr_2", intended_migration=intent),
             graph_target=_TARGET_GRAPH,
             migration_target=migration_graph,
+            by=person(),
         )
 
     assert excinfo.value.graph_id == "gr_2"
@@ -746,6 +787,7 @@ def test_edit_applies_every_supplied_field_in_one_edit() -> None:
         _CHUNK,
         ChunkEdit(graph_id="gr_2", default_model=["blizzard:basic"], default_effort="high"),
         graph_target=_TARGET_GRAPH,
+        by=person(),
     )
 
     assert repo.graphs_set == [("chk_1", "gr_2")]
@@ -764,7 +806,7 @@ def test_edit_naming_only_default_harnesses_leaves_the_other_two_defaults_at_the
     repo = _FakeChunkRepo(facts=_ready_facts(), current=chunk)
     service = _service(repo)
 
-    service.edit(chunk, ChunkEdit(default_harnesses=["claude_code"]))
+    service.edit(chunk, ChunkEdit(default_harnesses=["claude_code"]), by=person())
 
     assert repo.defaults_set == [("chk_1", ["blizzard:basic"], "medium", ["claude_code"])]
 
@@ -788,7 +830,7 @@ def test_edit_naming_only_default_harnesses_carries_the_locked_reads_values_not_
     repo = _FakeChunkRepo(facts=_ready_facts(), current=fresh_record)
     service = _service(repo)
 
-    service.edit(stale_chunk, ChunkEdit(default_harnesses=["claude_code"]))
+    service.edit(stale_chunk, ChunkEdit(default_harnesses=["claude_code"]), by=person())
 
     assert repo.defaults_set == [("chk_1", ["blizzard:opus"], "high", ["claude_code"])]
 
@@ -798,7 +840,7 @@ def test_edit_refuses_default_harnesses_once_claimed() -> None:
     service = _service(repo)
 
     with pytest.raises(ChunkNotEditable) as excinfo:
-        service.edit(_CHUNK, ChunkEdit(default_harnesses=["claude_code"]))
+        service.edit(_CHUNK, ChunkEdit(default_harnesses=["claude_code"]), by=person())
 
     assert excinfo.value.field == "default_harnesses"
     assert repo.defaults_set == []
@@ -816,6 +858,7 @@ def test_edit_refuses_a_mixed_body_on_one_field_and_writes_nothing() -> None:
             _CHUNK,
             ChunkEdit(default_model=["blizzard:basic"], intended_migration=_MIGRATION_TO_GR2),
             migration_target=_TARGET_GRAPH,
+            by=person(),
         )
 
     assert excinfo.value.field == "default_model"
@@ -827,7 +870,7 @@ def test_edit_with_an_empty_chunk_edit_writes_nothing() -> None:
     repo = _FakeChunkRepo(facts=_running_facts())
     service = _service(repo)
 
-    service.edit(_CHUNK, ChunkEdit())
+    service.edit(_CHUNK, ChunkEdit(), by=person())
 
     assert repo.graphs_set == []
     assert repo.defaults_set == []
@@ -841,7 +884,7 @@ def test_edit_raises_chunk_not_found_for_a_chunk_gone_under_the_lock() -> None:
     service = _service(repo)
 
     with pytest.raises(ChunkNotFound):
-        service.edit(_CHUNK, ChunkEdit(default_effort="high"))
+        service.edit(_CHUNK, ChunkEdit(default_effort="high"), by=person())
 
     assert repo.defaults_set == []
 

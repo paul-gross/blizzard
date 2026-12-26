@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from tests.support.acts import person
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, ingest
 from winter_fleet.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
 from winter_fleet.hub.domain.chunk.model import DependencyEdge
@@ -40,7 +41,7 @@ def test_claim_denied_when_the_dependency_is_unmet(tmp_path: Path) -> None:
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}])
     hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="user:alice"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("user:alice")
     )
 
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id))
@@ -63,11 +64,11 @@ def test_claim_allowed_once_the_prerequisite_reaches_done(tmp_path: Path) -> Non
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}])
     hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="user:alice"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("user:alice")
     )
     assert hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id)).status_code == 409
 
-    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by="user:alice")
+    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by=person("user:alice"))
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id))
 
     assert resp.status_code == 201, resp.text
@@ -80,9 +81,9 @@ def test_claim_allowed_against_a_prerequisite_already_done_before_the_edge_decla
     hub = build_hub(tmp_path)
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}])
-    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by="user:alice")
+    hub.default_adapter(CompleteService).complete(_resolve(hub, prerequisite_id), by=person("user:alice"))
     hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="user:alice"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("user:alice")
     )
 
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id))
@@ -95,11 +96,11 @@ def test_claim_allowed_once_the_edge_is_released(tmp_path: Path) -> None:
     dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}])
     edge = hub.default_adapter(DependencyService).declare(
-        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by="user:alice"
+        _resolve(hub, dependent_id), PrerequisiteScope(_resolve(hub, prerequisite_id).chunk_id), by=person("user:alice")
     )
     assert hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id)).status_code == 409
 
-    hub.default_adapter(DependencyService).release(edge, by="user:bob")
+    hub.default_adapter(DependencyService).release(edge, dependent=_resolve(hub, dependent_id), by=person("user:bob"))
     resp = hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id))
 
     assert resp.status_code == 201, resp.text
@@ -134,7 +135,7 @@ def test_claim_denied_the_instant_the_edge_is_declared_mid_tick(tmp_path: Path) 
 
     declare_thread = threading.Thread(
         target=lambda: hub.default_adapter(DependencyService).declare(
-            dependent, PrerequisiteScope(prerequisite.chunk_id), by="user:alice"
+            dependent, PrerequisiteScope(prerequisite.chunk_id), by=person("user:alice")
         )
     )
     declare_thread.start()
@@ -167,8 +168,10 @@ def _seed_unmet_dependent(hub: HubHarness, *, prerequisite_count: int) -> str:
         prereq_id = ingest(hub, [{"source": "default", "ref": f"prereq-{i}"}])
         prereq = _resolve(hub, prereq_id)
         if i < prerequisite_count - 1:
-            hub.default_adapter(CompleteService).complete(prereq, by="user:alice")
-        hub.default_adapter(DependencyService).declare(dependent, PrerequisiteScope(prereq.chunk_id), by="user:alice")
+            hub.default_adapter(CompleteService).complete(prereq, by=person("user:alice"))
+        hub.default_adapter(DependencyService).declare(
+            dependent, PrerequisiteScope(prereq.chunk_id), by=person("user:alice")
+        )
     return dependent_id
 
 

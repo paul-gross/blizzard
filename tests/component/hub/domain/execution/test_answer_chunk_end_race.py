@@ -16,6 +16,7 @@ from typing import Any, cast
 import pytest
 import sqlalchemy as sa
 
+from tests.support.acts import RecordedActs, person
 from tests.support.chunk_questions import ask_question
 from tests.support.scaffolding import (
     HubHarness,
@@ -41,13 +42,13 @@ from winter_fleet.hub.store.transactions import HubTransactions
 def _stop(hub: HubHarness, chunk_id: str) -> None:
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(StopService).stop(chunk, by="operator")
+    hub.default_adapter(StopService).stop(chunk, by=person("operator"))
 
 
 def _complete(hub: HubHarness, chunk_id: str) -> None:
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(CompleteService).complete(chunk, by="operator")
+    hub.default_adapter(CompleteService).complete(chunk, by=person("operator"))
 
 
 def _answer_rows(hub: HubHarness, question_id: str) -> int:
@@ -118,7 +119,7 @@ def test_an_ended_chunk_refuses_a_late_answer_before_naming_the_winner(
     assert question is not None
 
     with pytest.raises(QuestionClosed) as raised:
-        hub.default_adapter(QuestionService).answer(question, answer="rest", answered_by="operator")
+        hub.default_adapter(QuestionService).answer(question, answer="rest", answered_by=person("operator"))
     resp = hub.client.post("/api/questions/qn_1/answers", json={"answer": "rest"})
 
     assert str(raised.value) == f"question qn_1 closed: chunk {chunk_id} is {chunk_status}"
@@ -199,11 +200,12 @@ def test_an_answer_reads_and_writes_on_the_token_its_chunk_lock_returned(tmp_pat
         facts=cast(IReadChunkFactsRepository, facts),
         transactions=cast(IHubTransactions, transactions),
         clock=hub.clock,
+        acts=RecordedActs(),
     )
     question = stores.questions.get_question("qn_1")
     assert question is not None
 
-    outcome = service.answer(question, answer="rest", answered_by="operator")
+    outcome = service.answer(question, answer="rest", answered_by=person("operator"))
 
     assert outcome.won
     [token] = transactions.locked

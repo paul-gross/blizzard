@@ -166,7 +166,7 @@ class WorkItemEdit:
     def resolve_against(self, item: HubWorkItem) -> WorkItemRevision:
         """The revision this edit writes over ``item``: an unset field keeps ``item``'s
         value, an explicit ``None`` priority clears it. An empty edit resolves to ``item``'s
-        own fields, and still revises it."""
+        own fields."""
         if self.stated_priority is UNSET:
             stated_priority = item.stated_priority
         else:

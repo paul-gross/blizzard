@@ -407,6 +407,7 @@ _OPERATOR_TENANT_OPERATIONS = (
     ("DELETE", "/api/chunks/{chunk_id}"),
     ("GET", "/api/chunks/{chunk_id}"),
     ("PATCH", "/api/chunks/{chunk_id}"),
+    ("GET", "/api/chunks/{chunk_id}/acts"),
     ("GET", "/api/chunks/{chunk_id}/close-diagnostic"),
     ("POST", "/api/chunks/{chunk_id}/complete"),
     ("POST", "/api/chunks/{chunk_id}/demote"),

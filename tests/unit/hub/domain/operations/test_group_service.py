@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
@@ -203,6 +204,7 @@ def _service(
         record=cast(IReadChunkRecordRepository, record_repo),
         facts=cast(IReadChunkFactsRepository, facts_repo),
         clock=clock or FixedClock(instant=_T0),
+        acts=RecordedActs(),
     )
     return service, work_refs, dependencies
 
@@ -215,7 +217,7 @@ def test_fold_internal_edge_releases_and_mints_nothing() -> None:
     edges = [_edge("chk_survivor", "chk_target")]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_target"])
+    service.group("chk_survivor", ["chk_target"], by=person())
 
     assert len(dependencies.folds) == 1
     fold = dependencies.folds[0]
@@ -235,7 +237,7 @@ def test_edge_duplicating_a_standing_survivor_edge_releases_and_mints_nothing() 
     ]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_target"])
+    service.group("chk_survivor", ["chk_target"], by=person())
 
     assert len(dependencies.folds) == 1
     fold = dependencies.folds[0]
@@ -258,7 +260,7 @@ def test_two_targets_sharing_an_outside_edge_mint_only_once_across_the_fold() ->
     ]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_a", "chk_b"])
+    service.group("chk_survivor", ["chk_a", "chk_b"], by=person())
 
     assert len(dependencies.folds) == 2
     by_chunk = {fold["chunk_id"]: fold for fold in dependencies.folds}
@@ -277,7 +279,7 @@ def test_two_targets_with_an_edge_between_them_reach_the_seam_in_one_fold_call()
     edges = [_edge("chk_b", "chk_a", dependency_id="dep_b_a")]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_a", "chk_b"])
+    service.group("chk_survivor", ["chk_a", "chk_b"], by=person())
 
     assert dependencies.fold_calls == 1
     by_chunk = {fold["chunk_id"]: fold for fold in dependencies.folds}
@@ -295,7 +297,7 @@ def test_a_genuinely_new_edge_is_released_and_re_minted_attributed_to_its_own_ta
     edges = [_edge("chk_dependent", "chk_target", dependency_id="dep_dependent_target")]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_target"])
+    service.group("chk_survivor", ["chk_target"], by=person())
 
     assert len(dependencies.folds) == 1
     fold = dependencies.folds[0]
@@ -314,7 +316,7 @@ def test_a_minted_pair_carries_its_source_edges_declared_at() -> None:
     edges = [_edge("chk_dependent", "chk_target", dependency_id="dep_old", declared_at=earlier)]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_target"])
+    service.group("chk_survivor", ["chk_target"], by=person())
 
     fold = dependencies.folds[0]
     assert fold["mint"] == [FoldMint("chk_dependent", "chk_survivor", earlier)]
@@ -334,7 +336,7 @@ def test_a_later_standing_survivor_edge_is_released_and_re_minted_at_the_earlier
     ]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_target"])
+    service.group("chk_survivor", ["chk_target"], by=person())
 
     fold = dependencies.folds[0]
     assert fold["release"] == ["dep_target", "dep_survivor"]
@@ -350,7 +352,7 @@ def test_an_equal_instant_survivor_duplicate_keeps_the_existing_edge() -> None:
     ]
     service, _, dependencies = _service(chunks, facts, edges=edges)
 
-    service.group("chk_survivor", ["chk_target"])
+    service.group("chk_survivor", ["chk_target"], by=person())
 
     fold = dependencies.folds[0]
     assert fold["release"] == ["dep_target"]
@@ -376,7 +378,7 @@ def test_fold_that_would_close_a_cycle_raises_and_writes_nothing() -> None:
     service, work_refs, dependencies = _service(chunks, facts, edges=edges)
 
     with pytest.raises(FoldWouldCloseCycle):
-        service.group("chk_survivor", ["chk_target"])
+        service.group("chk_survivor", ["chk_target"], by=person())
 
     assert dependencies.folds == []
     assert work_refs.added == []
@@ -388,7 +390,7 @@ def test_group_still_refuses_an_unacquired_status_violation_and_writes_nothing()
     service, work_refs, dependencies = _service(chunks, facts)
 
     with pytest.raises(ChunkNotGroupable):
-        service.group("chk_survivor", ["chk_running"])
+        service.group("chk_survivor", ["chk_running"], by=person())
 
     assert dependencies.folds == []
     assert work_refs.added == []
@@ -400,7 +402,7 @@ def test_group_still_raises_chunk_not_found_for_an_unknown_target_and_writes_not
     service, work_refs, dependencies = _service(chunks, facts)
 
     with pytest.raises(ChunkNotFound):
-        service.group("chk_survivor", ["chk_unknown"])
+        service.group("chk_survivor", ["chk_unknown"], by=person())
 
     assert dependencies.folds == []
     assert work_refs.added == []
@@ -412,11 +414,11 @@ def test_the_first_bad_merge_id_in_input_order_raises() -> None:
     service, _, _ = _service(chunks, facts)
 
     with pytest.raises(ChunkNotGroupable) as running_first:
-        service.group("chk_survivor", ["chk_running", "chk_unknown"])
+        service.group("chk_survivor", ["chk_running", "chk_unknown"], by=person())
     assert running_first.value.chunk_id == "chk_running"
 
     with pytest.raises(ChunkNotFound) as unknown_first:
-        service.group("chk_survivor", ["chk_unknown", "chk_running"])
+        service.group("chk_survivor", ["chk_unknown", "chk_running"], by=person())
     assert unknown_first.value.chunk_id == "chk_unknown"
 
 
@@ -426,7 +428,7 @@ def test_a_record_without_facts_is_not_found_not_not_groupable() -> None:
     service, _, _ = _service(chunks, facts)
 
     with pytest.raises(ChunkNotFound) as raised:
-        service.group("chk_survivor", ["chk_bare"])
+        service.group("chk_survivor", ["chk_bare"], by=person())
     assert raised.value.chunk_id == "chk_bare"
 
 
@@ -438,7 +440,7 @@ def test_a_self_id_then_a_duplicate_then_a_valid_id_folds_each_real_target_once(
     facts = {cid: _not_ready_facts() for cid in chunks}
     service, work_refs, dependencies = _service(chunks, facts)
 
-    result = service.group("chk_survivor", ["chk_survivor", "chk_a", "chk_a", "chk_b"])
+    result = service.group("chk_survivor", ["chk_survivor", "chk_a", "chk_a", "chk_b"], by=person())
 
     assert [fold["chunk_id"] for fold in dependencies.folds] == ["chk_a", "chk_b"]
     assert [chunk_id for chunk_id, _ in work_refs.added] == ["chk_survivor", "chk_survivor"]
@@ -451,7 +453,7 @@ def test_merge_ids_naming_only_the_survivor_fold_nothing_and_carry_no_grouped_id
     chunks = {"chk_survivor": _chunk("chk_survivor")}
     service, work_refs, dependencies = _service(chunks, {"chk_survivor": _not_ready_facts()})
 
-    result = service.group("chk_survivor", ["chk_survivor", "chk_survivor"])
+    result = service.group("chk_survivor", ["chk_survivor", "chk_survivor"], by=person())
 
     assert dependencies.fold_calls == 0
     assert work_refs.added == []
@@ -468,7 +470,7 @@ def test_a_merge_id_of_another_project_refuses_the_whole_fold_and_writes_nothing
     service, work_refs, dependencies = _service(chunks, facts)
 
     with pytest.raises(ChunksInDifferentProjects) as raised:
-        service.group("chk_survivor", ["chk_same", "chk_other"])
+        service.group("chk_survivor", ["chk_same", "chk_other"], by=person())
 
     refused = raised.value
     assert (refused.survivor_id, refused.chunk_id) == ("chk_survivor", "chk_other")
@@ -485,7 +487,7 @@ def test_a_status_refusal_comes_before_the_project_refusal() -> None:
     service, _, _ = _service(chunks, facts)
 
     with pytest.raises(ChunkNotGroupable):
-        service.group("chk_survivor", ["chk_other"])
+        service.group("chk_survivor", ["chk_other"], by=person())
 
 
 def test_a_hand_built_record_naming_no_project_is_refused_rather_than_folded() -> None:
@@ -494,7 +496,7 @@ def test_a_hand_built_record_naming_no_project_is_refused_rather_than_folded() -
     service, work_refs, _ = _service(chunks, facts)
 
     with pytest.raises(ChunkProjectMissing):
-        service.group("chk_survivor", ["chk_bare"])
+        service.group("chk_survivor", ["chk_bare"], by=person())
     assert work_refs.added == []
 
 
@@ -509,6 +511,6 @@ def test_group_declares_every_requested_id_before_any_reads(monkeypatch: pytest.
         return _TOKEN
 
     monkeypatch.setattr(_FakeTransactions, "lock_set", lock_set)
-    result = service.group("chk_survivor", ["chk_a", "chk_survivor", "chk_a"])
+    result = service.group("chk_survivor", ["chk_a", "chk_survivor", "chk_a"], by=person())
     assert declared == ["chk_survivor", "chk_a", "chk_survivor", "chk_a"]
     assert result.grouped_id == 1

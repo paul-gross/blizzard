@@ -9,6 +9,7 @@ from winter_fleet.hub.api import problems_chunks
 from winter_fleet.hub.api.graph_names import graph_by_ref
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
+from winter_fleet.hub.domain.accountability.model import Actor
 from winter_fleet.hub.domain.chunk.model import Chunk, IntendedMigration
 from winter_fleet.hub.domain.config.errors import ConfigFieldError
 from winter_fleet.hub.domain.graph.harnesses import InvalidHarnesses
@@ -41,9 +42,9 @@ class ChunkPatchBody:
     graphs: IReadGraphRepository
     urgencies: UrgencyReading
 
-    def apply(self, chunk: Chunk) -> EditPlan:
-        """The edit applied — the plan it wrote. 422 ``urgency_unknown`` or ``urgency_retired`` for an ``urgency``
-        naming no urgency or a retired one; an explicit ``null`` is a "must not be null" ``value_error``."""
+    def apply(self, chunk: Chunk, *, by: Actor) -> EditPlan:
+        """The edit applied as ``by`` — the plan it decided. 422 ``urgency_unknown`` or ``urgency_retired`` for an
+        ``urgency`` naming no urgency or a retired one; an explicit ``null`` is a "must not be null" ``value_error``."""
         try:
             graph_target = self._graph_target()
             migration_target, intended_migration = self._migration()
@@ -63,7 +64,7 @@ class ChunkPatchBody:
         except BlankEditValue as exc:
             raise ProblemHTTPException(partial(problems_chunks.blank_edit_value_problem, str(exc))) from exc
         try:
-            return self.edits.edit(chunk, edit, graph_target=graph_target, migration_target=migration_target)
+            return self.edits.edit(chunk, edit, by=by, graph_target=graph_target, migration_target=migration_target)
         except InvalidHarnesses as exc:
             raise ProblemHTTPException(partial(problems_chunks.invalid_harnesses_problem, str(exc))) from exc
         except (UrgencyUnknown, UrgencyRetired) as exc:  # retired after the edge's check

@@ -65,6 +65,7 @@ from winter_fleet.hub.api.usernames import usernames
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.delivery.flow_driver import StepWake
+from winter_fleet.hub.domain.accountability.model import RunnerActor
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import (
     Chunk,
@@ -252,6 +253,10 @@ class FleetRequest:
             tenant.name,
             live_settings,
         )
+
+    def actor(self) -> RunnerActor:
+        """The calling runner as whoever acted, for a call that names no person."""
+        return RunnerActor(self.principal.runner_id, self.principal.runner_name)
 
     @property
     def route_token_mode(self) -> str:
@@ -466,6 +471,7 @@ router.add_api_route(
 @inject_sync
 def pause_chunk(
     chunk_id: str,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
     records: FromDishka[IReadChunkRecordRepository],
     pauses: FromDishka[PauseService],
     frames: FromDishka[ChunkFrameLoader],
@@ -473,23 +479,24 @@ def pause_chunk(
     views: FromDishka[ChunkViewAssembler],
 ) -> ChunkSummary:
     """Pause the chunk with a runner's own bearer token — the same transition as the
-    operator route, recorded as ``operator``."""
-    return chunks_api.paused(chunk_id, "operator", records, pauses, frames, events, views)
+    operator route, recorded as the runner's own act, naming no person."""
+    return chunks_api.paused(chunk_id, fleet.actor(), records, pauses, frames, events, views)
 
 
 @router.post("/chunks/{chunk_id}/resume", response_model=ChunkSummary, status_code=status.HTTP_202_ACCEPTED)
 @inject_sync
 def resume_chunk(
     chunk_id: str,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
     records: FromDishka[IReadChunkRecordRepository],
     pauses: FromDishka[PauseService],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
     views: FromDishka[ChunkViewAssembler],
 ) -> ChunkSummary:
-    """Resume the chunk with a runner's own bearer token. Takes no body, so the
-    resume is always recorded as ``operator``."""
-    return chunks_api.resumed(chunk_id, "operator", records, pauses, frames, events, views)
+    """Resume the chunk with a runner's own bearer token, recorded as the runner's own act,
+    naming no person."""
+    return chunks_api.resumed(chunk_id, fleet.actor(), records, pauses, frames, events, views)
 
 
 @router.get("/summary", response_model=FleetSummaryView)

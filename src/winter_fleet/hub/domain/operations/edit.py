@@ -12,7 +12,10 @@ from types import MappingProxyType
 
 from winter_fleet.foundation.chunk_migration import MigrationMode
 from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import (
     Chunk,
@@ -168,6 +171,19 @@ class EditPlan:
     urgency_id: UrgencyId | None = None
     environments_wanted: int | UnsetType = UNSET
 
+    def changes(self, chunk: Chunk) -> bool:
+        """Whether writing this plan leaves ``chunk`` any different from how it stands."""
+        standing = ChunkDefaults(
+            model=list(chunk.default_model), effort=chunk.default_effort, harnesses=list(chunk.default_harnesses)
+        )
+        return (
+            self.graph_id is not None
+            or self.urgency_id is not None
+            or self.defaults not in (None, standing)
+            or self.intended_migration not in (UNSET, chunk.intended_migration)
+            or self.environments_wanted not in (UNSET, chunk.environments_wanted)
+        )
+
 
 def _require_editable(chunk_id: str, facts: ChunkFacts, field_name: str) -> None:
     if not facts.admits(_FIELD_VERB[field_name]):
@@ -271,18 +287,22 @@ class EditService:
         record: IWriteChunkRecordRepository,
         graphs: IReadGraphRepository,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         urgencies: IReadUrgencyRepository,
+        clock: IClock,
     ) -> None:
         self._record = record
         self._graphs = graphs
         self._urgencies = urgencies
         self._facts = facts
+        self._acts = acts
+        self._clock = clock
         self._transactions = transactions
 
-    def set_graph(self, chunk: Chunk, *, graph: Graph) -> None:
+    def set_graph(self, chunk: Chunk, *, graph: Graph, by: Actor) -> None:
         """Repin the chunk to ``graph`` — a thin wrapper over :meth:`edit`."""
-        self.edit(chunk, ChunkEdit(graph_id=graph.graph_id), graph_target=graph)
+        self.edit(chunk, ChunkEdit(graph_id=graph.graph_id), by=by, graph_target=graph)
 
     def set_defaults(
         self,
@@ -291,6 +311,7 @@ class EditService:
         default_model: list[str],
         default_effort: str | None,
         default_harnesses: list[str] | UnsetType = UNSET,
+        by: Actor,
     ) -> None:
         """Repin the chunk's default model/effort/harnesses — a thin wrapper over
         :meth:`edit`."""
@@ -301,6 +322,7 @@ class EditService:
                 default_effort=default_effort,
                 default_harnesses=default_harnesses,
             ),
+            by=by,
         )
 
     def edit(
@@ -308,10 +330,12 @@ class EditService:
         chunk: Chunk,
         edit: ChunkEdit,
         *,
+        by: Actor,
         graph_target: Graph | None = None,
         migration_target: Graph | None = None,
     ) -> EditPlan:
-        """Apply every field ``edit`` supplies, all-or-nothing, as :func:`plan_edit` decides; the plan it wrote.
+        """Apply every field ``edit`` supplies, all-or-nothing, as :func:`plan_edit` decides; the plan it decided. A
+        plan that :meth:`EditPlan.changes` nothing writes nothing.
 
         Facts and record are re-read under the shared row lock, so a prior concurrent edit is neither lost nor
         skews the pin check; an urgency edit also locks and re-reads its urgency, never the settings."""
@@ -337,6 +361,8 @@ class EditService:
                 if edit.urgency is UNSET
                 else reread(self._urgencies, URGENCY_FIELD, edit.urgency.urgency_id, transaction=transaction),
             )
+            if not plan.changes(current):
+                return plan
             if plan.graph_id is not None:
                 self._record.set_graph(chunk.chunk_id, graph_id=plan.graph_id, transaction=transaction)
             if plan.defaults is not None:
@@ -357,4 +383,6 @@ class EditService:
                 )
             if plan.urgency_id is not None:
                 self._record.set_urgency(chunk.chunk_id, urgency_id=plan.urgency_id, transaction=transaction)
+            act = chunk_act(by, "edit", chunk.chunk_id, current.project_id, at=self._clock.now())
+            self._acts.record(act, transaction=transaction)
         return plan

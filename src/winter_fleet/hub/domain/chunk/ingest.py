@@ -15,7 +15,10 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Protocol
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import Chunk, HubWorkItem, WorkRef, mint_chunk
 from winter_fleet.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
@@ -246,9 +249,11 @@ class IngestService:
         links: IReadProjectLinks,
         items: IWorkItemProjectRead,
         labels: IWorkRefLabels,
+        acts: IWriteActRepository,
         clock: IClock,
         default: TenantDefault,
     ) -> None:
+        self._acts = acts
         self._default = default
         self._record = record
         self._labels = labels
@@ -274,7 +279,13 @@ class IngestService:
             raise exc.labelled(self._labels) from None
 
     def ingest(
-        self, pointers: Sequence[WorkRef], *, graph: Graph, project: ProjectId | None, urgency: Urgency | None = None
+        self,
+        pointers: Sequence[WorkRef],
+        *,
+        graph: Graph,
+        project: ProjectId | None,
+        by: Actor,
+        urgency: Urgency | None = None,
     ) -> str:
         """Mint a chunk wrapping ``pointers`` into ``project``, or the one :func:`choose_ingest_project` infers;
         raises :class:`EmptyIngest`, that function's refusals, or :class:`IngestConflict` for a held pointer. The
@@ -301,6 +312,8 @@ class IngestService:
                     at=self._clock.now(),
                 )
                 self._record.mint(chunk, transaction=transaction)
+                act = chunk_act(by, "ingest", chunk.chunk_id, chosen, at=chunk.minted_at, verb=Permission.CHUNK_INGEST)
+                self._acts.record(act, transaction=transaction)
         except (IngestSourceNotLinked, IngestConflict) as exc:
             raise exc.labelled(self._labels) from None
         return chunk.chunk_id

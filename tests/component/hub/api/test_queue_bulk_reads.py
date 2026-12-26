@@ -7,10 +7,12 @@ reaches per-chunk ``load_facts`` at all."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
+from tests.support.acts import RecordedActs
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -148,6 +150,7 @@ def _wire_counting_facts(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) -> _C
         transactions=HubTransactions(hub_store_connections(hub.engine)),
         clock=hub.clock,
         order=order,
+        acts=RecordedActs(),
     )
     queues = rebuilt_default_service(hub, QueueViewAssembler, facts=counting, order=order)
     resolve_default_tenant_with(
@@ -288,9 +291,18 @@ def test_whole_order_replace_writes_every_position_in_one_transaction_regardless
     (tmp_path / "small").mkdir()
     (tmp_path / "large").mkdir()
     small = build_hub(tmp_path / "small")
-    small_ids = [ingest(small, [{"source": "default", "ref": str(i)}], promote=promote) for i in range(3)]
     large = build_hub(tmp_path / "large")
-    large_ids = [ingest(large, [{"source": "default", "ref": str(i)}], promote=promote) for i in range(9)]
+
+    def minted(hub: HubHarness, count: int) -> list[str]:
+        """``count`` chunks an instant apart, so the last is last in the list and moving it is a change."""
+        ids: list[str] = []
+        for i in range(count):
+            ids.append(ingest(hub, [{"source": "default", "ref": str(i)}], promote=promote))
+            hub.clock.advance(timedelta(seconds=1))
+        return ids
+
+    small_ids = minted(small, 3)
+    large_ids = minted(large, 9)
 
     def call(hub: HubHarness, ids: list[str]) -> None:
         resp = hub.client.put(replace_path, json={"chunk_ids": [ids[-1]]})
@@ -334,7 +346,9 @@ def _seed_ordered(tmp_path: Path, path: str, promote: bool, *, off_page_refs: in
         )
         for i in range(5)
     ]
-    assert hub.client.put(path, json={"chunk_ids": ids}).status_code == 200
+    # Reversed first: a reorder to the order already standing writes no position.
+    for order in (ids[::-1], ids):
+        assert hub.client.put(path, json={"chunk_ids": order}).status_code == 200
     return hub, ids
 
 
@@ -389,6 +403,12 @@ def test_whole_list_renderings_read_edges_only_for_the_chunks_they_render(
                 f"/api/chunks/{dependent}/dependencies", json={"prerequisite_chunk_id": prerequisite}
             )
             assert declared.status_code == 202, declared.text
+        # Chunks minted together rank in no fixed order, and a reorder that changes nothing writes nothing: reverse the
+        # list first, so standing the moved chunk last writes every member's position and each measured reorder writes.
+        standing = [*([] if ready else [prerequisite]), *rendered]
+        for order in (standing[::-1], standing):
+            stood = hub.client.put("/api/queue" if ready else "/api/backlog", json={"chunk_ids": order})
+            assert stood.status_code == 200, stood.text
         body = {
             "GET": None,
             "PUT": {"chunk_ids": [rendered[1]]},

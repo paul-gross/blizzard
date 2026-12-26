@@ -13,6 +13,7 @@ from typing import Any, cast
 import pytest
 from sqlalchemy import select
 
+from tests.support.acts import person
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -181,7 +182,7 @@ def test_a_stop_with_no_landing_enqueues_nothing(tmp_path: Path) -> None:
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
 
-    hub.default_adapter(StopService).stop(chunk, by="test")
+    hub.default_adapter(StopService).stop(chunk, by=person("test"))
 
     assert _pending_intents(hub) == set()
 
@@ -261,7 +262,7 @@ def test_a_fenced_landing_still_returns_the_skip_rows_it_wrote(tmp_path: Path) -
     chunk_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=True)
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(StopService).stop(chunk, by="operator")
+    hub.default_adapter(StopService).stop(chunk, by=person("operator"))
 
     with chunk_unit(hub_store_connections(hub.engine), chunk_id) as unit:
         landed = cast(
@@ -290,7 +291,7 @@ def test_a_grouped_chunks_landing_marker_enqueues_nothing(tmp_path: Path) -> Non
     survivor_id = ingest(hub := build_hub(tmp_path), [{"source": "default", "ref": "1"}], promote=False)
     merged_id = ingest(hub, [{"source": "default", "ref": "2"}], promote=False)
 
-    hub.default_adapter(GroupService).group(survivor_id, [merged_id])
+    hub.default_adapter(GroupService).group(survivor_id, [merged_id], by=person())
     _land(hub, merged_id)  # a landing signal reaching an already-ephemeral chunk
 
     assert _pending_intents(hub) == set()
@@ -302,7 +303,7 @@ def test_a_deleted_chunks_landing_marker_enqueues_nothing(tmp_path: Path) -> Non
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
 
-    hub.default_adapter(DeleteService).delete(chunk, by="test")
+    hub.default_adapter(DeleteService).delete(chunk, by=person("test"))
     _land(hub, chunk_id)
 
     assert _pending_intents(hub) == set()

@@ -14,6 +14,8 @@ from typing import Protocol
 from winter_fleet.foundation.chunk_status import ChunkDeleteRefusal, ChunkStatus
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import (
     PRE_CLAIM_STATUSES,
@@ -112,6 +114,7 @@ class DeleteService:
         facts: IReadChunkFactsRepository,
         record: IWriteChunkRecordRepository,
         dependencies: IWriteChunkDependenciesRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
     ) -> None:
         self._items = items
@@ -119,9 +122,10 @@ class DeleteService:
         self._facts = facts
         self._record = record
         self._dependencies = dependencies
+        self._acts = acts
         self._transactions = transactions
 
-    def delete(self, chunk: Chunk, *, by: str) -> int:
+    def delete(self, chunk: Chunk, *, by: Actor) -> int:
         """Append ``chunk.deleted`` and withdraw every open ``hub:``-source item
         ``chunk`` holds, atomically. Raises :class:`ChunkNotFound` for one already
         grouped or deleted, :class:`ChunkNotDeletable` for one held or terminal, and
@@ -136,7 +140,7 @@ class DeleteService:
                 return outcome
             pointers = pointers | outcome
 
-    def _delete(self, chunk: Chunk, pointers: frozenset[WorkRef], *, by: str) -> int | frozenset[WorkRef]:
+    def _delete(self, chunk: Chunk, pointers: frozenset[WorkRef], *, by: Actor) -> int | frozenset[WorkRef]:
         """One run of the delete's unit over ``pointers``: the deleted fact's id, or — writing nothing — the hub
         refs the re-read found outside the declared keys."""
         keys = sorted([DEPENDENCIES_LOCK, *(work_item_lock(p) for p in pointers)])
@@ -158,11 +162,12 @@ class DeleteService:
                 return uncovered
             closures = self._items.closures(held, transaction=locked)
             at = self._clock.now()
-            deleted_id = self._record.record_deleted(chunk.chunk_id, by=by, at=at, transaction=locked)
-            self._dependencies.release_outgoing(chunk.chunk_id, by=by, at=at, transaction=locked)
+            deleted_id = self._record.record_deleted(chunk.chunk_id, by=person_of(by), at=at, transaction=locked)
+            self._dependencies.release_outgoing(chunk.chunk_id, by=person_of(by), at=at, transaction=locked)
             for pointer in held:
                 if pointer in closures and closures[pointer] is None:
                     self._items.withdraw_open(pointer, at=at, transaction=locked)
+            self._acts.record(chunk_act(by, "delete", chunk.chunk_id, current.project_id, at=at), transaction=locked)
             return deleted_id
 
 

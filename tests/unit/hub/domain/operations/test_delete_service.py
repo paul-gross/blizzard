@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.node_steps import Executor
 from winter_fleet.foundation.work_items import WorkItemClosure
@@ -134,6 +135,7 @@ def _service(
         record=cast(IWriteChunkRecordRepository, repo),
         dependencies=cast(IWriteChunkDependenciesRepository, repo),
         transactions=cast(IHubTransactions, repo),
+        acts=RecordedActs(),
     )
     return service, items
 
@@ -197,7 +199,7 @@ def _done_via_operator_completion_facts() -> ChunkFacts:
 def test_delete_succeeds_at_every_groupable_status(facts_factory: Callable[[], ChunkFacts]) -> None:
     service, items = _service(facts_factory())
 
-    fact_id = service.delete(_CHUNK, by="operator")
+    fact_id = service.delete(_CHUNK, by=person("operator"))
 
     assert fact_id == 1
     assert items.deleted == [("chk_1", "operator", _T0)]
@@ -232,7 +234,7 @@ def test_delete_refuses_a_non_groupable_status(facts_factory: Callable[[], Chunk
     service, items = _service(facts_factory())
 
     with pytest.raises(ChunkNotDeletable):
-        service.delete(_CHUNK, by="operator")
+        service.delete(_CHUNK, by=person("operator"))
 
     assert items.deleted == []
 
@@ -241,7 +243,7 @@ def test_delete_names_the_chunk_and_status_in_its_refusal_message() -> None:
     service, _ = _service(_running_facts())
 
     with pytest.raises(ChunkNotDeletable) as excinfo:
-        service.delete(_CHUNK, by="operator")
+        service.delete(_CHUNK, by=person("operator"))
 
     assert "chk_1" in str(excinfo.value)
     assert "running" in str(excinfo.value)
@@ -254,7 +256,7 @@ def test_delete_raises_chunk_not_found_for_an_already_gone_chunk() -> None:
     service, items = _service(None)
 
     with pytest.raises(ChunkNotFound):
-        service.delete(_CHUNK, by="operator")
+        service.delete(_CHUNK, by=person("operator"))
 
     assert items.deleted == []
 
@@ -263,7 +265,7 @@ def test_delete_uses_the_injected_clock_not_the_wall_clock() -> None:
     later = datetime(2026, 6, 1, tzinfo=UTC)
     service, items = _service(_not_ready_facts(), clock=FixedClock(instant=later))
 
-    service.delete(_CHUNK, by="operator")
+    service.delete(_CHUNK, by=person("operator"))
 
     assert items.deleted == [("chk_1", "operator", later)]
 
@@ -285,7 +287,7 @@ def test_delete_refuses_a_chunk_that_is_a_standing_prerequisite() -> None:
     service, items = _service(_not_ready_facts(), standing_edges=edges)
 
     with pytest.raises(ChunkHasDependents) as excinfo:
-        service.delete(_CHUNK, by="operator")
+        service.delete(_CHUNK, by=person("operator"))
 
     assert "chk_1" in str(excinfo.value)
     assert "chk_dependent" in str(excinfo.value)
@@ -297,7 +299,7 @@ def test_delete_names_every_dependent_in_its_refusal() -> None:
     service, items = _service(_not_ready_facts(), standing_edges=edges)
 
     with pytest.raises(ChunkHasDependents) as excinfo:
-        service.delete(_CHUNK, by="operator")
+        service.delete(_CHUNK, by=person("operator"))
 
     assert excinfo.value.dependent_chunk_ids == ["chk_dependent_a", "chk_dependent_b"]
     assert "chk_dependent_a" in str(excinfo.value)
@@ -312,7 +314,7 @@ def test_delete_succeeds_for_a_chunk_that_is_itself_a_dependent() -> None:
     edges = [_edge("chk_1", "chk_prerequisite")]
     service, items = _service(_not_ready_facts(), standing_edges=edges)
 
-    fact_id = service.delete(_CHUNK, by="operator")
+    fact_id = service.delete(_CHUNK, by=person("operator"))
 
     assert fact_id == 1
     assert items.deleted == [("chk_1", "operator", _T0)]
@@ -327,7 +329,7 @@ def test_delete_withdraws_the_locked_reads_work_refs_not_the_callers_stale_ones(
     fresh_record = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[fresh_ref], minted_at=_T0)
     service, items = _service(_not_ready_facts(), current=fresh_record)
 
-    service.delete(stale_chunk, by="operator")
+    service.delete(stale_chunk, by=person("operator"))
 
     assert items.work_refs_seen == [[fresh_ref]]
 
@@ -347,9 +349,10 @@ def test_delete_shares_one_locked_transaction_and_timestamp_for_all_writes() -> 
         record=cast(IWriteChunkRecordRepository, repo),
         dependencies=cast(IWriteChunkDependenciesRepository, repo),
         transactions=cast(IHubTransactions, repo),
+        acts=RecordedActs(),
     )
 
-    service.delete(_CHUNK, by="alice")
+    service.delete(_CHUNK, by=person("alice"))
 
     assert items.deleted == [("chk_1", "alice", at)]
     assert repo.delete_transactions == [repo]
@@ -382,9 +385,10 @@ def test_delete_reruns_over_a_hub_ref_outside_its_declared_keys_writing_nothing_
         record=cast(IWriteChunkRecordRepository, repo),
         dependencies=cast(IWriteChunkDependenciesRepository, repo),
         transactions=cast(IHubTransactions, repo),
+        acts=RecordedActs(),
     )
 
-    service.delete(caller_chunk, by="operator")
+    service.delete(caller_chunk, by=person("operator"))
 
     assert repo.declared == [
         (["chk_1"], [DEPENDENCIES_LOCK, work_item_lock(known)]),
@@ -402,7 +406,7 @@ def test_delete_leaves_a_closed_hub_item_unwritten() -> None:
     service, items = _service(_not_ready_facts(), current=current)
     items.closed[delivered] = WorkItemClosure.DELIVERED
 
-    service.delete(current, by="operator")
+    service.delete(current, by=person("operator"))
 
     assert [w[0] for w in items.withdrawals] == [open_ref]
 
@@ -420,8 +424,9 @@ def test_delete_declares_the_chunk_and_every_hub_refs_key_once() -> None:
         record=cast(IWriteChunkRecordRepository, repo),
         dependencies=cast(IWriteChunkDependenciesRepository, repo),
         transactions=cast(IHubTransactions, repo),
+        acts=RecordedActs(),
     )
 
-    service.delete(current, by="operator")
+    service.delete(current, by=person("operator"))
 
     assert repo.declared == [(["chk_1"], [DEPENDENCIES_LOCK, work_item_lock(hub_ref)])]

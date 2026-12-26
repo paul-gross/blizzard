@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
+from tests.support.acts import person
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -450,9 +451,9 @@ def test_an_answer_on_an_ended_chunk_is_refused_and_the_question_stays_unanswere
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
     if end == "stop":
-        hub.default_adapter(StopService).stop(chunk, by="operator")
+        hub.default_adapter(StopService).stop(chunk, by=person("operator"))
     else:
-        hub.default_adapter(CompleteService).complete(chunk, by="operator")
+        hub.default_adapter(CompleteService).complete(chunk, by=person("operator"))
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["status"] == ("stopped" if end == "stop" else "done")
 
     resp = hub.client.post("/api/questions/qn_1/answers", json={"answer": "rest"})

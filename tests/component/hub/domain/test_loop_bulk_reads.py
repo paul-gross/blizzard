@@ -18,6 +18,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
+from tests.support.acts import RecordedActs, person
 from tests.support.analytics_events_world import record_transcript, tool_turn
 from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
@@ -233,12 +234,13 @@ def test_delete_still_refuses_a_standing_prerequisite_read_through_the_touching_
         record=chunks.record,
         dependencies=chunks.dependencies,
         transactions=HubTransactions(hub_store_connections(engine)),
+        acts=RecordedActs(),
     )
     target = chunks.record.get("ch_t")
     assert target is not None
 
     with pytest.raises(ChunkHasDependents) as excinfo:
-        delete.delete(target, by="operator")
+        delete.delete(target, by=person("operator"))
 
     assert excinfo.value.dependent_chunk_ids == ["ch_d"]
 

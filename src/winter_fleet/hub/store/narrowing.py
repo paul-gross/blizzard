@@ -37,7 +37,9 @@ from winter_fleet.hub.tenancy import AllProjects, StoreScope
 _NARROWS = "blizzard_narrows"
 
 #: Tables whose reach predicate no key or index leads (alone or after ``tenant_id``), each with why.
-UNINDEXED_REACH: dict[str, str] = {}
+UNINDEXED_REACH: dict[str, str] = {
+    "acts": "read by chunk, by who acted, or by time, each its own index; the project only filters what those find",
+}
 
 #: The link table each ``linked`` row reaches a project through, and the facts a link stands by, by the column naming
 #: the linked record.

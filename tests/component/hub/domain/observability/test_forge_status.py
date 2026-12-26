@@ -15,6 +15,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tests.support.acts import person
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
 from tests.support.registry_statements import registry_statements, stored_registry
 from tests.support.scaffolding import (
@@ -78,7 +79,7 @@ def test_live_work_refs_excludes_a_terminal_chunk(tmp_path: Path) -> None:
     chunk_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=True)
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(StopService).stop(chunk, by="test")
+    hub.default_adapter(StopService).stop(chunk, by=person("test"))
 
     refs = hub.default_adapter(LiveHolderReads).live_work_refs()
 
@@ -90,7 +91,7 @@ def test_live_work_refs_excludes_a_grouped_chunk_but_carries_its_ref_via_the_sur
     survivor_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=False)
     merged_id = ingest(hub, [{"source": "default", "ref": "2"}], promote=False)
 
-    hub.default_adapter(GroupService).group(survivor_id, [merged_id])
+    hub.default_adapter(GroupService).group(survivor_id, [merged_id], by=person())
     refs = hub.default_adapter(LiveHolderReads).live_work_refs()
 
     assert refs[WorkRef(source="default", ref="1")] is ChunkStatus.NOT_READY
@@ -177,7 +178,7 @@ def test_sweep_clears_a_stopped_chunk(tmp_path: Path) -> None:
     chunk_id = ingest(hub, [{"source": "default", "ref": "1"}], promote=True)
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(StopService).stop(chunk, by="test")
+    hub.default_adapter(StopService).stop(chunk, by=person("test"))
     annotator = FakeAnnotator(initial={WorkRef(source="default", ref="1"): {WorkStatusMarker.INGESTED}})
     reconciler = _reconciler(hub, WorkSourceRegistry({}, {"default": annotator}))
 
@@ -726,7 +727,7 @@ def test_the_work_refs_signature_moves_on_every_input_and_answers_in_one_stateme
     promoted = work_refs.live_work_refs_signature()
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(StopService).stop(chunk, by="test")
+    hub.default_adapter(StopService).stop(chunk, by=person("test"))
     stopped = work_refs.live_work_refs_signature()
 
     assert len({empty, minted, promoted, stopped}) == 4

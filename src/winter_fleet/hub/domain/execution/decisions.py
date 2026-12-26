@@ -10,10 +10,13 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.ids import Id, IdPrefix
 from winter_fleet.foundation.node_steps import ApplyOutcome
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.accountability.model import Actor, Subject, act_by, chunk_act, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.event_log import EventLogService, close_skipped_events
@@ -112,12 +115,14 @@ class DecisionService:
         retired: RetiredRunnerGuard,
         clock: IClock,
         closer_available: Callable[[str], bool],
+        acts: IWriteActRepository,
         events: EventLogService,
     ) -> None:
         self._facts = facts
         self._route = route
         self._decisions = decisions
         self._events = events
+        self._acts = acts
         self._transactions = transactions
         self._retired = retired
         self._clock = clock
@@ -235,7 +240,7 @@ class DecisionService:
         return stored_artifacts(chunk.chunk_id, node, epoch, artifacts, artifact_ids=ids)
 
     def resolve(
-        self, decision: GateDecision, *, choice: str, resolved_by: str, note: str | None = None
+        self, decision: GateDecision, *, choice: str, resolved_by: Actor, note: str | None = None
     ) -> ResolutionResult:
         """Record a choice and the resolver's ``note``, first-write-wins — a losing resolve's note is dropped
         with its choice. Takes the loaded decision (``bzh:domain-takes-objects``), not a bare
@@ -251,17 +256,29 @@ class DecisionService:
             lost = lost_to(current)
             if lost is not None:
                 return lost
+            at = self._clock.now()
+            person = person_of(resolved_by)
             won = self._decisions.record_decision_resolution(
                 decision.decision_id,
                 choice=choice,
-                resolved_by=resolved_by,
-                at=self._clock.now(),
+                resolved_by=person,
+                at=at,
                 overrode_red_checks=current.overrides_red_checks(choice),
                 note=person_note(note),
                 transaction=locked,
             )
             if won:
-                return ResolutionResult(resolved=True, choice=choice, resolved_by=resolved_by)
+                act = act_by(
+                    resolved_by,
+                    "decision.resolve",
+                    Permission.GATE_RESOLVE,
+                    Subject("decision", current.decision_id, current.node_name),
+                    project_id=current.project_id,
+                    chunk_id=current.chunk_id,
+                    at=at,
+                )
+                self._acts.record(act, transaction=locked)
+                return ResolutionResult(resolved=True, choice=choice, resolved_by=person)
             # The resolution row's uniqueness backstop found a winner the re-read did not.
             winner = self._decisions.get_decision(decision.decision_id, transaction=locked)
             lost = lost_to(winner) if winner is not None else None
@@ -285,6 +302,7 @@ class RequeueService:
         transactions: IHubTransactions,
         clock: IClock,
         closer_available: Callable[[str], bool],
+        acts: IWriteActRepository,
         events: EventLogService,
     ) -> None:
         self._movement = movement
@@ -297,8 +315,9 @@ class RequeueService:
         self._clock = clock
         self._closer_available = closer_available
         self._events = events
+        self._acts = acts
 
-    def requeue(self, chunk: Chunk, *, by: str, note: str | None = None) -> int:
+    def requeue(self, chunk: Chunk, *, by: Actor, note: str | None = None) -> int:
         """Supersede the open escalation as ``by`` with ``note``, release the route, and reopen a human-judged node's
         gate (:meth:`ChunkFacts.requeue_reopens_gate`), all in one locked unit. Raises :class:`NotEscalated` unless
         ``needs_human`` under that lock (``bzh:store-exclusive-write``), and :class:`ChunkNotFound` for a chunk gone
@@ -312,7 +331,7 @@ class RequeueService:
                 raise NotEscalated(f"chunk {chunk.chunk_id} is not escalated (needs_human)")
             now = self._clock.now()
             requeue_id = self._movement.record_requeue(  # supersedes escalation
-                chunk.chunk_id, at=now, by=by, note=person_note(note), transaction=transaction
+                chunk.chunk_id, at=now, by=person_of(by), note=person_note(note), transaction=transaction
             )
             # A detached chunk holds no route: there is nothing to release.
             if self._route.route_of(chunk.chunk_id, transaction=transaction) is not None:
@@ -324,6 +343,9 @@ class RequeueService:
             if current is None:
                 raise ChunkNotFound(chunk.chunk_id)
             close_skipped = self._reopen_gate(current, facts, transaction)
+            self._acts.record(
+                chunk_act(by, "requeue", chunk.chunk_id, current.project_id, at=now), transaction=transaction
+            )
         self._events.publish(*close_skipped_events(close_skipped, chunk=current))
         return requeue_id
 

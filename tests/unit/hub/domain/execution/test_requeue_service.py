@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from tests.support.acts import person
 from tests.support.completion_facts import AT_BUILD, CHUNK, GRAPH, T1, arrived_at, decision_fact
 from tests.support.fake_transactions import FakeTransactions
 from winter_fleet.foundation.clock import FixedClock
@@ -19,7 +20,7 @@ def _service(**collaborators: Any) -> RequeueService:
     """A requeue service over mocks, any of which a test may supply."""
     collaborators.setdefault("clock", FixedClock(T1))
     collaborators.setdefault("transactions", FakeTransactions())
-    for name in ("facts", "movement", "route", "decisions", "record", "graphs", "events"):
+    for name in ("facts", "movement", "route", "decisions", "record", "graphs", "acts", "events"):
         collaborators.setdefault(name, Mock())
     collaborators.setdefault("closer_available", Mock(return_value=False))
     return RequeueService(**collaborators)
@@ -41,7 +42,7 @@ def test_requeue_uses_locked_token_and_releases_only_a_present_route(routed: boo
         facts=facts, transactions=transactions, movement=movement, route=route, record=record, graphs=graphs
     )
 
-    assert service.requeue(CHUNK, by="person", note="hello") == 42
+    assert service.requeue(CHUNK, by=person("person"), note="hello") == 42
     assert transactions.locked_chunks == [[CHUNK.chunk_id]]
     transaction = facts.load_facts.call_args.kwargs["transaction"]
     assert transaction is not None
@@ -61,7 +62,7 @@ def test_requeue_refuses_without_writes(missing: bool) -> None:
     movement, route = Mock(), Mock()
     service = _service(facts=facts, movement=movement, route=route)
     with pytest.raises(ChunkNotFound if missing else NotEscalated):
-        service.requeue(CHUNK, by="person")
+        service.requeue(CHUNK, by=person("person"))
     movement.record_requeue.assert_not_called()
     route.route_of.assert_not_called()
 
@@ -75,7 +76,7 @@ def test_requeue_at_a_gate_reads_and_opens_in_the_locked_unit() -> None:
     graphs.get.return_value = GRAPH
     decisions.record_decision.return_value = DecisionWrite(wrote=True)
 
-    _service(facts=facts, record=record, graphs=graphs, decisions=decisions).requeue(CHUNK, by="person")
+    _service(facts=facts, record=record, graphs=graphs, decisions=decisions).requeue(CHUNK, by=person("person"))
 
     transaction = facts.load_facts.call_args_list[0].kwargs["transaction"]
     assert all(call.kwargs["transaction"] is transaction for call in facts.load_facts.call_args_list)
@@ -96,6 +97,6 @@ def test_requeue_adds_no_decision_to_a_visit_still_holding_one() -> None:
     record.get.return_value = CHUNK
     graphs.get.return_value = GRAPH
 
-    _service(facts=facts, record=record, graphs=graphs, decisions=decisions).requeue(CHUNK, by="person")
+    _service(facts=facts, record=record, graphs=graphs, decisions=decisions).requeue(CHUNK, by=person("person"))
 
     decisions.record_decision.assert_not_called()
