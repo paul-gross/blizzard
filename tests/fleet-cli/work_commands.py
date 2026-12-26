@@ -133,6 +133,7 @@ def queue() -> None:
             environments_wanted=1,
             work_refs=[],
             blocked=None,
+            blocked_elsewhere=False,
             urgency=None,
             repository_targets=None,
             shell_node=False,

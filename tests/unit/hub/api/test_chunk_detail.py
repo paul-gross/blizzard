@@ -48,7 +48,9 @@ def _inputs() -> ChunkDetailInputs:
         node_names={"gr_1": {"nd_build": "build", "nd_review": "review"}},
         pending_graph=None,
         node_defaults=NodeDefaultsConfig().node_defaults(action_pass_seconds=300),
+        names_runners=True,
         blocked=None,
+        blocked_elsewhere=False,
         neighborhood=ChunkNeighborhoodView(
             prerequisites=[ChunkNeighborView(chunk_id="ch_0", status=ChunkStatus.DONE, satisfied=True)], dependents=[]
         ),

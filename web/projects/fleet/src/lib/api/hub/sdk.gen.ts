@@ -375,10 +375,9 @@ export const callbackApiAuthNameCallbackGet = <ThrowOnError extends boolean = fa
  * Get Backlog
  *
  * The hub-ordered ``not_ready`` list, read-only and keyset-paginated
- * — anyone who can see the fleet reads it in its order.
- * ``?project=`` narrows it to that project's chunks at their whole-list positions, never
- * reranked; without it, the whole tenant's. Rows are kept only of the projects ``fleet:view``
- * counts in.
+ * — anyone who can see the fleet reads it in its order. It holds, numbers and pages only the chunks of the projects
+ * ``fleet:view`` counts in. ``?project=`` narrows it to that project's chunks, each at its position in the list
+ * without the filter.
  */
 export const getBacklogApiBacklogGet = <ThrowOnError extends boolean = false>(options?: Options<GetBacklogApiBacklogGetData, ThrowOnError>): RequestResult<GetBacklogApiBacklogGetResponses, GetBacklogApiBacklogGetErrors, ThrowOnError> => (options?.client ?? client).get<GetBacklogApiBacklogGetResponses, GetBacklogApiBacklogGetErrors, ThrowOnError>({ url: '/api/backlog', ...options });
 
@@ -526,8 +525,7 @@ export const chunkCountsApiChunkCountsGet = <ThrowOnError extends boolean = fals
  * the page renders held live by a chunk outside it, or a dependent's prerequisite outside it,
  * still resolves — the narrowing happens in the store, not by dropping the off-page side.
  *
- * Rows are kept only of the projects ``fleet:view`` counts in: one such project narrows in the store, several drop
- * the page's other rows, so a page can come back short. A ``?project=`` the caller does not see answers as an
+ * Rows are read only of the projects ``fleet:view`` counts in. A ``?project=`` the caller does not see answers as an
  * unknown one.
  */
 export const listChunksApiChunksGet = <ThrowOnError extends boolean = false>(options?: Options<ListChunksApiChunksGetData, ThrowOnError>): RequestResult<ListChunksApiChunksGetResponses, ListChunksApiChunksGetErrors, ThrowOnError> => (options?.client ?? client).get<ListChunksApiChunksGetResponses, ListChunksApiChunksGetErrors, ThrowOnError>({ url: '/api/chunks', ...options });
@@ -682,7 +680,8 @@ export const detachChunkApiChunksChunkIdDetachPost = <ThrowOnError extends boole
  * List Flow Submissions
  *
  * Every submission of the chunk's visits, open or closed, in arrival order. Unpaged: the read is bounded by one
- * chunk's visits — a submission per hub-node visit generation.
+ * chunk's visits — a submission per hub-node visit generation. ``arrival`` counts the tenant's submissions, or only
+ * the chunk's own for a caller without ``fleet:view`` across the tenant.
  */
 export const listFlowSubmissionsApiChunksChunkIdFlowSubmissionsGet = <ThrowOnError extends boolean = false>(options: Options<ListFlowSubmissionsApiChunksChunkIdFlowSubmissionsGetData, ThrowOnError>): RequestResult<ListFlowSubmissionsApiChunksChunkIdFlowSubmissionsGetResponses, ListFlowSubmissionsApiChunksChunkIdFlowSubmissionsGetErrors, ThrowOnError> => (options.client ?? client).get<ListFlowSubmissionsApiChunksChunkIdFlowSubmissionsGetResponses, ListFlowSubmissionsApiChunksChunkIdFlowSubmissionsGetErrors, ThrowOnError>({ url: '/api/chunks/{chunk_id}/flow-submissions', ...options });
 
@@ -1011,7 +1010,7 @@ export const retireCredentialApiCredentialsCredentialRetirePost = <ThrowOnError 
  *
  * The fleet's open decisions, or only ``?project=``'s. Return the whole pending
  * attention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``
- * counts in are listed.
+ * counts in are listed; a caller without it across the tenant is not told which runner imposed a gate.
  */
 export const listDecisionsApiDecisionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListDecisionsApiDecisionsGetData, ThrowOnError>): RequestResult<ListDecisionsApiDecisionsGetResponses, ListDecisionsApiDecisionsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListDecisionsApiDecisionsGetResponses, ListDecisionsApiDecisionsGetErrors, ThrowOnError>({ url: '/api/decisions', ...options });
 
@@ -1835,8 +1834,8 @@ export const ingestTranscriptSegmentsApiFleetTranscriptsPost = <ThrowOnError ext
  * List Flows
  *
  * The tenant's flows in resource order, each with its open turn, its line, and the newest of its record — only
- * those whose repository a project where ``fleet:view`` counts links. With ``active``, only those with an open
- * submission or a fact in the last 48 hours.
+ * those whose repository a project where ``fleet:view`` counts links, and only those projects' chunks. With
+ * ``active``, only those with an open submission or a fact in the last 48 hours.
  */
 export const listFlowsApiFlowsGet = <ThrowOnError extends boolean = false>(options?: Options<ListFlowsApiFlowsGetData, ThrowOnError>): RequestResult<ListFlowsApiFlowsGetResponses, ListFlowsApiFlowsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListFlowsApiFlowsGetResponses, ListFlowsApiFlowsGetErrors, ThrowOnError>({ url: '/api/flows', ...options });
 
@@ -2757,7 +2756,8 @@ export const unlinkSourceApiProjectsProjectSourceLinksSourceRetirePost = <ThrowO
  *
  * Every open (unanswered) question across the fleet — the ``hub status`` surface — or only
  * ``?project=``'s. Return the whole pending attention set so operators see every
- * question awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are listed.
+ * question awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are
+ * listed; a caller without it across the tenant is not told which runner asked.
  */
 export const listOpenQuestionsApiQuestionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListOpenQuestionsApiQuestionsGetData, ThrowOnError>): RequestResult<ListOpenQuestionsApiQuestionsGetResponses, ListOpenQuestionsApiQuestionsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListOpenQuestionsApiQuestionsGetResponses, ListOpenQuestionsApiQuestionsGetErrors, ThrowOnError>({ url: '/api/questions', ...options });
 
@@ -2797,9 +2797,9 @@ export const answerQuestionApiQuestionsQuestionIdAnswersPost = <ThrowOnError ext
  * Get Queue
  *
  * The hub-ordered ready queue, read-only and keyset-paginated
- * — honours reorder/replace + grouping. ``?project=`` narrows it to that project's
- * chunks at their whole-queue positions, never reranked; without it, the whole tenant's. Rows
- * are kept only of the projects ``fleet:view`` counts in.
+ * — honours reorder/replace + grouping. It holds, numbers and pages only the chunks of the projects
+ * ``fleet:view`` counts in. ``?project=`` narrows it to that project's chunks, each at its position in the queue
+ * without the filter.
  */
 export const getQueueApiQueueGet = <ThrowOnError extends boolean = false>(options?: Options<GetQueueApiQueueGetData, ThrowOnError>): RequestResult<GetQueueApiQueueGetResponses, GetQueueApiQueueGetErrors, ThrowOnError> => (options?.client ?? client).get<GetQueueApiQueueGetResponses, GetQueueApiQueueGetErrors, ThrowOnError>({ url: '/api/queue', ...options });
 

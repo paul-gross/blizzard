@@ -487,7 +487,7 @@ def _owed(*paths: str) -> frozenset[tuple[str, str]]:
 
 
 #: The view routes still reading the tenant's ports rather than the request's narrowed reads: the garden's and the
-#: cadences', then the chunk's and the flows', then the event feeds' and the analytics', then the stream.
+#: cadences', then the event feeds' and the analytics', then the stream.
 OWED_NARROWING: frozenset[tuple[str, str]] = (
     _owed(
         "/api/cadences",
@@ -520,22 +520,6 @@ OWED_NARROWING: frozenset[tuple[str, str]] = (
         "/api/scopes",
         "/api/scopes/{slug}",
         "/api/scopes/{slug}/routines",
-    )
-    | _owed(
-        "/api/backlog",
-        "/api/chunk-counts",
-        "/api/chunks",
-        "/api/chunks/{chunk_id}",
-        "/api/chunks/{chunk_id}/close-diagnostic",
-        "/api/chunks/{chunk_id}/flow-submissions",
-        "/api/chunks/{chunk_id}/flow-submissions/{submission_id}/turns",
-        "/api/chunks/{chunk_id}/landing-facts",
-        "/api/decisions",
-        "/api/flows",
-        "/api/flows/{flow_id}",
-        "/api/flows/{flow_id}/record",
-        "/api/questions",
-        "/api/queue",
     )
     | _owed(
         "/api/activity",

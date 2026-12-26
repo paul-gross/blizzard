@@ -19,7 +19,9 @@ from tests.support.scaffolding import (
     HubHarness,
     RepositorySeed,
     build_hub,
+    chunk_unit,
     default_project,
+    hub_store_connections,
     link_project,
     scoped_connections,
     seed_fake_work_sources,
@@ -33,7 +35,9 @@ from winter_fleet.auth_core import Role
 from winter_fleet.hub.config import AUTH_MODE_OAUTH
 from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.delivery.flows import FlowResource
 from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store.internal.flow_store import FlowStore
 
 RUNNER_ID = "rn_borealis"
 RUNNER_NAME = "borealis-builder"
@@ -57,6 +61,9 @@ class ProjectRows:
     fleet_item: str
     #: Every string naming the project or one of its rows.
     markers: frozenset[str]
+    #: The submission of ``chunk`` and the flow it holds, once :func:`submitted`.
+    submission: str = ""
+    flow: str = ""
 
 
 @dataclass(frozen=True)
@@ -131,6 +138,30 @@ def two_projects(tmp_path: Path) -> TwoProjects:
             | {credential[key] for credential in credentials for key in ("credential_id", "slug")}
         ),
     )
+
+
+def submitted(world: TwoProjects) -> TwoProjects:
+    """``world`` with each project's chunk submitted to the flow of its own project's repository."""
+    connections = hub_store_connections(world.hub.engine)
+    at = world.hub.clock.now()
+
+    def submit(rows: ProjectRows) -> ProjectRows:
+        with chunk_unit(connections, rows.chunk) as unit:
+            held = FlowStore(connections, world.hub.clock).submit(
+                rows.chunk,
+                node_id="nd_deliver",
+                epoch=1,
+                generation=0,
+                resources=[FlowResource(rows.repository, "main")],
+                at=at,
+                transaction=unit,
+            )
+        assert held is not None
+        [flow] = held.flows
+        ids = {held.submission_id, flow.flow_id}
+        return replace(rows, submission=held.submission_id, flow=flow.flow_id, markers=rows.markers | ids)
+
+    return replace(world, winter=submit(world.winter), blizzard=submit(world.blizzard))
 
 
 def _signed_in(hub: HubHarness, username: str, role: Role) -> dict[str, str]:

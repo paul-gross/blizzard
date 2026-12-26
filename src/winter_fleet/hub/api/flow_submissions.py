@@ -6,7 +6,6 @@ from __future__ import annotations
 from functools import partial
 from typing import Annotated
 
-from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Query
 
 from winter_fleet.auth_core import Permission
@@ -17,10 +16,9 @@ from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.locators import of_chunk, of_chunk_submission
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.delivery.flows import SubmissionRecord
-from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows
 from winter_fleet.wire.flow_submissions import (
     CapturedLandingTermsView,
     ChunkFlowSubmissionsView,
@@ -36,14 +34,14 @@ router = APIRouter(
 )
 
 
-def _view(record: SubmissionRecord) -> FlowSubmissionView:
+def _view(record: SubmissionRecord, *, arrival: int) -> FlowSubmissionView:
     closure = record.closure
     return FlowSubmissionView(
         submission_id=record.submission_id,
         node_id=record.node_id,
         epoch=record.epoch,
         generation=record.generation,
-        arrival=record.arrival,
+        arrival=arrival,
         submitted_at=iso_utc(record.submitted_at),
         flow_ids=list(record.flow_ids),
         terms=[
@@ -68,16 +66,19 @@ def _view(record: SubmissionRecord) -> FlowSubmissionView:
     response_model=ChunkFlowSubmissionsView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
 )
-@inject_sync
-def list_flow_submissions(
-    chunk_id: str, records: FromDishka[IReadChunkRecordRepository], flows: FromDishka[IReadFlows]
-) -> ChunkFlowSubmissionsView:
+def list_flow_submissions(chunk_id: str, reads: Viewed) -> ChunkFlowSubmissionsView:
     """Every submission of the chunk's visits, open or closed, in arrival order. Unpaged: the read is bounded by one
-    chunk's visits — a submission per hub-node visit generation."""
-    if records.get(chunk_id) is None:
+    chunk's visits — a submission per hub-node visit generation. ``arrival`` counts the tenant's submissions, or only
+    the chunk's own for a caller without ``fleet:view`` across the tenant."""
+    if reads.chunks.get(chunk_id) is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    submissions = reads.chunk_views.flows.submissions_of(chunk_id)
     return ChunkFlowSubmissionsView(
-        chunk_id=chunk_id, items=[_view(record) for record in flows.submissions_of(chunk_id)]
+        chunk_id=chunk_id,
+        items=[
+            _view(record, arrival=nth if reads.scope.narrowed else record.arrival)
+            for nth, record in enumerate(submissions, start=1)
+        ],
     )
 
 
@@ -86,15 +87,15 @@ def list_flow_submissions(
     response_model=SubmissionTurnsPage,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk_submission))],
 )
-@inject_sync
 def list_submission_turns(
     chunk_id: str,
     submission_id: str,
-    flows: FromDishka[IReadFlows],
+    reads: Viewed,
     before: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> SubmissionTurnsPage:
     """Turns of one submission, newest ID first; includes turns holding no flows."""
+    flows = reads.chunk_views.flows
     if not flows.submission_belongs_to(submission_id, chunk_id):
         raise ProblemHTTPException(partial(problems_chunks.submission_not_found_problem, "unknown submission"))
     rows = flows.turns_page(submission_id, before=before, limit=limit + 1)

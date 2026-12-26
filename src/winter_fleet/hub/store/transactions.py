@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection
 
+from winter_fleet.foundation.roles import collaborator
 from winter_fleet.foundation.store.unit_errors import TransactionMisuse
 from winter_fleet.foundation.store.units import UnitState, accounted, graduate
 from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
@@ -96,11 +97,18 @@ class HubTransactions:
             yield _Transaction(_Unit(state))
 
 
+@collaborator
 @dataclass
 class _ReadUnit:
-    store: ScopedConnections
-    conn: Connection
+    #: Each scope the unit serves: the store a joining read names it by, and that scope over the unit's one connection.
+    scopes: tuple[tuple[ScopedConnections, ScopedConnections], ...]
     active: bool = True
+
+    def serving(self, store: ScopedConnections) -> ScopedConnections | None:
+        """``store``'s scope over the unit's connection, while the unit is open and serves it."""
+        if not self.active:
+            return None
+        return next((own for named, own in self.scopes if named.same_store_and_scope(store)), None)
 
 
 @dataclass(frozen=True)
@@ -112,19 +120,25 @@ class HubReadUnits:
     """Open tenant read-only units, each over one read transaction of the tenant's scoped connections."""
 
     def __init__(self, store: ScopedConnections) -> None:
-        self._store = store
+        self._stores = (store,)
 
     @contextmanager
     def read(self) -> Generator[ReadTransaction, None, None]:
-        with (
-            self._store.read_transaction("hub_read_unit") as borrowed,
-            borrowed.scoped(self._store.scope).read("hub_read_unit") as conn,
-        ):
-            unit = _ReadUnit(self._store, conn)
+        with self._stores[0].read_transaction("hub_read_unit") as borrowed:
+            unit = _ReadUnit(tuple((store, borrowed.scoped(store.scope)) for store in self._stores))
             try:
                 yield _ReadTransaction(unit)
             finally:
                 unit.active = False
+
+
+class SharedReadUnits(HubReadUnits):
+    """Read units a narrowed scope's reads share with its tenant's, so what is judged over the whole tenant is of the
+    same moment as what is shown."""
+
+    def __init__(self, store: ScopedConnections, tenant: ScopedConnections) -> None:
+        super().__init__(store)
+        self._stores = (store, tenant)
 
 
 _read_units_conform: type[IHubReadUnits] = HubReadUnits
@@ -155,14 +169,16 @@ def connection_for(
     return unit.conn
 
 
-def _read_connection(store: ScopedConnections, transaction: _ReadTransaction, *, write: bool) -> Connection:
-    """A read-only unit's connection, for a read of its own store scope while it is open."""
-    unit = transaction.unit
+def _read_connection(
+    store: ScopedConnections, transaction: _ReadTransaction, operation: str, *, write: bool
+) -> AbstractContextManager[Connection]:
+    """A read-only unit's connection bound to ``store``'s scope, for a read of a scope it serves while it is open."""
     if write:
         raise TransactionMisuse("a read-only unit refuses a write")
-    if not unit.active or not unit.store.same_store_and_scope(store):
+    borrowed = transaction.unit.serving(store)
+    if borrowed is None:
         raise TransactionMisuse("transaction is inactive or belongs to another store scope")
-    return unit.conn
+    return borrowed.read(operation)
 
 
 def connection_in(
@@ -171,7 +187,7 @@ def connection_in(
     """The connection an operation runs on: the caller's unit when it passes one — a read-only unit only for a read
     — else a fresh scoped ``read`` (or ``write``) that closes with the operation."""
     if isinstance(transaction, _ReadTransaction):
-        return nullcontext(_read_connection(store, transaction, write=write))
+        return _read_connection(store, transaction, operation, write=write)
     if transaction is not None:
         if not isinstance(transaction, _Transaction):
             raise TransactionMisuse("transaction was not created by the hub store")

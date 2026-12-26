@@ -13,13 +13,25 @@ from __future__ import annotations
 import builtins
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, replace
+from typing import Final, Protocol
 
 from winter_fleet.foundation.marks import Icon
+from winter_fleet.hub.domain.chunk.close_read import CloseAttempt, CloseClosure, CloseIntent
+from winter_fleet.hub.domain.chunk.delivery_read import LandingFact
+from winter_fleet.hub.domain.chunk.dependencies import HiddenDependencies
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import Chunk, HubWorkItem, WorkRef
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.chunk.ports.runner_requeues import IReadChunkRunnerRequeuesRepository
 from winter_fleet.hub.domain.config.check_definitions import (
     CheckOwner,
     Collection,
@@ -35,6 +47,9 @@ from winter_fleet.hub.domain.config.repositories import (
     RepositoryId,
 )
 from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository, WorkSourceId
+from winter_fleet.hub.domain.delivery.lines import FlowLineFactory
+from winter_fleet.hub.domain.delivery.node_defaults import LiveNodeDefaults
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews
 from winter_fleet.hub.domain.graph.model import (
     Graph,
     GraphSummary,
@@ -46,8 +61,11 @@ from winter_fleet.hub.domain.graph.model import (
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.kernel.mark_icons import IReadMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
+from winter_fleet.hub.domain.operations.queue import QueueOrder
 from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink, SourceLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId, ProjectSlug
+from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfigs
+from winter_fleet.hub.domain.projects.targets import ChunkTargets
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.urgency.model import Urgency
 from winter_fleet.hub.domain.urgency.services import UrgencyReading, UrgencyView
@@ -407,6 +425,91 @@ class NarrowedWorkContents:
         return self._configured.editor(source) is not None
 
 
+#: More rows than one chunk ever has of a kind.
+_EVERY_ROW: Final = 2**31 - 1
+
+
+class NarrowedDeliveryReads:
+    """What a chunk landed and what closing its work refs met. ``numbered`` gives each row its place among its chunk's
+    rows of its kind, from one, in place of a sequence that counts every project's."""
+
+    def __init__(self, delivery: IReadChunkDeliveryRepository, *, numbered: bool) -> None:
+        self._delivery = delivery
+        self._numbered = numbered
+
+    def close_intents(self, chunk_id: str, *, after: int, limit: int) -> list[CloseIntent]:
+        if not self._numbered:
+            return self._delivery.close_intents(chunk_id, after=after, limit=limit)
+        rows = self._delivery.close_intents(chunk_id, after=0, limit=_EVERY_ROW)
+        return [replace(row, sequence=n) for n, row in enumerate(rows, start=1) if n > after][:limit]
+
+    def close_closures(self, chunk_id: str, *, after: int, limit: int) -> list[CloseClosure]:
+        if not self._numbered:
+            return self._delivery.close_closures(chunk_id, after=after, limit=limit)
+        rows = self._delivery.close_closures(chunk_id, after=0, limit=_EVERY_ROW)
+        return [replace(row, sequence=n) for n, row in enumerate(rows, start=1) if n > after][:limit]
+
+    def close_attempts(self, chunk_id: str, intent_id: int, *, after: int, limit: int) -> list[CloseAttempt]:
+        """``intent_id`` is the intent's sequence as :meth:`close_intents` gives it."""
+        if not self._numbered:
+            return self._delivery.close_attempts(chunk_id, intent_id, after=after, limit=limit)
+        intents = self._delivery.close_intents(chunk_id, after=0, limit=_EVERY_ROW)
+        if not 1 <= intent_id <= len(intents):
+            return []
+        rows = self._delivery.close_attempts(chunk_id, intents[intent_id - 1].sequence, after=0, limit=_EVERY_ROW)
+        numbered = [replace(row, sequence=n, intent_id=intent_id) for n, row in enumerate(rows, start=1)]
+        return [row for row in numbered if row.sequence > after][:limit]
+
+    def landing_facts(self, chunk_id: str, *, after: int, limit: int) -> list[LandingFact]:
+        if not self._numbered:
+            return self._delivery.landing_facts(chunk_id, after=after, limit=limit)
+        rows = self._delivery.landing_facts(chunk_id, after=0, limit=_EVERY_ROW)
+        return [replace(row, sequence=n) for n, row in enumerate(rows, start=1) if n > after][:limit]
+
+
+@dataclass(frozen=True)
+class TenantLine:
+    """The line waiting to land, over every submission of the tenant: a place is judged by the submissions ahead of it,
+    whosever they are, and what a reader may see of it is kept from it afterwards."""
+
+    flows: IReadFlows
+    flow_views: IReadFlowViews
+    lines: FlowLineFactory
+
+
+@dataclass(frozen=True)
+class NarrowedChunkPorts:
+    """The ports a request's chunk, queue, question, decision and flow views are assembled from, each over the
+    request's projects but ``line`` and ``hidden``, which are judged over the tenant."""
+
+    units: IHubReadUnits
+    records: IReadChunkRecordRepository
+    facts: IReadChunkFactsRepository
+    dependencies: IReadChunkDependenciesRepository
+    route: IReadChunkRouteRepository
+    holders: LiveHolderReads
+    artifacts: IReadChunkArtifactsRepository
+    decisions: IReadChunkDecisionsRepository
+    questions: IReadChunkQuestionsRepository
+    runner_requeues: IReadChunkRunnerRequeuesRepository
+    order: QueueOrder
+    graphs: IReadGraphRepository
+    urgencies: UrgencyReading
+    projects: IReadProjectRepository
+    repositories: IReadRepositoryRecordRepository
+    repo_configs: ProjectRepoConfigs
+    targets: ChunkTargets
+    commit_links: ILandedCommitLinks
+    runners: IReadRunnerRegistry
+    work_sources: IWorkSourceRegistry
+    flows: IReadFlows
+    flow_views: IReadFlowViews
+    node_defaults: LiveNodeDefaults
+    line: TenantLine
+    #: ``None`` when the request reads every project, from which nothing is hidden.
+    hidden: HiddenDependencies | None
+
+
 @dataclass(frozen=True)
 class NarrowedReads:
     """One request's read ports over ``scope``, whose projects are where the caller holds the gate's verb.
@@ -430,6 +533,8 @@ class NarrowedReads:
     work_items: NarrowedWorkItemReads
     holders: NarrowedHolderReads
     contents: NarrowedWorkContents
+    delivery: NarrowedDeliveryReads
+    chunk_views: NarrowedChunkPorts
 
 
 class INarrowedReadsOpener(Protocol):

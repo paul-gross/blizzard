@@ -15,10 +15,8 @@ from tests.support.scaffolding import (
     build_hub,
     hub_store_connections,
     ingest,
-    rebuilt_default_service,
     resolve_default_tenant_with,
 )
-from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader
 from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 from winter_fleet.hub.store.internal.graph_store import GraphStore
@@ -50,8 +48,7 @@ def test_chunk_detail_never_reifies_a_graph_with_no_pending_poll(
 
     counting_graphs = _CountingGraphStore(hub_store_connections(hub.engine))
     assert hub.app is not None
-    loader = rebuilt_default_service(hub, ChunkDetailLoader, graphs=counting_graphs)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadGraphRepository: counting_graphs})
+    resolve_default_tenant_with(hub, monkeypatch, {IReadGraphRepository: counting_graphs})
 
     resp = hub.client.get(f"/api/chunks/{chunk_id}")
 

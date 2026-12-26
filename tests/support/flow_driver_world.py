@@ -16,6 +16,7 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.hub.config import AUTH_MODE_NONE
 from winter_fleet.hub.delivery.action_registry import HubActions
 from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.flow_driver import FlowLineStores, TickResult
@@ -92,10 +93,12 @@ _REPO = "acme/widget"
 
 
 class World:
-    def __init__(self, tmp_path: Path, *, extra_answers: frozenset[str] = frozenset()) -> None:
+    def __init__(
+        self, tmp_path: Path, *, extra_answers: frozenset[str] = frozenset(), auth_mode: str = AUTH_MODE_NONE
+    ) -> None:
         self.action = _HeldLanding(extra_answers)
         actions = HubActions.of([*TEST_HUB_ACTIONS.implementations.values(), self.action])
-        self.hub = build_hub(tmp_path, actions=actions)
+        self.hub = build_hub(tmp_path, actions=actions, auth_mode=auth_mode)
         self.tenant = default_tenant(self.hub.engine)
         self.driver = self.hub.flow_driver
         self.stores = FlowLineStores(
@@ -115,11 +118,13 @@ class World:
         (result,) = self.hub.take_turns()
         return result
 
-    def mint(self, graph_yaml: str = _GRAPH, ref: str = "42") -> tuple[str, str]:
-        """A promoted, claimed chunk at ``build``, epoch 1: its id and ``build``'s node id."""
+    def mint(self, graph_yaml: str = _GRAPH, ref: str = "42", project: str | None = None) -> tuple[str, str]:
+        """A promoted, claimed chunk of ``project`` at ``build``, epoch 1: its id and ``build``'s node id."""
         hub = self.hub
         hub.client.post("/api/graphs", json={"definition_yaml": graph_yaml})
-        resp = hub.client.post("/api/chunks", json={"tokens": [pointer_token({"source": "default", "ref": ref})]})
+        named = {"project": project} if project is not None else {}
+        tokens = [pointer_token({"source": "default", "ref": ref})]
+        resp = hub.client.post("/api/chunks", json={"tokens": tokens, **named})
         assert resp.status_code == 201, resp.text
         chunk_id = resp.json()["chunk_id"]
         hub.promote(chunk_id)
@@ -148,9 +153,9 @@ class World:
         assert resp.status_code == 200, resp.text
         return resp.json()
 
-    def at_merge(self, graph_yaml: str = _GRAPH, ref: str = "42") -> str:
-        """A chunk standing at ``merge``, not yet submitted."""
-        chunk_id, build = self.mint(graph_yaml, ref)
+    def at_merge(self, graph_yaml: str = _GRAPH, ref: str = "42", project: str | None = None) -> str:
+        """A chunk of ``project`` standing at ``merge``, not yet submitted."""
+        chunk_id, build = self.mint(graph_yaml, ref, project)
         self.complete(chunk_id, build)
         assert self.detail(chunk_id)["status"] == "delivering"
         return chunk_id

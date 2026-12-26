@@ -12,6 +12,7 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.roles import dto
 from winter_fleet.foundation.usage_kind import UsageKind
 from winter_fleet.foundation.wait_kinds import WaitKind
+from winter_fleet.hub.api.chunk_audience import ChunkAudience
 from winter_fleet.hub.api.chunk_views import (
     ChunkHistoryView,
     blocked_view,
@@ -31,6 +32,7 @@ from winter_fleet.hub.api.flow_places import FlowLineReads, LineKnown, fact_view
 from winter_fleet.hub.api.graph_names import GraphNames, ResolvedGraphNames
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.questions import question_view
+from winter_fleet.hub.api.runner_withheld import detail_without_runner
 from winter_fleet.hub.api.urgency_refs import urgency_ref
 from winter_fleet.hub.api.usernames import Usernames, username_of, usernames
 from winter_fleet.hub.auth.users import IReadUserRepository
@@ -38,6 +40,7 @@ from winter_fleet.hub.domain.artifact.model import GitCommitArtifact, StoredArti
 from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from winter_fleet.hub.domain.chunk.dependencies import (
     ChunkNeighbor,
+    HiddenNeighbors,
     derive_blocked_prerequisites,
     derive_chunk_neighborhood,
 )
@@ -104,6 +107,8 @@ class ChunkDetailInputs:
     """Every value one chunk's detail renders from, read on one read unit — the work refs' labels and addresses
     excepted, which resolve through their sources' configuration once that unit has closed."""
 
+    #: Whether the detail's reader is told of runners.
+    names_runners: bool
     chunk: Chunk
     facts: ChunkFacts
     #: The summaries and node names of every graph the chunk's history names, by graph id.
@@ -114,6 +119,7 @@ class ChunkDetailInputs:
     #: The hub's node defaults as the load read them, which a pending node's unauthored cadence falls back to.
     node_defaults: HubNodeDefaults
     blocked: BlockedView | None
+    blocked_elsewhere: bool
     neighborhood: ChunkNeighborhoodView
     delete_refusal: ChunkDeleteRefusal | None
     #: Each work ref with its resolved label and web address, in the chunk's order.
@@ -156,6 +162,7 @@ class _DetailRead:
     #: The chunk's pinned graph, read only while a hub node's poll is pending and no escalation is open.
     pending_graph: Graph | None
     blocked: BlockedView | None
+    blocked_elsewhere: bool
     neighborhood: ChunkNeighborhoodView
     delete_refusal: ChunkDeleteRefusal | None
     route: Route | None
@@ -208,6 +215,7 @@ class ChunkDetailLoader:
         lines: FlowLineReads,
         node_defaults: LiveNodeDefaults,
         users: IReadUserRepository,
+        audience: ChunkAudience,
     ) -> None:
         self._units = units
         self._records = records
@@ -232,6 +240,7 @@ class ChunkDetailLoader:
         self._lines = lines
         self._node_defaults = node_defaults
         self._users = users
+        self._audience = audience
 
     def load(self, chunk_id: str) -> ChunkDetailInputs | None:
         """The chunk's inputs, or ``None`` when no live chunk has ``chunk_id``."""
@@ -243,6 +252,7 @@ class ChunkDetailLoader:
         sources = self._work_sources.bindings(pointer.source for pointer in chunk.work_refs)
         return ChunkDetailInputs(
             work_refs=tuple(pointer_views(chunk.work_refs, sources, read.holders)),
+            names_runners=self._audience.names_runners,
             chunk=read.chunk,
             facts=read.facts,
             graph_summaries=read.graph_summaries,
@@ -250,6 +260,7 @@ class ChunkDetailLoader:
             pending_graph=read.pending_graph,
             node_defaults=self._node_defaults.current(),
             blocked=read.blocked,
+            blocked_elsewhere=read.blocked_elsewhere,
             neighborhood=read.neighborhood,
             delete_refusal=read.delete_refusal,
             route=read.route,
@@ -284,7 +295,13 @@ class ChunkDetailLoader:
             also=(_neighbor_of(chunk_id, edge) for edge in edges),
             transaction=transaction,
         )
-        blocked, neighborhood, refusal = dependency_views(chunk_id, edges, facts, other_facts)
+        confined = self._audience.confined
+        hidden = (
+            confined.hidden.around(chunk_id, facts.status(), edges, transaction=transaction)
+            if confined is not None
+            else HiddenNeighbors()
+        )
+        blocked, neighborhood, refusal = dependency_views(chunk_id, edges, facts, other_facts, hidden)
 
         names = GraphNames(self._graphs, transaction=transaction)
         names.prime(_detail_graph_ids(chunk, facts))
@@ -343,6 +360,7 @@ class ChunkDetailLoader:
             node_names=names.node_names(),
             pending_graph=pending_graph,
             blocked=blocked,
+            blocked_elsewhere=hidden.waits,
             neighborhood=neighborhood,
             delete_refusal=refusal,
             route=route,
@@ -413,11 +431,17 @@ def _neighbor_view(neighbor: ChunkNeighbor) -> ChunkNeighborView:
 
 
 def dependency_views(
-    chunk_id: str, edges: Sequence[DependencyEdge], facts: ChunkFacts, neighbor_facts: Mapping[str, ChunkFacts]
+    chunk_id: str,
+    edges: Sequence[DependencyEdge],
+    facts: ChunkFacts,
+    neighbor_facts: Mapping[str, ChunkFacts],
+    hidden: HiddenNeighbors,
 ) -> tuple[BlockedView | None, ChunkNeighborhoodView, ChunkDeleteRefusal | None]:
     """The chunk's blocked marking, neighborhood and delete refusal, from its standing edges — its dependent edges
-    among them — and its neighbors' facts."""
+    among them — and its neighbors' facts. A ``hidden`` dependent refuses the delete as one shown does."""
     refusal = delete_refusal(facts, dependent_chunk_ids(chunk_id, edges))
+    if refusal is None and hidden.depended_on:
+        refusal = ChunkDeleteRefusal.DEPENDENTS
     if not edges:
         return None, ChunkNeighborhoodView(prerequisites=[], dependents=[]), refusal
     neighbor_ids = {_neighbor_of(chunk_id, edge) for edge in edges}
@@ -441,7 +465,12 @@ def dependency_views(
 
 
 def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
-    """The chunk's detail aggregate, from its inputs alone."""
+    """The chunk's detail aggregate, from its inputs alone, naming where it runs only to a reader told of runners."""
+    detail = _render(inputs)
+    return detail if inputs.names_runners else detail_without_runner(detail)
+
+
+def _render(inputs: ChunkDetailInputs) -> ChunkDetail:
     chunk, facts = inputs.chunk, inputs.facts
     names = ResolvedGraphNames(inputs.graph_summaries, inputs.node_names)
     node_id, node_name = current_node(chunk, facts, names)
@@ -483,6 +512,7 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         escalation=_escalation_view(facts),
         pause=pause_view(facts.open_pause(), people),
         blocked=inputs.blocked,
+        blocked_elsewhere=inputs.blocked_elsewhere,
         neighborhood=inputs.neighborhood,
         decision=to_decision_view(decision, runner_names, people, project) if decision is not None else None,
         history=history.transitions(),

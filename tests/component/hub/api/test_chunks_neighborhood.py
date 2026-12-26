@@ -18,11 +18,9 @@ from tests.support.scaffolding import (
     count_queries,
     hub_store_connections,
     ingest,
-    rebuilt_default_service,
     resolve_default_tenant_with,
 )
 from winter_fleet.foundation.clock import IClock
-from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts
 from winter_fleet.hub.domain.chunk.ports.dependencies import (
     DEPENDENCIES_LOCK,
@@ -165,8 +163,7 @@ def test_a_chunk_with_no_standing_edges_costs_no_additional_facts_reads(
 
     counting = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
+    resolve_default_tenant_with(hub, monkeypatch, {IReadChunkFactsRepository: counting})
 
     resp = hub.client.get(f"/api/chunks/{bare_id}")
 

@@ -1581,6 +1581,11 @@
               }
             ]
           },
+          "blocked_elsewhere": {
+            "default": false,
+            "title": "Blocked Elsewhere",
+            "type": "boolean"
+          },
           "chunk_id": {
             "title": "Chunk Id",
             "type": "string"
@@ -1657,6 +1662,7 @@
           "environments_wanted",
           "work_refs",
           "blocked",
+          "blocked_elsewhere",
           "project_id",
           "project_slug",
           "project_name",
@@ -3675,6 +3681,11 @@
               }
             ]
           },
+          "blocked_elsewhere": {
+            "default": false,
+            "title": "Blocked Elsewhere",
+            "type": "boolean"
+          },
           "bounces": {
             "default": [],
             "items": {
@@ -4144,6 +4155,7 @@
           "terminal",
           "current_node_terminal",
           "blocked",
+          "blocked_elsewhere",
           "neighborhood",
           "decision",
           "history",
@@ -5563,6 +5575,11 @@
               }
             ]
           },
+          "blocked_elsewhere": {
+            "default": false,
+            "title": "Blocked Elsewhere",
+            "type": "boolean"
+          },
           "bounce_count": {
             "default": 0,
             "title": "Bounce Count",
@@ -5852,6 +5869,7 @@
           "cost",
           "completed_at",
           "blocked",
+          "blocked_elsewhere",
           "open_prs",
           "closed_prs",
           "awaiting_external_merge",
@@ -23201,6 +23219,11 @@
               }
             ]
           },
+          "blocked_elsewhere": {
+            "default": false,
+            "title": "Blocked Elsewhere",
+            "type": "boolean"
+          },
           "chunk_id": {
             "title": "Chunk Id",
             "type": "string"
@@ -23296,6 +23319,7 @@
           "environments_wanted",
           "work_refs",
           "blocked",
+          "blocked_elsewhere",
           "project_id",
           "project_slug",
           "project_name",
@@ -41747,7 +41771,7 @@
     },
     "/api/backlog": {
       "get": {
-        "description": "The hub-ordered ``not_ready`` list, read-only and keyset-paginated\n\u2014 anyone who can see the fleet reads it in its order.\n``?project=`` narrows it to that project's chunks at their whole-list positions, never\nreranked; without it, the whole tenant's. Rows are kept only of the projects ``fleet:view``\ncounts in.",
+        "description": "The hub-ordered ``not_ready`` list, read-only and keyset-paginated\n\u2014 anyone who can see the fleet reads it in its order. It holds, numbers and pages only the chunks of the projects\n``fleet:view`` counts in. ``?project=`` narrows it to that project's chunks, each at its position in the list\nwithout the filter.",
         "operationId": "get_backlog_api_backlog_get",
         "parameters": [
           {
@@ -43261,7 +43285,7 @@
     },
     "/api/chunks": {
       "get": {
-        "description": "The fleet chunk list \u2014 derived status per chunk, bounded and keyset-paginated;\n``?project=`` narrows the rows to that project's chunks, in the same order.\n\nReads only what the page renders: facts, routes, blocked markings, and live holders are\neach resolved for the page's chunks and pointers through narrowed, batched reads. A pointer\nthe page renders held live by a chunk outside it, or a dependent's prerequisite outside it,\nstill resolves \u2014 the narrowing happens in the store, not by dropping the off-page side.\n\nRows are kept only of the projects ``fleet:view`` counts in: one such project narrows in the store, several drop\nthe page's other rows, so a page can come back short. A ``?project=`` the caller does not see answers as an\nunknown one.",
+        "description": "The fleet chunk list \u2014 derived status per chunk, bounded and keyset-paginated;\n``?project=`` narrows the rows to that project's chunks, in the same order.\n\nReads only what the page renders: facts, routes, blocked markings, and live holders are\neach resolved for the page's chunks and pointers through narrowed, batched reads. A pointer\nthe page renders held live by a chunk outside it, or a dependent's prerequisite outside it,\nstill resolves \u2014 the narrowing happens in the store, not by dropping the off-page side.\n\nRows are read only of the projects ``fleet:view`` counts in. A ``?project=`` the caller does not see answers as an\nunknown one.",
         "operationId": "list_chunks_api_chunks_get",
         "parameters": [
           {
@@ -44757,7 +44781,7 @@
     },
     "/api/chunks/{chunk_id}/flow-submissions": {
       "get": {
-        "description": "Every submission of the chunk's visits, open or closed, in arrival order. Unpaged: the read is bounded by one\nchunk's visits \u2014 a submission per hub-node visit generation.",
+        "description": "Every submission of the chunk's visits, open or closed, in arrival order. Unpaged: the read is bounded by one\nchunk's visits \u2014 a submission per hub-node visit generation. ``arrival`` counts the tenant's submissions, or only\nthe chunk's own for a caller without ``fleet:view`` across the tenant.",
         "operationId": "list_flow_submissions_api_chunks__chunk_id__flow_submissions_get",
         "parameters": [
           {
@@ -48335,7 +48359,7 @@
     },
     "/api/decisions": {
       "get": {
-        "description": "The fleet's open decisions, or only ``?project=``'s. Return the whole pending\nattention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``\ncounts in are listed.",
+        "description": "The fleet's open decisions, or only ``?project=``'s. Return the whole pending\nattention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``\ncounts in are listed; a caller without it across the tenant is not told which runner imposed a gate.",
         "operationId": "list_decisions_api_decisions_get",
         "parameters": [
           {
@@ -57232,7 +57256,7 @@
     },
     "/api/flows": {
       "get": {
-        "description": "The tenant's flows in resource order, each with its open turn, its line, and the newest of its record \u2014 only\nthose whose repository a project where ``fleet:view`` counts links. With ``active``, only those with an open\nsubmission or a fact in the last 48 hours.",
+        "description": "The tenant's flows in resource order, each with its open turn, its line, and the newest of its record \u2014 only\nthose whose repository a project where ``fleet:view`` counts links, and only those projects' chunks. With\n``active``, only those with an open submission or a fact in the last 48 hours.",
         "operationId": "list_flows_api_flows_get",
         "parameters": [
           {
@@ -68399,7 +68423,7 @@
     },
     "/api/questions": {
       "get": {
-        "description": "Every open (unanswered) question across the fleet \u2014 the ``hub status`` surface \u2014 or only\n``?project=``'s. Return the whole pending attention set so operators see every\nquestion awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are listed.",
+        "description": "Every open (unanswered) question across the fleet \u2014 the ``hub status`` surface \u2014 or only\n``?project=``'s. Return the whole pending attention set so operators see every\nquestion awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are\nlisted; a caller without it across the tenant is not told which runner asked.",
         "operationId": "list_open_questions_api_questions_get",
         "parameters": [
           {
@@ -68761,7 +68785,7 @@
     },
     "/api/queue": {
       "get": {
-        "description": "The hub-ordered ready queue, read-only and keyset-paginated\n\u2014 honours reorder/replace + grouping. ``?project=`` narrows it to that project's\nchunks at their whole-queue positions, never reranked; without it, the whole tenant's. Rows\nare kept only of the projects ``fleet:view`` counts in.",
+        "description": "The hub-ordered ready queue, read-only and keyset-paginated\n\u2014 honours reorder/replace + grouping. It holds, numbers and pages only the chunks of the projects\n``fleet:view`` counts in. ``?project=`` narrows it to that project's chunks, each at its position in the queue\nwithout the filter.",
         "operationId": "get_queue_api_queue_get",
         "parameters": [
           {

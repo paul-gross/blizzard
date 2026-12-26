@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from winter_fleet.auth_core import Permission
-from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.foundation.roles import collaborator
@@ -32,8 +32,9 @@ from winter_fleet.hub.api.chunk_edit import ChunkPatchBody
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ChunkViewAssembler, ingest_conflict_refusal
 from winter_fleet.hub.api.graph_names import GraphNames, graph_by_ref
-from winter_fleet.hub.api.locators import in_projects, listed_projects, of_chunk, store_project
+from winter_fleet.hub.api.locators import listed_project, of_chunk
 from winter_fleet.hub.api.narrowed import Viewed
+from winter_fleet.hub.api.narrowed_wiring import ControlledChunks, ViewedChunkDetail, ViewedChunks
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.api.project_label_fields import project_label_fields
@@ -42,7 +43,7 @@ from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.work_item_authors import tenant_author_names
 from winter_fleet.hub.api.work_item_reads import read_chunk_work_items, viewed_chunk_work_items
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects, Project
+from winter_fleet.hub.auth.reach import Project
 from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import (
@@ -57,7 +58,6 @@ from winter_fleet.hub.domain.chunk.ingest import (
 )
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, FleetSummary, WorkRef
-from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.execution.decisions import NotEscalated, RequeueService
@@ -132,7 +132,6 @@ Records = FromDishka[IReadChunkRecordRepository]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
 FlowChanges = FromDishka[FlowAnnouncer]
-Views = FromDishka[ChunkViewAssembler]
 
 
 @collaborator
@@ -298,10 +297,8 @@ def ingest_chunk(
 @router.get("/chunks", response_model=ChunksPageView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))])
 @inject_sync
 def list_chunks(
-    views: Views,
-    records: Records,
-    fact_reads: FromDishka[IReadChunkFactsRepository],
-    graphs: FromDishka[IReadGraphRepository],
+    views: ViewedChunks,
+    reads: Viewed,
     clock: FromDishka[IClock],
     project: QueryProject,
     access: RequestAccess,
@@ -317,23 +314,23 @@ def list_chunks(
     the page renders held live by a chunk outside it, or a dependent's prerequisite outside it,
     still resolves — the narrowing happens in the store, not by dropping the off-page side.
 
-    Rows are kept only of the projects ``fleet:view`` counts in: one such project narrows in the store, several drop
-    the page's other rows, so a page can come back short. A ``?project=`` the caller does not see answers as an
+    Rows are read only of the projects ``fleet:view`` counts in. A ``?project=`` the caller does not see answers as an
     unknown one."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    project = store_project(listed)
+    project = listed_project(access, Permission.FLEET_VIEW, project)
+    ports = reads.chunk_views
+    records = ports.records
     # ``board_window`` keeps the newest ``done`` chunks as a floor, so a page can come back short. A ``project``
     # holding fewer than the floor reads past it: no index orders finishing facts by project.
     done_since = clock.now() - BOARD_DONE_WINDOW if board_window else None
     done_floor = records.newest_done(limit=BOARD_DONE_FLOOR, project=project) if board_window else []
-    names = GraphNames(graphs)
+    names = GraphNames(ports.graphs)
     try:
         page = records.list_page(
             cursor=cursor, limit=limit, done_since=done_since, done_kept=done_floor, project=project
         )
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
-    facts = fact_reads.load_facts_for([c.chunk_id for c in page.chunks])
+    facts = ports.facts.load_facts_for([c.chunk_id for c in page.chunks])
     if done_since is not None:
         # The store's exclusion leaves a same-instant movement tie in; the derivation settles it. A floor
         # member is exempt: it stays however old.
@@ -345,7 +342,6 @@ def list_chunks(
         ]
     else:
         page_chunks = page.chunks
-    page_chunks = [c for c in page_chunks if in_projects(listed, c.project_id)]
     return ChunksPageView(
         chunks=[view.summary() for view in views.page(page_chunks, facts, names)],
         next_cursor=page.next_cursor,
@@ -368,7 +364,7 @@ def list_chunks(
 )
 @inject_sync
 def chunk_counts(
-    facts: FromDishka[IReadChunkFactsRepository],
+    reads: Viewed,
     project: QueryProject,
     access: RequestAccess,
     done_since: Annotated[datetime | None, Query()] = None,
@@ -377,15 +373,12 @@ def chunk_counts(
     ``GET /api/chunks`` pages over, with no window applied; ``?project=`` counts that
     project's chunks alone. With ``done_since``, ``done_since`` answers how many of the ``done`` ones finished at or
     after that instant; the caller chooses the boundary. Counts only the projects ``fleet:view`` counts in."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    filters: list[ProjectId | None] = [None] if isinstance(listed, AllProjects) else [*sorted(listed)]
-    counts = dict.fromkeys(ChunkStatus, 0)
-    for one in filters:
-        for st, n in facts.status_counts(project=one).items():
-            counts[st] += n
+    project = listed_project(access, Permission.FLEET_VIEW, project)
+    facts = reads.chunk_views.facts
+    counts = facts.status_counts(project=project)
     since = as_utc(done_since) if done_since is not None else None
     return ChunkCountsView(
-        done_since=(sum(facts.done_since_count(since, project=one) for one in filters) if since is not None else None),
+        done_since=facts.done_since_count(since, project=project) if since is not None else None,
         total=sum(counts.values()),
         terminal=sum(n for st, n in counts.items() if st in TERMINAL_STATUSES),
         **{st.value: n for st, n in counts.items()},
@@ -466,8 +459,7 @@ class CloseDiagnostic(BaseModel):
 @inject_sync
 def close_diagnostic(
     chunk_id: str,
-    records: Records,
-    delivery: FromDishka[IReadChunkDeliveryRepository],
+    reads: Viewed,
     intent_cursor: Annotated[int, Query(ge=0)] = 0,
     closure_cursor: Annotated[int, Query(ge=0)] = 0,
     attempt_cursor: Annotated[int, Query(ge=0)] = 0,
@@ -475,8 +467,9 @@ def close_diagnostic(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> CloseDiagnostic:
     """Page close evidence independently in durable write order; never return failure details."""
-    if records.get(chunk_id) is None:
+    if reads.chunks.get(chunk_id) is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    delivery = reads.delivery
     intents = delivery.close_intents(chunk_id, after=intent_cursor, limit=limit + 1)
     closures = delivery.close_closures(chunk_id, after=closure_cursor, limit=limit + 1)
     selected_intent = attempt_intent_id if attempt_intent_id is not None else (intents[0].sequence if intents else None)
@@ -503,14 +496,14 @@ def close_diagnostic(
 @inject_sync
 def landing_facts(
     chunk_id: str,
-    records: Records,
-    delivery: FromDishka[IReadChunkDeliveryRepository],
+    reads: Viewed,
     cursor: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> LandingFactsPage:
     """Page durable repository landings in write order."""
-    if records.get(chunk_id) is None:
+    if reads.chunks.get(chunk_id) is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    delivery = reads.delivery
     facts = delivery.landing_facts(chunk_id, after=cursor, limit=limit + 1)
     page = facts[:limit]
     return LandingFactsPage(
@@ -528,7 +521,7 @@ def landing_facts(
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
 )
 @inject_sync
-def get_chunk(chunk_id: str, loader: FromDishka[ChunkDetailLoader]) -> ChunkDetail:
+def get_chunk(chunk_id: str, loader: ViewedChunkDetail) -> ChunkDetail:
     """One chunk aggregate in full — derived status, current node, route."""
     return chunk_detail(chunk_id, loader)
 
@@ -553,7 +546,7 @@ def requeue_chunk(
     requeues: FromDishka[RequeueService],
     frames: Frames,
     events: Events,
-    views: Views,
+    views: ControlledChunks,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
     request: ChunkRequeueRequest | None = None,
 ) -> ChunkSummary:
@@ -590,7 +583,7 @@ def restart_chunk(
     frames: Frames,
     events: Events,
     flows: FlowChanges,
-    views: Views,
+    views: ControlledChunks,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Force a chunk onto a node now, on a freshly minted session.
@@ -639,7 +632,12 @@ def restart_chunk(
 )
 @inject_sync
 def detach_chunk(
-    chunk_id: str, records: Records, detaches: FromDishka[DetachService], frames: Frames, events: Events, views: Views
+    chunk_id: str,
+    records: Records,
+    detaches: FromDishka[DetachService],
+    frames: Frames,
+    events: Events,
+    views: ControlledChunks,
 ) -> ChunkSummary:
     """Forcibly release a chunk from its runner without touching any escalation."""
     chunk = records.get(chunk_id)
@@ -668,7 +666,7 @@ def pause_chunk(
     pauses: FromDishka[PauseService],
     frames: Frames,
     events: Events,
-    views: Views,
+    views: ControlledChunks,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Set a chunk's operator pause brake — the claim is kept, unlike detach."""
@@ -716,7 +714,7 @@ def resume_chunk(
     pauses: FromDishka[PauseService],
     frames: Frames,
     events: Events,
-    views: Views,
+    views: ControlledChunks,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Clear a chunk's operator pause brake — idempotent, never refused."""
@@ -760,7 +758,7 @@ def stop_chunk(
     frames: Frames,
     events: Events,
     flows: FlowChanges,
-    views: Views,
+    views: ControlledChunks,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Terminally abandon CHUNK — the operator's last-resort verb.
@@ -798,7 +796,7 @@ def complete_chunk(
     frames: Frames,
     events: Events,
     flows: FlowChanges,
-    views: Views,
+    views: ControlledChunks,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Manually complete CHUNK, from any non-``done`` status, including ``stopped``.
@@ -845,7 +843,7 @@ def promote_chunk(
     promotions: FromDishka[PromoteService],
     frames: Frames,
     events: Events,
-    views: Views,
+    views: ControlledChunks,
     request: ChunkPlacementRequest | None = None,
 ) -> ChunkSummary:
     """Promote a not-ready chunk to ready so a runner may claim it.
@@ -888,7 +886,7 @@ def demote_chunk(
     demotions: FromDishka[DemoteService],
     frames: Frames,
     events: Events,
-    views: Views,
+    views: ControlledChunks,
     request: ChunkPlacementRequest | None = None,
 ) -> ChunkSummary:
     """Demote a ready chunk back to not-ready, keeping its id, history, edges, pin, and defaults.
@@ -935,7 +933,7 @@ def patch_chunk(
     projects: FromDishka[IReadProjectRepository],
     frames: Frames,
     events: Events,
-    views: Views,
+    views: ControlledChunks,
 ) -> ChunkPatchResponse:
     """Apply the body's fields in one all-or-nothing edit; an urgency change also publishes the queue's change.
     404 for an unknown chunk or an unresolvable graph, 422 for a blank value, ``urgency_unknown``/``urgency_retired``,

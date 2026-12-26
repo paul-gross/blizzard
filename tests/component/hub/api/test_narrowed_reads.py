@@ -17,7 +17,15 @@ from fastapi.routing import APIRoute
 from tests.support.reach_seeds import seed_member_with, seed_role
 from tests.support.route_classes import HUB_LEVEL, HUMAN, OWED_NARROWING, api_routes
 from tests.support.scaffolding import FakeWorkSource, count_queries, make_ready
-from tests.support.two_projects_world import RUNNER_ID, RUNNER_NAME, ProjectRows, TwoProjects, ok, two_projects
+from tests.support.two_projects_world import (
+    RUNNER_ID,
+    RUNNER_NAME,
+    ProjectRows,
+    TwoProjects,
+    ok,
+    submitted,
+    two_projects,
+)
 from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api.access import gate_of
 from winter_fleet.hub.domain.chunk.model import WorkRef
@@ -57,6 +65,8 @@ def _paths(path: str, rows: ProjectRows, world: TwoProjects) -> list[str]:
         "key": world.urgency,
         "digest": world.icon,
         "chunk_id": rows.chunk,
+        "submission_id": rows.submission,
+        "flow_id": rows.flow,
     }
     if path == "/api/work-sources/{source}/items/{ref}":
         return [f"/api/work-sources/hub/items/{ref}" for ref in (rows.item, rows.fleet_item)]
@@ -68,6 +78,7 @@ def _paths(path: str, rows: ProjectRows, world: TwoProjects) -> list[str]:
 
 
 def test_a_member_of_one_project_reads_nothing_of_the_others(world: TwoProjects) -> None:
+    world = submitted(world)
     gated, shown = _views(world)
     paths = [each for path in shown for each in _paths(path, world.winter, world)]
     paths += [f"{path}?include_retired=true" for path in ("/api/work-sources", "/api/repositories")]
@@ -120,10 +131,16 @@ def test_the_tenants_own_records_take_the_tenants_gate(world: TwoProjects) -> No
         "/api/work-sources/{source}/items",
         "/api/work-sources/hub/items/{ref}",
         "/api/chunks/{chunk}/work-items",
+        "/api/chunks/{chunk}",
+        "/api/chunks/{chunk}/close-diagnostic",
+        "/api/chunks/{chunk}/landing-facts",
+        "/api/chunks/{chunk}/flow-submissions",
+        "/api/flows/{flow}",
+        "/api/flows/{flow}/record",
     ],
 )
 def test_a_hidden_record_answers_as_an_unknown_one(world: TwoProjects, path: str) -> None:
-    hidden = world.blizzard
+    hidden = submitted(world).blizzard
     [name] = re.findall(r"\{(\w+)\}", path)
     value = {
         "project": hidden.project,
@@ -131,6 +148,7 @@ def test_a_hidden_record_answers_as_an_unknown_one(world: TwoProjects, path: str
         "source": hidden.source,
         "ref": hidden.item,
         "chunk": hidden.chunk,
+        "flow": hidden.flow,
     }[name]
 
     answer = world.get(path.format(**{name: value}), world.member)
@@ -251,6 +269,7 @@ def _entries(answer: dict[str, Any], chunk: str) -> list[dict[str, Any]]:
 
 
 def test_a_guest_of_the_tenant_reads_every_row_in_full(world: TwoProjects) -> None:
+    world = submitted(world)
     projects = ok(world.get("/api/projects", world.guest))["projects"]
     sources = ok(world.get("/api/work-sources", world.guest))["sources"][1:]
     repositories = ok(world.get("/api/repositories", world.guest))["repositories"]

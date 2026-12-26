@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, NotRequired, Required, TypedDict, cast
+from typing import Any, NotRequired, Required, TypedDict, cast, get_type_hints
 from urllib.parse import urlparse
 
 import httpx2
@@ -196,6 +196,7 @@ from winter_fleet.hub.process_root import (
     store_backed_values,
 )
 from winter_fleet.hub.runtime import Migrations
+from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener, NarrowedChunkPorts, NarrowedReads
 from winter_fleet.hub.secrets import hub_key_provider
 from winter_fleet.hub.settings.footing import HubSettingsFooting
 from winter_fleet.hub.settings.graph import HubSettingsGraph
@@ -231,7 +232,7 @@ from winter_fleet.hub.store.scoped import (
 from winter_fleet.hub.store.transactions import HubTransactions, connection_for, tenant_transactions
 from winter_fleet.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
 from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, AllProjects, StoreScope, TenantId
 from winter_fleet.hub.work_sources.editor import IWorkEditor
 from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
 from winter_fleet.hub.work_sources.source import (
@@ -1835,11 +1836,29 @@ class _OverriddenChild:
         self.child.close(exception)
 
 
+@dataclass(frozen=True)
+class _OverriddenOpener:
+    """Opens the hub's narrowed reads with each chunk port whose type is overridden answered by its stand-in."""
+
+    inner: INarrowedReadsOpener
+    overrides: Mapping[Any, object]
+
+    def open(self, projects: AllProjects | frozenset[str], *, tenant_view: bool) -> NarrowedReads:
+        reads = self.inner.open(projects, tenant_view=tenant_view)
+        types = get_type_hints(NarrowedChunkPorts)
+        ports: dict[str, Any] = {name: self.overrides[port] for name, port in types.items() if port in self.overrides}
+        return replace(reads, chunk_views=replace(reads.chunk_views, **ports))
+
+
 def resolve_default_tenant_with(
     hub: HubHarness, monkeypatch: pytest.MonkeyPatch, overrides: Mapping[Any, object]
 ) -> None:
     """Resolve each of ``overrides``' keys, in every request the default tenant admits, to its stand-in — a test's
-    counting double for a seam a narrowed route names; every other key resolves as the container resolves it."""
+    counting double for a seam a route names, or one its request's narrowed chunk views read through; every other key
+    resolves as the container resolves it."""
+    if INarrowedReadsOpener not in overrides:
+        opener = _OverriddenOpener(hub.default_adapter(INarrowedReadsOpener), overrides)
+        overrides = {**overrides, INarrowedReadsOpener: opener}
     tenants = hub.process.tenants
     default = default_tenant(hub.engine)
     opened = tenants.request

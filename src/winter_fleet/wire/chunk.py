@@ -261,6 +261,8 @@ class ChunkSummary(WireModel):
     # The chunk's blocked marking — non-None only when it both waits on an
     # unmet prerequisite and this read derives it; null otherwise, regardless of block state.
     blocked: BlockedView | None = None
+    #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
+    blocked_elsewhere: bool = False
     open_prs: list[PrView] = []
     closed_prs: list[PrView] = []
     awaiting_external_merge: bool = False
@@ -704,6 +706,8 @@ class ChunkDetail(WireModel):
     # The chunk's blocked marking — non-None only when it both waits on an
     # unmet prerequisite and this read derives it; null otherwise, regardless of block state.
     blocked: BlockedView | None = None
+    #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
+    blocked_elsewhere: bool = False
     # The chunk's standing dependency edges one hop each way — always present, empty lists when it has none.
     neighborhood: ChunkNeighborhoodView = Field(
         default_factory=lambda: ChunkNeighborhoodView(prerequisites=[], dependents=[])

@@ -698,16 +698,26 @@ class QueueRanking:
         return max((self.effective_position(c) for c in candidates), default=-1.0) + 1.0
 
     def page(
-        self, candidates: Iterable[QueueKey], *, cursor: str | None, limit: int, project: str | None = None
+        self,
+        candidates: Iterable[QueueKey],
+        *,
+        cursor: str | None,
+        limit: int,
+        project: str | None = None,
+        cursor_is_chunk: bool = False,
     ) -> QueueKeyPage:
-        """A keyset page of the ordered candidates after ``cursor``, ``limit`` long, narrowed
-        to ``project``'s chunks when one is named. Each entry carries its absolute index in
-        the whole order — narrowing selects from that order and never reranks it — so a
-        since-repositioned cursor chunk still resumes by key."""
+        """A keyset page of the ordered candidates after ``cursor``, ``limit`` long, narrowed to ``project``'s chunks
+        when one is named, each at its index in the whole order. A cursor carries its chunk's key, so it resumes even
+        once that chunk has moved; with ``cursor_is_chunk`` it is the chunk's id alone, which tells nothing of the
+        ranks, and resumes at the chunk's rank now — from the top when it has left the list."""
         if limit < 1:
             raise ValueError(f"limit must be at least 1, got {limit}")
         keyed = sorted((self.effective_position(c), c.chunk_id, c) for c in candidates)
-        after = _decode_queue_cursor(cursor) if cursor is not None else None
+        after: tuple[float, str] | None = None
+        if cursor is not None and cursor_is_chunk:
+            after = next(((position, chunk_id) for position, chunk_id, _ in keyed if chunk_id == cursor), None)
+        elif cursor is not None:
+            after = _decode_queue_cursor(cursor)
         entries: list[QueueKeyEntry] = []
         entry_keys: list[tuple[float, str]] = []
         for index, (effective_position, chunk_id, key) in enumerate(keyed):
@@ -719,7 +729,10 @@ class QueueRanking:
             entry_keys.append((effective_position, chunk_id))
             if len(entries) == limit + 1:
                 break
-        next_cursor = encode_cursor(*entry_keys[limit - 1]) if len(entries) > limit else None
+        next_cursor: str | None = None
+        if len(entries) > limit:
+            last = entry_keys[limit - 1]
+            next_cursor = last[1] if cursor_is_chunk else encode_cursor(*last)
         return QueueKeyPage(entries=entries[:limit], next_cursor=next_cursor)
 
     def slot_after(self, ordered: Sequence[Chunk], after: Chunk | None) -> float | None:
@@ -894,14 +907,17 @@ class QueueOrder:
         cursor: str | None = None,
         limit: int,
         project: str | None = None,
+        cursor_is_chunk: bool = False,
     ) -> QueuePage:
         """``list_``'s chunks, keyset-paginated (:meth:`QueueRanking.page`) and narrowed to ``project``'s when one is
         named; only the page's chunks are reconstituted. Keys, positions and promotion instants read every member
         (``bzh:page-bounded-read``): an absolute position and the keyset order need each one's effective position.
-        ``cursor`` is a prior :attr:`QueuePage.next_cursor`, else raising
+        ``cursor`` is a prior :attr:`QueuePage.next_cursor` read with the same ``cursor_is_chunk``, else raising
         :class:`~winter_fleet.hub.domain.kernel.pagination.MalformedCursor`."""
         keys = self._record.queue_keys(list_, statuses=statuses)
-        page = read_ranking(self._queue, keys).page(keys, cursor=cursor, limit=limit, project=project)
+        page = read_ranking(self._queue, keys).page(
+            keys, cursor=cursor, limit=limit, project=project, cursor_is_chunk=cursor_is_chunk
+        )
         return page.onto(self._record.get_many(page.chunk_ids))
 
     def ordered_ready(self, *, statuses: Mapping[str, ChunkStatus]) -> list[Chunk]:

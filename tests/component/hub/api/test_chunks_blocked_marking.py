@@ -256,7 +256,8 @@ def test_detail_routes_blocked_derivation_never_reaches_load_all_facts(
     assert hub.app is not None
     holders = LiveHolderReads(work_refs=hub.default_adapter(IReadChunkWorkRefsRepository), facts=counting)
     loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting, holders=holders)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
+    doubles = {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting, LiveHolderReads: holders}
+    resolve_default_tenant_with(hub, monkeypatch, doubles)
 
     resp = hub.client.get(f"/api/chunks/{dependent_id}")
 
@@ -287,7 +288,8 @@ def test_detail_reads_resolve_neighbor_statuses_through_the_narrowed_plural(
     assert hub.app is not None
     holders = LiveHolderReads(work_refs=hub.default_adapter(IReadChunkWorkRefsRepository), facts=counting)
     loader = rebuilt_default_service(hub, ChunkDetailLoader, facts=counting, holders=holders)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting})
+    doubles = {ChunkDetailLoader: loader, IReadChunkFactsRepository: counting, LiveHolderReads: holders}
+    resolve_default_tenant_with(hub, monkeypatch, doubles)
 
     resp = hub.client.get(f"{prefix}/{subject_id}")
 

@@ -594,12 +594,20 @@ def last_moved_at(facts: ChunkFacts) -> datetime | None:
 class FlowLine:
     """A tenant's open submissions judged against where their chunks stand: which are eligible, and which are next.
     ``facts`` is each submission's chunk's, by chunk id; ``policies`` each submission's node's poll cadence, by
-    submission id; ``turning`` the submissions with an open turn."""
+    submission id; ``turning`` the submissions with an open turn. ``shown`` is the chunks a position counts, ``None``
+    for every one; what is eligible or next is judged over them all."""
 
     submissions: tuple[Submission, ...]
     facts: Mapping[str, ChunkFacts]
     policies: Mapping[str, PollPolicy]
     turning: frozenset[str] = frozenset()
+    shown: frozenset[str] | None = None
+
+    def shown_submissions(self) -> tuple[Submission, ...]:
+        """The submissions of the chunks a position counts, in arrival order."""
+        if self.shown is None:
+            return self.submissions
+        return tuple(sub for sub in self.submissions if sub.chunk_id in self.shown)
 
     def eligible(self, submission: Submission, *, now: datetime) -> bool:
         """Its chunk is ``delivering``, its visit is current and has no open turn, and its next poll is due: no
@@ -632,8 +640,8 @@ class FlowLine:
         """The submission's place on each flow it holds — one it already landed on included, as it keeps holding that
         until its verdict. Its state is one across its flows: ``landing`` while it has an open turn, ``passed-over``
         while it may not pass, ``polling`` until its next poll is due, ``next`` when :meth:`is_next`, else
-        ``waiting``. Its position on a flow is one when landing or next, else one plus the eligible submissions that
-        arrived before it there."""
+        ``waiting``. Its position on a flow is one when landing or next, else one plus the eligible submissions
+        :attr:`shown` counts that arrived before it there."""
         state, due = self._state(submission, now=now)
         return tuple(
             FlowPlace(
@@ -670,7 +678,7 @@ class FlowLine:
     def _eligible_ahead(self, submission: Submission, flow: Flow, *, now: datetime) -> int:
         return sum(
             1
-            for other in self.submissions
+            for other in self.shown_submissions()
             if other.arrival < submission.arrival
             and any(held.flow_id == flow.flow_id for held in other.flows)
             and self.eligible(other, now=now)

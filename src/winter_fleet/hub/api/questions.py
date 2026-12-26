@@ -21,11 +21,13 @@ from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, in_body
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
-from winter_fleet.hub.api.locators import in_projects, listed_projects, of_question, store_project
+from winter_fleet.hub.api.locators import listed_project, of_question
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.runner_withheld import question_without_runner
 from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import Project
@@ -34,8 +36,6 @@ from winter_fleet.hub.domain.chunk.model import NodeQuestion, QuestionClosed, Qu
 from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.execution.questions import AskedQuestion, QuestionService
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository
-from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.question import AnswerRequest, AnswerResult, QuestionAsked, QuestionView
 
@@ -198,26 +198,22 @@ def answer_question(
 @inject_sync
 def list_open_questions(
     project: QueryProject,
-    question_reads: FromDishka[IReadChunkQuestionsRepository],
-    runners: FromDishka[IReadRunnerRegistry],
-    projects: FromDishka[IReadProjectRepository],
+    reads: Viewed,
     users: FromDishka[IReadUserRepository],
     access: RequestAccess,
 ) -> list[QuestionView]:
     """Every open (unanswered) question across the fleet — the ``hub status`` surface — or only
     ``?project=``'s. Return the whole pending attention set so operators see every
-    question awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are listed."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    rows = [
-        row
-        for row in question_reads.list_open_questions(project=store_project(listed))
-        if in_projects(listed, row.project_id)
-    ]
-    runner_names = runners.names_for(row.runner_id for row in rows)
-    labels = ProjectLabels.read(projects, (row.project_id for row in rows))
+    question awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are
+    listed; a caller without it across the tenant is not told which runner asked."""
+    ports = reads.chunk_views
+    rows = ports.questions.list_open_questions(project=listed_project(access, Permission.FLEET_VIEW, project))
+    runner_names = ports.runners.names_for(row.runner_id for row in rows)
+    labels = ProjectLabels.read(ports.projects, (row.project_id for row in rows))
     names = usernames(users, (row.answered_by for row in rows))
     # A restart answers every open question in its one write, so an unanswered row is never superseded.
-    return [
+    views = [
         question_view(row, runner_names, names, labels.fields(row.project_id), superseded_by_restart=False)
         for row in rows
     ]
+    return views if reads.tenant_view else [question_without_runner(view) for view in views]

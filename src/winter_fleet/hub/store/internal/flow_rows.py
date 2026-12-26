@@ -35,11 +35,12 @@ def flow_of(row: Row[Any]) -> Flow:
     return Flow(flow_id=row.flow_id, repository_id=row.repository_id, branch=row.branch, created_at=row.created_at)
 
 
-def fact_of(row: Row[Any], *, closure: str | None) -> FlowFact:
+def fact_of(row: Row[Any], *, closure: str | None, place: int | None = None) -> FlowFact:
     """A flow fact row as the domain reads it; ``closure`` is the outcome its submission was closed under, ``None``
-    while open — a read that did not join the closure has no verdict to give, and says so by passing ``None``."""
+    while open — a read that did not join the closure has no verdict to give, and says so by passing ``None``.
+    ``place`` names the fact by its place in the record its reader sees, in place of its row's id."""
     return FlowFact(
-        id=row.id,
+        id=row.id if place is None else place,
         flow_id=row.flow_id,
         submission_id=row.submission_id,
         chunk_id=row.chunk_id,

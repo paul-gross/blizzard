@@ -42,6 +42,8 @@ class QueuePeekEntry(WireModel):
     work_refs: list[WorkRefModel] = []
     # The chunk's blocked marking — see BlockedView.
     blocked: BlockedView | None = None
+    #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
+    blocked_elsewhere: bool = False
     #: The id of the project this belongs to; ``None`` where the hub reports none.
     project_id: str | None = None
     #: The project's current slug; ``None`` where the hub reports none.
@@ -244,6 +246,8 @@ class BacklogPeekEntry(WireModel):
     work_refs: list[WorkRefModel] = []
     # The chunk's blocked marking — see BlockedView.
     blocked: BlockedView | None = None
+    #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
+    blocked_elsewhere: bool = False
     #: The id of the project this belongs to; ``None`` where the hub reports none.
     project_id: str | None = None
     #: The project's current slug; ``None`` where the hub reports none.

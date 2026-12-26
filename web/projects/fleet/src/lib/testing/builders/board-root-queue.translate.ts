@@ -6,6 +6,7 @@ export function queuePeekEntry(
 ): QueuePeekEntry {
   return {
     blocked: null,
+    blocked_elsewhere: false,
     environments_wanted: 1,
     graph_id: 'gr_build',
     project_id: null,
@@ -25,6 +26,7 @@ export function backlogPeekEntry(
 ): BacklogPeekEntry {
   return {
     blocked: null,
+    blocked_elsewhere: false,
     environments_wanted: 1,
     graph_id: 'gr_build',
     project_id: null,
