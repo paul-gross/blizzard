@@ -68,7 +68,7 @@ class _StrictDumper(yaml.SafeDumper):
     def analyze_scalar(self, scalar: str) -> ScalarAnalysis:
         analysis = super().analyze_scalar(scalar)
         # Markdown hard breaks are significant. YAML allows spaces before a line break.
-        if isinstance(scalar, LiteralBlock) and all(c == "\n" or c.isprintable() for c in scalar):
+        if isinstance(scalar, LiteralBlock) and all(c in "\n\t" or c.isprintable() for c in scalar):
             analysis.allow_block = True
         return analysis
 

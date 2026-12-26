@@ -36,6 +36,7 @@ def test_independent_faults_include_session_and_unknown_key() -> None:
     [
         {},
         {"instructions": "First: check  \n\nThen report.\n"},
+        {"instructions": "Run:\n\tmake test\n"},
         {
             "session": _SESSION,
             "wake": ["chunk.delivered", {"every": "1h"}],
