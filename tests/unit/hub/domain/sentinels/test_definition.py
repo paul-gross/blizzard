@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-import yaml
 
+from winter_fleet.hub.documents import YAML_CODEC
 from winter_fleet.hub.domain.graph.model import SESSION_KNOWN_KEYS, SessionDecl
 from winter_fleet.hub.domain.sentinels.definition import SentinelDefinition, parse, render
 
@@ -28,15 +28,14 @@ _SESSION: dict[str, object] = {
 def test_independent_faults_include_session_and_unknown_key() -> None:
     faults = parse({**_REQUIRED, "unexpected": True, "session": {"rotate": {"typo": 1}}, "wake": [{"every": "0m"}]})
     assert isinstance(faults, list)
-    assert sorted(f.path for f in faults) == ["session", "unexpected", "wake[0].every"]
-    assert "typo" in next(f.message for f in faults if f.path == "session")
+    assert sorted(f.path for f in faults) == ["session.rotate.typo", "unexpected", "wake[0].every"]
 
 
 @pytest.mark.parametrize(
     "extra",
     [
         {},
-        {"instructions": "First: check\n\nThen report.\n"},
+        {"instructions": "First: check  \n\nThen report.\n"},
         {
             "session": _SESSION,
             "wake": ["chunk.delivered", {"every": "1h"}],
@@ -51,7 +50,7 @@ def test_round_trip(extra: dict[str, object]) -> None:
     assert isinstance(definition, SentinelDefinition)
     text = render(definition)
     assert "instructions: |" in text
-    decoded = yaml.safe_load(text)
+    decoded = YAML_CODEC.decode(text.encode())
     assert decoded.keys() == doc.keys()
     assert decoded["session"] == doc["session"]
     assert parse(decoded) == definition
@@ -63,7 +62,7 @@ def test_session_matches_graph(key: str) -> None:
     definition = parse({**_REQUIRED, "session": raw})
     assert isinstance(definition, SentinelDefinition)
     assert definition.session == SessionDecl.of("gardener", raw)
-    assert yaml.safe_load(render(definition))["session"] == raw
+    assert YAML_CODEC.decode(render(definition).encode())["session"] == raw
 
 
 @pytest.mark.parametrize("raw", [{}, {"rotate": {"max_invocations": 3}}, _SESSION])
@@ -76,7 +75,7 @@ def test_defaults_only_apply_to_effective_settings(raw: dict[str, object]) -> No
     assert effective.rotate.max_invocations == (3 if raw and raw != _SESSION else None)
     assert effective.compaction_window == raw.get("compaction_window", "auto")
     assert definition.effective_event_time_limit().minutes == 30
-    assert yaml.safe_load(render(definition)) == {**_REQUIRED, "session": raw}
+    assert YAML_CODEC.decode(render(definition).encode()) == {**_REQUIRED, "session": raw}
 
 
 @pytest.mark.parametrize(
@@ -86,6 +85,7 @@ def test_defaults_only_apply_to_effective_settings(raw: dict[str, object]) -> No
         ("name", "new"),
         ("name", "conversations"),
         ("name", "bad slug"),
+        ("name", "garden--watch"),
         ("lifetime_scope", "runner"),
         ("wake", []),
         ("wake", ["unknown"]),

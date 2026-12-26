@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields, replace
-
-import yaml
+from typing import TypeGuard
 
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.documents import YAML_CODEC, LiteralBlock
 from winter_fleet.hub.domain.cadence.model import Spacing
 from winter_fleet.hub.domain.graph.model import GraphParseError, RotatePolicy, SessionDecl
+from winter_fleet.hub.domain.kernel.slugs import Slug
 
 _EVENTS = frozenset(
     {
@@ -66,8 +66,16 @@ def _spacing(raw: object, path: str, faults: list[DefinitionFault]) -> Spacing |
     return None
 
 
+def _is_list(value: object) -> TypeGuard[list[object]]:
+    return isinstance(value, list)
+
+
+def _is_mapping(value: object) -> TypeGuard[dict[object, object]]:
+    return isinstance(value, dict)
+
+
 def _wakes(raw: object, faults: list[DefinitionFault]) -> tuple[str | Spacing, ...]:
-    if not isinstance(raw, list) or not raw:
+    if not _is_list(raw) or not raw:
         faults.append(DefinitionFault("wake", "expected at least one wake"))
         return ()
     result: list[str | Spacing] = []
@@ -77,7 +85,7 @@ def _wakes(raw: object, faults: list[DefinitionFault]) -> tuple[str | Spacing, .
         if isinstance(item, str) and item in _EVENTS:
             key = item
             result.append(item)
-        elif isinstance(item, dict):
+        elif _is_mapping(item):
             for extra in item.keys() - {"every"}:
                 faults.append(DefinitionFault(f"{path}.{extra}", "unknown key"))
             key = "every"
@@ -107,7 +115,7 @@ def parse(doc: Mapping[str, object]) -> SentinelDefinition | list[DefinitionFaul
         return ""
 
     name = required("name")
-    if name and (not re.fullmatch("[a-z0-9-]+", name) or name in {"reports", "conversations", "new"}):
+    if name and (Slug.of(name) is None or name in {"reports", "conversations", "new"}):
         faults.append(DefinitionFault("name", "expected a non-reserved slug"))
     scope = required("lifetime_scope")
     if scope and scope not in {"tenant", "project"}:
@@ -132,25 +140,12 @@ def parse(doc: Mapping[str, object]) -> SentinelDefinition | list[DefinitionFaul
     try:
         session = SessionDecl.of(name, doc.get("session"))
     except GraphParseError as exc:
-        faults.append(DefinitionFault("session", str(exc)))
+        faults.append(DefinitionFault(f"session.{exc.path}" if exc.path else "session", str(exc)))
         return faults
     if faults:
         return faults
     assert spend is None or isinstance(spend, (int, float))
     return SentinelDefinition(name, scope, identity, wake, session, instructions, limit, spend)
-
-
-class _Instructions(str):
-    """Only the instructions scalar gets literal block style."""
-
-
-class _Dumper(yaml.SafeDumper):
-    pass
-
-
-_Dumper.add_representer(
-    _Instructions, lambda dumper, text: dumper.represent_scalar("tag:yaml.org,2002:str", text, style="|")
-)
 
 
 def render(d: SentinelDefinition) -> str:
@@ -168,5 +163,5 @@ def render(d: SentinelDefinition) -> str:
         doc["event_time_limit"] = f"{d.event_time_limit.minutes}m"
     if d.spend_limit_usd_per_day is not None:
         doc["spend_limit_usd_per_day"] = d.spend_limit_usd_per_day
-    doc["instructions"] = _Instructions(d.instructions)
-    return yaml.dump(doc, Dumper=_Dumper, sort_keys=False, allow_unicode=True)
+    doc["instructions"] = LiteralBlock(d.instructions)
+    return YAML_CODEC.encode(doc).decode()
