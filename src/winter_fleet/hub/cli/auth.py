@@ -14,6 +14,14 @@ from winter_fleet.hub.cli.session_service import SessionService
 _SESSION_VERB: dict[str, type[object]] = {"cli": CliContext, "session_service": SessionService}
 
 
+def _refuse_where_closed(session_service: SessionService) -> None:
+    """Refuse before any call to the hub, so a sign-in that cannot be kept is never minted."""
+    try:
+        session_service.ensure_open()
+    except SessionStoreClosed as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 @click.command("rotate-signing-key", cls=AuthCommand)
 def rotate_signing_key(cli: CliContext) -> None:
     """Rotate the hub's signing key: a new key signs from now on, tokens already issued
@@ -43,6 +51,7 @@ def login(cli: CliContext, session_service: SessionService, paste: bool, no_brow
     resulting session token locally. ``--paste`` uses the paste-code fallback for a
     shell with no reachable loopback listener; ``--no-browser`` still runs the loopback
     flow, printing the URL."""
+    _refuse_where_closed(session_service)
     try:
         flow = (
             cli_login.Login.paste_code(
@@ -54,10 +63,7 @@ def login(cli: CliContext, session_service: SessionService, paste: bool, no_brow
         token = flow.token()
     except cli_login.LoginError as exc:
         raise click.ClickException(f"login failed: {exc}") from exc
-    try:
-        session_service.login(cli.hub_url, token)
-    except SessionStoreClosed as exc:
-        raise click.ClickException(f"login failed: {exc}") from exc
+    session_service.login(cli.hub_url, token)
     click.echo(f"logged in to {cli.hub_url}")
 
 
@@ -67,5 +73,6 @@ def logout(cli: CliContext, session_service: SessionService) -> None:
     revokes it at the hub, so it stops resolving even if it leaked. A no-op (locally)
     if never logged in; the revoke call is best-effort (a hub already unreachable, or
     an already-expired session, does not block the local cleanup)."""
+    _refuse_where_closed(session_service)
     session_service.logout(cli.hub_url, revoke=lambda: cli.send("post", "/api/auth/logout"))
     click.echo(f"logged out of {cli.hub_url}")

@@ -215,7 +215,7 @@ def test_a_fleet_session_holds_no_sign_in_and_opens_no_file(monkeypatch: pytest.
             patched.delattr(Path, opener)
         assert store.load("http://127.0.0.1:8421") is None
         store.delete("http://127.0.0.1:8421")
-        with pytest.raises(SessionStoreClosed, match="a fleet session cannot store a hub sign-in"):
+        with pytest.raises(SessionStoreClosed, match="a fleet session cannot sign in or out of a hub"):
             store.save("http://127.0.0.1:8421", "another")
 
     assert path.read_bytes() == before

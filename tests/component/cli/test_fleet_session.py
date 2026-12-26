@@ -15,7 +15,6 @@ from tests.support.scaffolding import HubHarness, build_hub
 from winter_fleet.cli.collaborators import CliCollaborators
 from winter_fleet.cli.main import blizzard
 from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
-from winter_fleet.hub.cli.login import Login
 
 _HUB_URL = "http://testserver"
 _SIGN_IN = "Bearer stored-sign-in"
@@ -92,22 +91,18 @@ def test_a_hub_command_sends_the_sign_in_only_outside_a_fleet_session(
     assert list_runners() == [("/api/runners", None)]
 
 
-def test_a_fleet_session_can_neither_store_a_sign_in_nor_remove_the_machines(
-    machine: _Machine, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("command", [("login", "--paste"), ("login", "--no-browser"), ("logout",)], ids=" ".join)
+def test_a_fleet_session_can_neither_sign_in_nor_out_and_calls_no_hub(
+    command: tuple[str, ...], machine: _Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stored = SessionFile.of().path
     before = stored.read_bytes()
-
-    def minted(_: Login) -> str:
-        return "minted"
-
-    monkeypatch.setattr(Login, "token", minted)
     _enter_fleet_session(monkeypatch)
 
-    login = machine.run("hub", "login", "--paste", "--hub-url", _HUB_URL)
-    machine.run("hub", "logout", "--hub-url", _HUB_URL)
+    result = machine.run("hub", *command, "--hub-url", _HUB_URL)
 
-    assert login.exit_code == 1
-    assert "login failed: a fleet session cannot store a hub sign-in" in login.output
-    assert machine.sent == [("/api/auth/logout", None)]
+    assert result.exit_code == 1
+    assert "Error: a fleet session cannot sign in or out of a hub" in result.output
+    assert "/api/auth/authorize" not in result.output
+    assert machine.sent == []
     assert stored.read_bytes() == before

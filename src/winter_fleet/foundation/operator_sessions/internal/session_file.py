@@ -56,9 +56,12 @@ class SessionFile:
     def load(self, hub_url: str) -> str | None:
         return self._all().get(_key(hub_url))
 
-    def save(self, hub_url: str, token: str) -> None:
+    def ensure_open(self) -> None:
         if self.fleet_session:
-            raise SessionStoreClosed("a fleet session cannot store a hub sign-in")
+            raise SessionStoreClosed("a fleet session cannot sign in or out of a hub")
+
+    def save(self, hub_url: str, token: str) -> None:
+        self.ensure_open()
         sessions = self._all()
         sessions[_key(hub_url)] = token
         self._write(sessions)

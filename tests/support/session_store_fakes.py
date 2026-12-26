@@ -17,6 +17,9 @@ class InMemorySessionStore:
     def load(self, hub_url: str) -> str | None:
         return self._tokens.get(hub_url)
 
+    def ensure_open(self) -> None:
+        """Always open: it stands in for an ordinary machine's store."""
+
     def save(self, hub_url: str, token: str) -> None:
         self.saved.append((hub_url, token))
         self._tokens[hub_url] = token
