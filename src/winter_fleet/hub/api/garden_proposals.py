@@ -30,20 +30,17 @@ from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.locators import (
     finding_located,
-    in_projects,
-    listed_projects,
     of_finding,
     of_proposal,
     proposal_located,
-    store_project,
 )
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import PathProject, QueryProject, project_of_call
+from winter_fleet.hub.api.project_params import PathProject, ViewedProject, ViewedQueryProject, project_of_call
 from winter_fleet.hub.api.urgencies import resolved_urgency, urgency_refusal
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.chunk.ingest import IngestConflict
 from winter_fleet.hub.domain.garden.findings.model import Finding, IReadFindingRepository
@@ -81,6 +78,8 @@ from winter_fleet.hub.domain.urgency.model import UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.domain.work_items.model import WorkItemFieldBlank
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import NarrowedProjectReads, NarrowedReads
+from winter_fleet.hub.scopes.narrowed_garden import NarrowedProposalReads
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 from winter_fleet.wire.garden_proposal import (
     GardenProposalAcceptRequest,
@@ -148,14 +147,16 @@ def garden_proposal_view(
 
 
 def _labelled(
-    proposal: GardenProposal, closure: GardenProposalClosure | None, projects: IReadProjectRepository
+    proposal: GardenProposal,
+    closure: GardenProposalClosure | None,
+    projects: IReadProjectRepository | NarrowedProjectReads,
 ) -> GardenProposalView:
     """``proposal``'s view, labelled from one read of its project."""
     labels = ProjectLabels.read(projects, [proposal.project_id]).fields(proposal.project_id)
     return garden_proposal_view(proposal, closure, labels)
 
 
-def _get_or_404(proposal_id: str, proposals: IReadGardenProposalRepository) -> GardenProposal:
+def _get_or_404(proposal_id: str, proposals: IReadGardenProposalRepository | NarrowedProposalReads) -> GardenProposal:
     proposal = proposals.get(proposal_id)
     if proposal is None:
         raise ProblemHTTPException(
@@ -207,25 +208,23 @@ def _require_linkable(access: Access, findings: IReadFindingRepository, finding_
 
 
 def _page(
-    proposals: IReadGardenProposalRepository,
-    closures: IReadGardenProposalClosureRepository,
-    projects: IReadProjectRepository,
-    within: AllProjects | frozenset[ProjectId],
+    reads: NarrowedReads,
+    project_id: ProjectId | None,
     *,
     cursor: str | None,
     limit: int,
     origin: GardenProposalOrigin | None,
 ) -> GardenProposalsPageView:
     try:
-        page = proposals.list_page(cursor=cursor, limit=limit, origin=origin, project_id=store_project(within))
+        page = reads.proposals.list_page(cursor=cursor, limit=limit, origin=origin, project_id=project_id)
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
-    # Several projects have no store filter: the page is narrowed after the read, so it may come back short.
-    shown = [p for p in page.proposals if in_projects(within, p.project_id)]
-    held = closures.get_many([p.proposal_id for p in shown])
-    labels = ProjectLabels.read(projects, (p.project_id for p in shown))
+    held = reads.proposals.closures_of([p.proposal_id for p in page.proposals])
+    labels = ProjectLabels.read(reads.projects, (p.project_id for p in page.proposals))
     return GardenProposalsPageView(
-        proposals=[garden_proposal_view(p, held.get(p.proposal_id), labels.fields(p.project_id)) for p in shown],
+        proposals=[
+            garden_proposal_view(p, held.get(p.proposal_id), labels.fields(p.project_id)) for p in page.proposals
+        ],
         next_cursor=page.next_cursor,
     )
 
@@ -235,21 +234,16 @@ def _page(
     response_model=GardenProposalsPageView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
-@inject_sync
 def list_garden_proposals(
-    access: RequestAccess,
-    proposals: Proposals,
-    closures: Closures,
-    projects: ProjectReads,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     origin: Annotated[GardenProposalOrigin | None, Query()] = None,
 ) -> GardenProposalsPageView:
     """Every garden proposal, newest first, bounded and keyset-paginated — of the project `?project=` names, else
     of every project the caller views. `origin` narrows to `routine-run` or `operator` proposals."""
-    within = listed_projects(access, Permission.FLEET_VIEW, project)
-    return _page(proposals, closures, projects, within, cursor=cursor, limit=limit, origin=origin)
+    return _page(reads, project, cursor=cursor, limit=limit, origin=origin)
 
 
 @project_router.get(
@@ -257,21 +251,16 @@ def list_garden_proposals(
     response_model=GardenProposalsPageView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
-@inject_sync
 def list_project_garden_proposals(
-    proposals: Proposals,
-    closures: Closures,
-    projects: ProjectReads,
-    project: PathProject,
+    reads: Viewed,
+    project: ViewedProject,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     origin: Annotated[GardenProposalOrigin | None, Query()] = None,
 ) -> GardenProposalsPageView:
     """The project's garden proposals, newest first, bounded and keyset-paginated; `origin` narrows to one
     origin. 404 on an unknown project."""
-    return _page(
-        proposals, closures, projects, frozenset({project.project_id}), cursor=cursor, limit=limit, origin=origin
-    )
+    return _page(reads, project.project_id, cursor=cursor, limit=limit, origin=origin)
 
 
 @router.get(
@@ -279,13 +268,10 @@ def list_project_garden_proposals(
     response_model=GardenProposalView,
     dependencies=[_VIEW_ONE],
 )
-@inject_sync
-def get_garden_proposal(
-    proposal_id: str, proposals: Proposals, closures: Closures, projects: ProjectReads
-) -> GardenProposalView:
+def get_garden_proposal(proposal_id: str, reads: Viewed) -> GardenProposalView:
     """One garden proposal's whole record; 404 on an unknown id."""
-    proposal = _get_or_404(proposal_id, proposals)
-    return _labelled(proposal, closures.get(proposal_id), projects)
+    proposal = _get_or_404(proposal_id, reads.proposals)
+    return _labelled(proposal, reads.proposals.closure_of(proposal_id), reads.projects)
 
 
 @router.post("/garden-proposals/{proposal_id}/pass", response_model=GardenProposalView)

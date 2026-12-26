@@ -10,6 +10,7 @@ from collections.abc import Iterable
 
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields, project_label_fields
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
+from winter_fleet.hub.scopes.narrowed import NarrowedProjectReads
 
 
 class ProjectLabels:
@@ -19,7 +20,9 @@ class ProjectLabels:
         self._projects = projects
 
     @classmethod
-    def read(cls, projects: IReadProjectRepository, project_ids: Iterable[str | None]) -> ProjectLabels:
+    def read(
+        cls, projects: IReadProjectRepository | NarrowedProjectReads, project_ids: Iterable[str | None]
+    ) -> ProjectLabels:
         """One batched read of every project ``project_ids`` names."""
         ids = sorted({ProjectId(project_id) for project_id in project_ids if project_id is not None})
         return cls(projects.get_many(ids) if ids else {})
