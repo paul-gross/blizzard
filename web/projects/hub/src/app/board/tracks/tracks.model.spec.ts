@@ -8,6 +8,7 @@ import {
   buildTracks,
   foldBelowMs,
   highlightedStep,
+  hostRanks,
   presentRows,
   progressByChunk,
   projectHuesOf,
@@ -77,6 +78,17 @@ describe('buildTracks rows', () => {
       { id: 'w:hs_1:ws1', kind: 'workspace', label: 'ws1', detail: '', nestedGroups: ['e:hs_1:ws1/e1'], order: 1 },
       { id: 'e:hs_1:ws1/e1', kind: 'env', label: 'e1', detail: '', order: 2 },
     ]);
+  });
+
+  it('orders cached, live-only and unhosted rows together in both columns after a move', () => {
+    const layout = { ws: { e: [seg('11:00', null)] } };
+    const cached = view(host('a', layout), host(null, layout));
+    const live = view(host('b', layout));
+    const order = hostRanks([{ host_id: 'b' }, { host_id: 'a' }]);
+    const tracks = buildTracks(cached, live, NOW, null, null, 0, order);
+    const present = presentRows(cached, live, NOW, null, order);
+    expect(ids(tracks.groups.filter((g) => g.kind === 'host'))).toEqual(['h:b', 'h:a', 'h:none']);
+    expect(present.map((row) => row.groupId)).toEqual(ids(tracks.groups));
   });
 
   it('keys a host with no id as none and labels it no host', () => {

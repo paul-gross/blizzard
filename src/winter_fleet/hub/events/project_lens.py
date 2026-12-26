@@ -2,7 +2,8 @@
 
 A row or frame naming a chunk belongs to that chunk's project. One naming only a runner belongs to every project
 that runner serves, read off its served declaration (``blizzard-product:/plans/projects/hub/spec/surfaces.md``
-§API). The lens selects; it is no access boundary, since a tenant member reads every project."""
+§API). The lens selects for a subscriber who sees the whole tenant; what a narrower one may be sent is
+:class:`~winter_fleet.hub.api.narrowed_view.NarrowedView`'s to decide."""
 
 from __future__ import annotations
 

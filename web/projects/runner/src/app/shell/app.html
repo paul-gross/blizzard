@@ -32,6 +32,12 @@
     } @else {
       <app-nav shell-nav />
     }
+    <!-- In flow below the header and nav, above the panel: the panel stays mounted, keeping every unsaved edit. -->
+    @if (unconfirmed()) {
+      <p class="sign-in-unconfirmed" role="alert" data-testid="sign-in-unconfirmed">
+        The hub cannot be reached to confirm your sign-in. This page works again once it answers.
+      </p>
+    }
     <router-outlet />
     @if (mobile()) {
       <app-mobile-tab-bar shell-tab-bar />

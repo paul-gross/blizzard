@@ -120,6 +120,7 @@ POST /api/fleet/host/runners/{runner_id}/retire
         },
         "POST /api/hosts",
     ),
+    (TENANT | {"winter_fleet.hub.api.auth.require_runner_or_host_principal"}, "POST /api/fleet/sign-ins/confirm"),
 ]
 
 

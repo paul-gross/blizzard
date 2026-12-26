@@ -1267,6 +1267,18 @@ keyed_locks = Table(
     info={"reach": "tenant"},
 )
 
+named_leases = Table(
+    "named_leases",
+    metadata,
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_named_leases_tenant_id"), nullable=False),
+    Column("name", String, nullable=False),
+    Column("holder", String, nullable=True),
+    Column("version", Integer, nullable=False),
+    Column("expires_at", UtcDateTime, nullable=True),
+    PrimaryKeyConstraint("tenant_id", "name", name="pk_named_leases"),
+    info={"reach": "tenant"},
+)
+
 # Lock-only rows for concepts no tenant owns (``bzh:store-exclusive-write``): one seeded row per ``HubLock``, taken by a
 # no-op ``UPDATE`` and never read as a fact. The revision seeds them; nothing inserts or deletes them.
 hub_locks = Table(
@@ -2644,6 +2656,8 @@ hosts = Table(
     metadata,
     # The hub-minted id — the host's one identity.
     Column("host_id", String, nullable=False, info={"hub_unique": True}),  # hs_<ulid>
+    # Pre-upgrade hosts sort first in their original order until the first move.
+    Column("display_position", Integer, nullable=True),
     # The operator's label. Unique among the tenant's live hosts, which liveness derives, so no constraint holds it.
     Column("name", String, nullable=False),
     Column("added_at", UtcDateTime, nullable=False),

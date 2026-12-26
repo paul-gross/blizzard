@@ -3,6 +3,7 @@ value over loaded chunks, positions, and edges: no repository, no clock."""
 
 from __future__ import annotations
 
+import itertools
 import math
 from datetime import UTC, datetime
 
@@ -33,13 +34,17 @@ from winter_fleet.hub.domain.operations.queue import (
     QueueRanking,
     SelfAnchoredMove,
     merge_targets,
+    moved_between,
     plan_group,
     replacement_order,
     require_anchor_among,
     require_groupable,
     resolve_landing,
+    urgencies_moved,
 )
 from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.order import OrderMove, Placed, UrgencyOrder
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _PROMOTED = datetime(2026, 2, 1, tzinfo=UTC)
@@ -491,3 +496,51 @@ def test_a_fold_carries_the_folded_chunks_edges_onto_the_survivor() -> None:
     assert [(m.dependent_chunk_id, m.prerequisite_chunk_id) for m in plan.mint_by_target["chk_b"]] == [
         ("chk_x", "chk_a")
     ]
+
+
+@pytest.mark.parametrize(
+    ("after", "moved"),
+    [
+        ([_A, _B, _C, _D], []),
+        ([_D, _A, _B, _C], [_D]),
+        ([_B, _C, _D, _A], [_A]),
+        ([_B, _A, _D, _C], [_B, _D]),
+        ([_D, _C, _B, _A], [_D, _C, _B]),
+    ],
+)
+def test_moved_between_names_the_fewest_chunks_whose_move_makes_the_order(
+    after: list[Chunk], moved: list[Chunk]
+) -> None:
+    assert moved_between([_A, _B, _C, _D], after) == moved
+
+
+def test_any_selection_whose_own_order_changed_holds_a_moved_chunk() -> None:
+    before = [_A, _B, _C, _D, _M]
+    for after in itertools.permutations(before):
+        moved = {chunk.chunk_id for chunk in moved_between(before, after)}
+        for size in range(2, len(before) + 1):
+            for selection in itertools.combinations(before, size):
+                if [chunk for chunk in after if chunk in selection] != list(selection):
+                    assert moved & {chunk.chunk_id for chunk in selection}
+
+
+def _urgency_order(*ids: str) -> UrgencyOrder:
+    return UrgencyOrder.of((Placed(UrgencyId(id_), id_, float(place)) for place, id_ in enumerate(ids)), 1)
+
+
+@pytest.mark.parametrize(
+    ("after", "moving", "carried", "moved"),
+    [
+        ("cabd", "c", "abc", "c"),
+        ("cabd", "c", "abd", ""),
+        ("bacd", "a", "ab", "a"),
+        ("cabd", None, "abc", "c"),
+        ("dabc", None, "abc", ""),
+        ("bacd", None, "cd", ""),
+    ],
+)
+def test_a_reorder_moves_the_urgencies_whose_ready_chunks_passed_anothers(
+    after: str, moving: str | None, carried: str, moved: str
+) -> None:
+    move = OrderMove(_urgency_order(*"abcd"), _urgency_order(*after), None if moving is None else UrgencyId(moving))
+    assert urgencies_moved(move, {UrgencyId(id_) for id_ in carried}) == set(moved)

@@ -214,6 +214,18 @@ _MODELS = {
 for op, models in _MODELS.items():
     REVIEWED[op] |= models
 
+SIGN_IN_OPERATION = ("POST", "/api/fleet/sign-ins/confirm")
+REVIEWED[SIGN_IN_OPERATION] = (
+    _SHARED
+    | _entries(HOST[SIGN_IN_OPERATION])
+    | {
+        (
+            "winter_fleet.hub.api.fleet_sign_ins.confirm",
+            "SignInConfirmResponse(username=user.username, role=reach.role, verbs=list(reach.verbs))",
+        )
+    }
+)
+
 _RUNNER_AUTH = {
     ("winter_fleet.hub.api.auth.RunnerAuth.demand", expression)
     for expression in (
@@ -221,5 +233,5 @@ _RUNNER_AUTH = {
         "ProblemHTTPException(problem)",
     )
 }
-for op in READ_OPERATIONS | WRITE_OPERATIONS | {CLAIM_OPERATION}:
+for op in READ_OPERATIONS | WRITE_OPERATIONS | {CLAIM_OPERATION, SIGN_IN_OPERATION}:
     REVIEWED[op] |= _RUNNER_AUTH

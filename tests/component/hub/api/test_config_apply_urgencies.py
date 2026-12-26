@@ -209,11 +209,15 @@ def test_an_apply_that_reorders_publishes_the_queue_change_and_one_that_does_not
     hub: HubHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _create(hub, "later")
-    published: list[None] = []
-    monkeypatch.setattr(hub.default_adapter(EventBroker), "publish_queue_changed", lambda: published.append(None))
+    published: list[frozenset[str]] = []
+
+    def published_for(projects: frozenset[str]) -> None:
+        published.append(projects)
+
+    monkeypatch.setattr(hub.default_adapter(EventBroker), "publish_queue_changed", published_for)
 
     assert _apply(hub, {"urgency_order": ["later", "standard"]}, dry_run=True).status_code == 200
     assert _apply(hub, {"urgency_order": ["standard", "later"]}).status_code == 200
     assert published == []
     assert _apply(hub, {"urgency_order": ["later", "standard"]}).status_code == 200
-    assert published == [None]
+    assert published == [frozenset()], "no chunk is queued"

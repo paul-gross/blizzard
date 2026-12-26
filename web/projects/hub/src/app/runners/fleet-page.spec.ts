@@ -70,6 +70,34 @@ describe('FleetPage', () => {
 
   afterEach(() => stub.restore());
 
+  it('moves relative to the next host, refetches both registries and keeps selection', async () => {
+    const other = hostRegistryView({ host_id: 'hs_h2', host_name: 'other' });
+    let hosts = [HOST, other];
+    const { harness, el } = await open('/fleet/hs_h1', ME, {
+      'GET /api/hosts': () => ({ hosts }),
+      'POST /api/hosts/{host_id}/move': () => {
+        hosts = [other, HOST];
+        return HOST;
+      },
+    });
+    const button = (id: string) => el.querySelector<HTMLButtonElement>(`[data-testid="host-${id}"]`)!;
+    expect(button('up-hs_h1').disabled).toBe(true);
+    expect(button('down-hs_h2').disabled).toBe(true);
+    button('down-hs_h1').click();
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/hosts/hs_h1/move', 'POST')[0].body).toEqual({ after: other.host_id });
+    expect(stub.forRoute('/api/runners', 'GET')).toHaveLength(2);
+    expect(el.querySelector('[data-testid="fleet-card-name"]')?.textContent).toContain('other');
+    expect(TestBed.inject(Router).url).toBe('/fleet/hs_h1');
+  });
+
+  it('withholds host moves without runner:add', async () => {
+    const { el } = await open('/fleet/hs_h1', CONTRIBUTOR_ME, {
+      'GET /api/hosts': () => ({ hosts: [HOST, hostRegistryView({ host_id: 'hs_h2' })] }),
+    });
+    expect(el.querySelector('app-host-move-buttons, app-reorder-grip')).toBeNull();
+  });
+
   it.each(['runners', 'hosts'] as const)('does not show capabilities while the %s read is pending', async (pending) => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

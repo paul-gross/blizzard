@@ -819,6 +819,7 @@ def outbound_seam_unknowns(runner: Path, proxy_unknown: list[str] | None = None)
         "api/app_roles.py",
         "auth/internal/http_hub_auth_mode.py",
         "auth/internal/http_jwks_cache.py",
+        "auth/internal/http_sign_in_confirmer.py",
         "hub/internal/http_hub.py",
         "hub/internal/host_infrastructure.py",
         "transcripts/internal/http_archived_transcript_repository.py",
@@ -831,6 +832,7 @@ def outbound_seam_unknowns(runner: Path, proxy_unknown: list[str] | None = None)
         "api/hub_proxy.py": {"self.client"},
         "auth/internal/http_hub_auth_mode.py": {"self._http"},
         "auth/internal/http_jwks_cache.py": {"self._http"},
+        "auth/internal/http_sign_in_confirmer.py": {"self._http"},
         "hub/internal/http_hub.py": {"self._client"},
         "transcripts/internal/http_archived_transcript_repository.py": {"self._client"},
     }

@@ -235,6 +235,14 @@ under a host later; `release` takes it out again. A runner is held by at most on
 add --host <host_id>` adds a new runner already under one. `runner-host list` shows the tenant's live
 hosts, `--all` adds the retired, and `get <host_id>` prints one with its runners.
 
+Everyone in the tenant sees the same host order. Hosts start in the order added, and new hosts go last. Drag a card on
+Fleet or use **Move up** and **Move down**. The order affects display only, not which runner claims work.
+
+In the Rust CLI, run `winter hub runner-host move <host_id> --before <other_host_id>`. Use `--after <other_host_id>`
+instead to place it immediately after that host, or `--front` to put it first. Use live host ids from
+`runner-host list`. The command prints the moved host in the same format as `get`. `winter hub runner list` follows that
+host order, oldest runner first within each host, with unhosted runners last.
+
 A host's report is recorded as it arrives and never refused over its content; a name the report carries that another
 live host holds is not recorded. The hub publishes a `host-changed` event only when a report changes what it holds.
 

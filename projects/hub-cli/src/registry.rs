@@ -54,6 +54,20 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                 show(i, req.decode()?, render::runner)
             }
         }
+        "move" if host => {
+            let body = match (i.arg("before"), i.arg("after"), i.has("front")) {
+                (Some(id), None, false) => json!({"before": id}),
+                (None, Some(id), false) => json!({"after": id}),
+                (None, None, true) => json!({"front": true}),
+                _ => {
+                    return Err(Failure::usage(
+                        "name exactly one of --before, --after or --front",
+                    ));
+                }
+            };
+            let req = c.request("POST", format!("{path}/move")).json(body);
+            show(i, req.decode()?, render::host)
+        }
         "next" => {
             let next = format!("{path}/next-claim");
             let a = c.request("GET", &next).decode::<m::NextClaimResponse>()?;

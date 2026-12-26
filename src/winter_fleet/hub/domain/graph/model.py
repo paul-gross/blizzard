@@ -31,6 +31,10 @@ from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, ReadT
 class GraphParseError(ValueError):
     """A graph definition is structurally malformed (before validation)."""
 
+    def __init__(self, message: str, *, path: str = "") -> None:
+        super().__init__(message)
+        self.path = path
+
 
 def _retry_max(value: object) -> int:
     if isinstance(value, (str, Buffer, SupportsInt, SupportsIndex)):
@@ -192,7 +196,7 @@ class Parser:
             return None
         if isinstance(value, (bool, list, dict)):
             kind = "boolean" if isinstance(value, bool) else "list" if isinstance(value, list) else "map"
-            raise GraphParseError(f"{self.where}: `{key}` must be a single value, got a {kind}")
+            raise GraphParseError(f"{self.where}: `{key}` must be a single value, got a {kind}", path=key)
         return str(value)
 
     def only(self, known: frozenset[str]) -> None:
@@ -203,7 +207,8 @@ class Parser:
             # tests/unit/hub/domain/graph/test_sessions.py::test_an_unknown_session_key_is_rejected_naming_the_key
             raise GraphParseError(
                 f"{self.where}: unknown key(s) {', '.join(unknown)} — this hub "
-                f"(Winter Fleet {HUB_VERSION}) recognizes only {sorted(known)}"
+                f"(Winter Fleet {HUB_VERSION}) recognizes only {sorted(known)}",
+                path=unknown[0],
             )
 
     def number(self, key: str) -> int | None:
@@ -213,7 +218,7 @@ class Parser:
         try:
             return int(str(value))
         except ValueError as exc:
-            raise GraphParseError(f"{self.where}: `{key}` must be a whole number, got {value!r}") from exc
+            raise GraphParseError(f"{self.where}: `{key}` must be a whole number, got {value!r}", path=key) from exc
 
     def flag(self, key: str) -> bool:
         """One true-or-false value, false when absent; any other type is refused rather than read by its truthiness."""
@@ -229,7 +234,7 @@ class Parser:
         if value is None:
             return []
         if not _is_list(value):
-            raise GraphParseError(f"expected a list, got {type(value).__name__}")
+            raise GraphParseError(f"expected a list, got {type(value).__name__}", path=key)
         items: list[object] = value
         return items
 
@@ -674,17 +679,23 @@ class SessionDecl:
         # so it is rejected here rather than silently accepted as the same empty shape.
         if isinstance(raw_harnesses, list) and not raw_harnesses:
             raise GraphParseError(
-                f"session {name!r}: `harnesses` must not be an empty list — omit the key to accept every harness"
+                f"session {name!r}: `harnesses` must not be an empty list — omit the key to accept every harness",
+                path="harnesses",
             )
         harnesses = (
             [str(raw_harnesses)] if isinstance(raw_harnesses, str) else [str(h) for h in body.items("harnesses")]
         )
         raw_rotate = body.get("rotate")
+        effort = body.text("effort")
+        try:
+            rotate = RotatePolicy.of(raw_rotate, session=name) if raw_rotate is not None else None
+        except GraphParseError as exc:
+            raise GraphParseError(str(exc), path=f"rotate.{exc.path}" if exc.path else "rotate") from exc
         return cls(
             name=name,
             model=model,
-            effort=body.text("effort"),
-            rotate=RotatePolicy.of(raw_rotate, session=name) if raw_rotate is not None else None,
+            effort=effort,
+            rotate=rotate,
             compaction_window=body.text("compaction_window"),
             harnesses=harnesses,
         )

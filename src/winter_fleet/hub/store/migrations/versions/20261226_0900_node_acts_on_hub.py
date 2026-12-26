@@ -1,7 +1,7 @@
 """Store whether a graph node's agent acts on the hub; every node already minted reads false.
 
 Revision ID: 20261226_0900_node_acts_on_hub
-Revises: 20261225_1000_end_marks
+Revises: 20261226_0900_named_leases
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "20261226_0900_node_acts_on_hub"
-down_revision: str | None = "20261225_1000_end_marks"
+down_revision: str | None = "20261226_0900_named_leases"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

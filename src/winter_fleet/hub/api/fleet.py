@@ -1063,7 +1063,7 @@ def claim_route(
     except ClaimConflict as exc:
         return problem_response(problems.claim_conflict_problem(exc, chunk_id=claim.chunk_id, instance=instance))
     change.publish(cause="claimed", status="running", key=f"route_created:{result.route_id}")
-    events.publish_queue_changed()  # the claim removed the chunk from the ready queue
+    events.publish_queue_changed([chunk.project_id])  # the claim removed the chunk from the ready queue
     return RouteClaimResponse(
         chunk_id=result.route.chunk_id,
         runner_id=result.route.runner_id,
@@ -1175,7 +1175,7 @@ def release_chunk(
             return problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))
         return problem_response(refusal)
     change.publish(cause="released", key=f"route_released:{released_id}", released_by=runner_id, reason=request.reason)
-    events.publish_queue_changed()  # a released chunk re-enters the ready queue
+    events.publish_queue_changed([chunk.project_id])  # a released chunk re-enters the ready queue
     return ReleaseResponse(chunk_id=chunk_id, released_id=released_id)
 
 
@@ -1213,7 +1213,7 @@ def release_throttled(
             return problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))
         return problem_response(refusal)
     change.publish(cause="released", key=f"route_released:{released_id}", released_by=runner_id, reason="throttled")
-    events.publish_queue_changed()
+    events.publish_queue_changed([chunk.project_id])
     return ReleaseResponse(chunk_id=chunk_id, released_id=released_id)
 
 
@@ -1263,7 +1263,7 @@ def release_incomplete_binding(
             return problem_response(problems.release_not_holder_problem(exc, instance=http_request.url.path))
         return problem_response(refusal)
     change.publish(cause="released", key=f"route_released:{released_id}", released_by=runner_id, reason=request.kind)
-    events.publish_queue_changed()
+    events.publish_queue_changed([chunk.project_id])
     return ReleaseResponse(chunk_id=chunk_id, released_id=released_id)
 
 
@@ -1324,7 +1324,7 @@ def submit_completion(
     state = frames.state_after_write(chunk, held)
     change.publish_from(state, cause=cause, key=key)
     if fresh_migration:
-        events.publish_queue_changed()  # a fresh migration re-queued the chunk under the target graph
+        events.publish_queue_changed([chunk.project_id])  # a fresh migration re-queued the chunk under the target graph
     # A completion landing on a human-judged node opens a graph gate: surface it.
     chunks_api.OpenDecision(events).publish(chunk_id, state.facts, state.chunk)
     if result.envelope is not None:

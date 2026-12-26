@@ -7,7 +7,7 @@ from tests.support.migrations.project_columns_migration import insert, query
 from tests.support.migrations.store_backends import MigratedHub
 
 pytestmark = [pytest.mark.component]
-_PARENT = "20261225_1000_end_marks"
+_PARENT = "20261226_0900_named_leases"
 _REVISION = "20261226_0900_node_acts_on_hub"
 
 

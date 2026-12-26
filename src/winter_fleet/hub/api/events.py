@@ -2,7 +2,7 @@
 
 A subscriber registers with its tenant's :class:`~winter_fleet.hub.events.broker.EventBroker`, replays
 the buffered tail newer than its ``Last-Event-ID``, then streams live until it disconnects, its
-tenant's broker is dropped, its viewer's membership in the tenant ends, or its session logs out — ids
+tenant's broker is dropped, what its viewer reaches in the tenant changes, or its session logs out — ids
 are monotonic, so an event caught in both is emitted once.
 :class:`Cursor`/:class:`Stream` are the runner-shared machinery; only the reserved open-of-stream
 comment names this daemon."""
@@ -10,7 +10,7 @@ comment names this daemon."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
@@ -24,27 +24,31 @@ from starlette.concurrency import run_in_threadpool
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.event_log import EventLogSeverity
-from winter_fleet.foundation.events.broker import Event
-from winter_fleet.foundation.events.stream import Cursor, CursorRefused, Stream
+from winter_fleet.foundation.events.stream import Cursor, CursorRefused, Stream, StreamView, WholeView
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems
 from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, request_access
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import PresentedSession, RequestTenant, tenant_bound
+from winter_fleet.hub.api.auth_session import Members, PresentedSession, RequestTenant, in_tenant, tenant_bound
 from winter_fleet.hub.api.locators import listed_projects
+from winter_fleet.hub.api.narrowed_view import NarrowedView
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.resolution import shutdown_event
 from winter_fleet.hub.api.usernames import Usernames, username_or_none, usernames
+from winter_fleet.hub.auth.grants import IReadTenantGrants
+from winter_fleet.hub.auth.memberships import IReadMembershipRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.config import AUTH_MODE_NONE, HubConfig
 from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
 from winter_fleet.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, EventPosition, OperationalEvent
 from winter_fleet.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
 from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
-from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.events.project_lens import ProjectLens
@@ -62,17 +66,39 @@ FEED_MAX_LIMIT = 200
 
 @dataclass(frozen=True)
 class StreamReads:
-    """The tenant's broker a stream subscribes to, and the registry its project lens reads served runners from."""
+    """The tenant's broker a stream subscribes to, the registry its project lens reads served runners from, and what
+    its viewer may do now — ``None`` once their session or membership has ended. Without ``access_now`` the access its
+    gate resolved stands: nothing can change it."""
 
     events: EventBroker
     registry: IReadRunnerRegistry
+    access_now: Callable[[], Access | None] | None = None
 
 
 @inject_sync
 def _streaming(
-    _tenant: RequestTenant, events: FromDishka[EventBroker], registry: FromDishka[IReadRunnerRegistry]
+    request: Request,
+    tenant: RequestTenant,
+    events: FromDishka[EventBroker],
+    registry: FromDishka[IReadRunnerRegistry],
+    projects: FromDishka[IReadProjectRepository],
+    memberships: FromDishka[IReadMembershipRepository],
+    grants: FromDishka[IReadTenantGrants],
+    sessions: FromDishka[IReadSessionRepository | None],
+    config: FromDishka[HubConfig],
 ) -> StreamReads:
-    return StreamReads(events, registry)
+    identity = tenant.identity
+    id_hash = PresentedSession(request).id_hash
+    if config.auth.mode == AUTH_MODE_NONE or not isinstance(identity, ResolvedIdentity):
+        return StreamReads(events, registry)
+
+    def access_now() -> Access | None:
+        if sessions is None or id_hash is None or sessions.get_by_hash(id_hash) is None:
+            return None
+        held = Members(memberships, grants).grants_of_member(tenant.scope.tenant, identity.user_id)
+        return None if held is None else Access(in_tenant(identity, tenant.scope.tenant, held), projects)
+
+    return StreamReads(events, registry, access_now)
 
 
 @router.get("/events/stream", include_in_schema=False, dependencies=[Depends(reject_runner_principal)])
@@ -85,18 +111,26 @@ async def events_stream(
     project: QueryProject = None,
 ) -> StreamingResponse:
     """Subscribe to the live event stream of the request's tenant, resuming from ``Last-Event-ID`` if
-    present. The stream ends when the tenant's broker is dropped, when the viewer's membership in the
-    tenant ends, or when the session it was opened under logs out. ``?project=`` sends only the frames
-    :class:`ProjectLens` selects for that project, the replay tail's included. ``?from=latest`` skips the
+    present. The stream ends when the tenant's broker is dropped, when a change to the viewer's grants or
+    membership in the tenant commits, or when the session it was opened under logs out. ``?project=`` sends only the
+    frames :class:`ProjectLens` selects for that project, the replay tail's included. ``?from=latest`` skips the
     replay ring and sends only events published after the subscription registered; an unknown ``from`` value,
-    or ``from=latest`` with ``?last_event_id=``, is a ``422``. Without ``fleet:view`` across the tenant, a frame is
-    sent only when some project the viewer reads admits it."""
+    or ``from=latest`` with ``?last_event_id=``, is a ``422``. Without ``fleet:view`` across the tenant, the
+    stream is a :class:`NarrowedView` of the projects it counts in."""
     cursor = _cursor(request)
-    admits = await _stream_admits(streaming.registry, access, project)
+    if access is not None:
+        listed_projects(access, Permission.FLEET_VIEW, project)
+
+    async def settle() -> StreamView | None:
+        if streaming.access_now is None:
+            return await _stream_view(streaming.registry, access, project)
+        now = await run_in_threadpool(streaming.access_now)
+        return None if now is None else await _stream_view(streaming.registry, now, project)
+
     owner = viewer.user_id if viewer is not None else None
     session = PresentedSession(request).id_hash if viewer is not None else None
     stream = Stream(
-        streaming.events, request, cursor, RESERVED_COMMENT, shutdown, admits=admits, owner=owner, session=session
+        streaming.events, request, cursor, RESERVED_COMMENT, shutdown, settle=settle, owner=owner, session=session
     )
     return StreamingResponse(stream.frames(), media_type="text/event-stream")
 
@@ -117,23 +151,18 @@ async def _stream_lens(registry: IReadRunnerRegistry, project: ProjectId) -> Pro
     return ProjectLens(project, await serving(), serving)
 
 
-async def _stream_admits(
+async def _stream_view(
     registry: IReadRunnerRegistry, access: Access | None, project: ProjectId | None
-) -> Callable[[Event], Awaitable[bool]] | None:
-    """Which frames a stream sends: every one when ``fleet:view`` counts across the tenant and no ``?project=``
-    narrows it (``None``), else those some :class:`ProjectLens` of the projects read admits. A stream opened with no
-    gate resolved (no ``access``) reads only ``?project=``'s lens."""
-    if access is None:
-        return None if project is None else (await _stream_lens(registry, project)).admits
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    if isinstance(listed, AllProjects):
-        return None
-    lenses = [await _stream_lens(registry, one) for one in sorted(listed)]
-
-    async def admits(event: Event) -> bool:
-        return any([await lens.admits(event) for lens in lenses])
-
-    return admits
+) -> StreamView | None:
+    """What a stream sends: every frame, or those ``?project=``'s :class:`ProjectLens` selects, when ``fleet:view``
+    counts across the tenant; else a :class:`NarrowedView` of the projects it counts in, ``project`` alone when named;
+    ``None`` when it counts in none of them. A stream opened with no gate resolved (no ``access``) reads the whole
+    tenant."""
+    where = access.where(Permission.FLEET_VIEW) if access is not None else AllProjects()
+    if isinstance(where, AllProjects):
+        return WholeView(None if project is None else (await _stream_lens(registry, project)).admits)
+    shown = where if project is None else where & {project}
+    return NarrowedView(shown) if shown else None
 
 
 def _feed_lenses(registry: IReadRunnerRegistry, access: Access, project: ProjectId | None) -> list[FeedLens | None]:

@@ -108,6 +108,7 @@ EXPECTED_OPERATIONS = {
 /api/fleet/host/runners/{runner_id}/retire
 /api/fleet/queue/peek
 /api/fleet/routes
+/api/fleet/sign-ins/confirm
 /api/fleet/runners
 /api/fleet/transcripts
 /api/hosts

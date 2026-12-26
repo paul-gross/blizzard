@@ -10,6 +10,10 @@ const RENEWAL_MARK_KEY = 'blizzard.runner.session-renewal-attempted';
 
 const SESSION_PATH = '/api/auth/session';
 
+/** The header, and its value, the runner marks a `503` with while the hub cannot confirm the sign-in. */
+const SIGN_IN_HEADER = 'X-Blizzard-Sign-In';
+const SIGN_IN_UNCONFIRMED = 'unconfirmed';
+
 function markSet(): boolean {
   return sessionStorage.getItem(RENEWAL_MARK_KEY) !== null;
 }
@@ -61,11 +65,21 @@ export class SessionRecovery {
    * recovery view renders for. */
   readonly recovering = this.attemptFailed.asReadonly();
 
+  private readonly hubUnconfirmed = signal(false);
+
+  /** Set while the runner answers that the hub cannot be reached to confirm the sign-in — a gated read's `503`, or
+   * the session read it marks the same way while still naming who is signed in; cleared by the next answer the
+   * runner serves unmarked. The panel stays where it is and says so. */
+  readonly unconfirmed = this.hubUnconfirmed.asReadonly();
+
   private inFlight = false;
 
   /** Always resolves to `response` unchanged — the seam only ever observes and
    * reacts, it never transforms what a caller sees. */
   async handle(response: Response, request: Request): Promise<Response> {
+    const marked = response.headers.get(SIGN_IN_HEADER) === SIGN_IN_UNCONFIRMED;
+    if (marked && (response.status === 503 || response.ok)) this.hubUnconfirmed.set(true);
+    else if (response.ok) this.hubUnconfirmed.set(false);
     if (isSessionRead(request) && response.ok) {
       if (resolvesUser(await sessionOfResponse(response))) {
         clearMark();
