@@ -620,6 +620,9 @@ def test_the_platform_section_is_the_code_constants() -> None:
     assert platform["database_semconv_version"] == DATABASE_SEMCONV_VERSION
     assert {a["name"] for a in platform["attributes"]} == {
         platform_attr.CALLER,
+        platform_attr.AUTOMATION_IDENTITY,
+        platform_attr.VERB,
+        platform_attr.ALLOWED,
         shared.CHUNK_ID,
         cli_spans.ATTR_LEASE_ID,
         hub_platform.ACTION_CHOICE,
@@ -635,7 +638,8 @@ def test_the_platform_section_is_the_code_constants() -> None:
     assert attr.RUNNER_NAME == runner_attr.RUNNER_NAME
     declared = {a["name"]: a["type"] for a in platform["attributes"]}
     assert all(declared[name] == type_ for name, type_ in CLI_ATTRIBUTES.items())
-    assert all(t == "string" for n, t in declared.items() if n not in CLI_ATTRIBUTES)
+    assert declared[platform_attr.ALLOWED] == "bool"
+    assert all(t == "string" for n, t in declared.items() if n not in {*CLI_ATTRIBUTES, platform_attr.ALLOWED})
 
 
 def _deprecated_without_a_live_replacement(declared: Sequence[Mapping[str, object]]) -> set[str]:

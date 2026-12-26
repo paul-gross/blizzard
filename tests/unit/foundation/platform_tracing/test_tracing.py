@@ -26,7 +26,7 @@ from opentelemetry.trace import (
 )
 from sqlalchemy import create_engine, text
 
-from winter_fleet.foundation.platform_tracing.attributes import CALLER, annotate_caller
+from winter_fleet.foundation.platform_tracing.attributes import AUTOMATION_IDENTITY, CALLER, annotate_caller
 from winter_fleet.foundation.platform_tracing.handle import (
     DisabledPlatformTracing,
     IPlatformTracing,
@@ -381,3 +381,26 @@ def test_the_noop_tracer_under_and_link_do_nothing() -> None:
     tracer = NoopPlatformTracer()
     with tracer.under(_DERIVED):
         tracer.link(_DERIVED)
+
+
+@pytest.mark.parametrize(
+    ("automation_identity", "stamped"), [(None, {}), ("nightly-triage", {AUTOMATION_IDENTITY: "nightly-triage"})]
+)
+def test_a_caller_carries_its_automation_identity_only_when_it_acts_as_one(
+    automation_identity: str | None, stamped: dict[str, str]
+) -> None:
+    exporter = InMemorySpanExporter()
+    handle = build_platform_tracing(
+        TracingConfig(platform=True, platform_sample_ratio=1.0),
+        _ENDPOINT,
+        resource=_RESOURCE,
+        scope="blizzard.test",
+        scope_version="1",
+        exporter=exporter,
+    )
+    with handle.tracer.root("request"):
+        annotate_caller("operator", automation_identity=automation_identity)
+    handle.shutdown(5)
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.attributes or {}) == {CALLER: "operator", **stamped}
