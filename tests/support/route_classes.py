@@ -354,7 +354,7 @@ HUMAN: dict[tuple[str, str], Permission] = {
     ("GET", "/api/config/changes"): Permission.FLEET_VIEW,
     ("GET", "/api/config/export"): Permission.FLEET_VIEW,
     ("GET", "/api/config/export/full"): Permission.FLEET_VIEW,
-    ("POST", "/api/config/apply"): Permission.CONFIG_EDIT,
+    ("POST", "/api/config/apply"): Permission.FLEET_VIEW,
     ("GET", "/api/work-sources/{source}/items"): Permission.FLEET_VIEW,
     ("POST", "/api/work-sources/{source}/items"): Permission.CHUNK_INGEST,
     ("GET", "/api/work-sources/{source}/items/{ref}"): Permission.FLEET_VIEW,

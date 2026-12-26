@@ -142,14 +142,14 @@ def test_a_retire_moving_open_work_needs_chunk_control_across_the_tenant(
     assert moved["moved_chunks"] == 1
 
 
-def test_applying_a_config_file_needs_config_edit_across_the_tenant(hub: HubHarness, alpha: str) -> None:
-    member = _link_editor_in(hub, alpha)
+def test_applying_a_config_file_needs_fleet_view_somewhere(hub: HubHarness) -> None:
+    member = seed_member_with(hub, "unseeing", {None: seed_role(hub, [Permission.CONFIG_EDIT])})
 
     refused = hub.client.post(
         "/api/config/apply", content=b"version: 3\n", headers={**member, "Content-Type": "application/yaml"}
     )
 
-    _refused(refused, Permission.CONFIG_EDIT, "tenant")
+    _refused(refused, Permission.FLEET_VIEW, "project")
 
 
 @pytest.mark.parametrize(

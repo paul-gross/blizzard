@@ -330,7 +330,7 @@ def test_an_apply_declares_its_plan_s_keys_once_and_a_dry_run_rolls_its_unit_bac
     units, writer = _Units(), _Writer()
     declaration = ConfigDeclaration(projects=_projects_section(), urgencies=ApplyPlan(locks=_URGENCY_LOCKS))
 
-    _authoring(units, writer).apply(declaration, _STORED, _CTX, dry_run=dry_run)
+    _authoring(units, writer).apply(declaration, _STORED, _CTX, judge=lambda plan: None, dry_run=dry_run)
 
     assert units.declared == [sorted({*_URGENCY_LOCKS, project_source_links_lock(_PROJECT_A.project_id)})]
     assert len(writer.ran_in) == 1

@@ -232,6 +232,30 @@ the per-record verbs give, each located at its entry:
   ran — a project's `landing_order` included, when another landing-order write for the project lands while the apply
   runs. Running the apply again plans it on the order that write left.
 
+## Who may apply
+
+Anyone who holds `fleet:view` in any project, or across the tenant, may apply a document. Each change it would make then
+needs the verb that change needs on its own, and an entry that already stands as declared needs none:
+
+| Change                                                                                    | Verb            | Held in                                          |
+| ----------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------ |
+| A forge, credential, work source, repository, urgency, the urgency order, or the settings | `config:edit`   | The tenant                                       |
+| A project                                                                                 | `project:edit`  | The project, or the tenant to create it          |
+| A project's links, their branches, and its landing order                                  | `link:edit`     | The project, or the tenant to link or link again |
+| A scope or routine                                                                        | `routine:edit`  | The project                                      |
+| A cadence                                                                                 | `cadence:edit`  | The project                                      |
+| A cadence the change leaves promoting its runs                                            | `chunk:control` | The project, beside `cadence:edit`               |
+
+One missing verb writes nothing. The apply is refused `403` with the type `apply-verbs-needed`, whose `needed` lists
+every missing one with its `section`, `key`, `verb` and `area`: `tenant`, or the project's slug. A dry run is judged the
+same way.
+
+Someone with neither `fleet:view` nor `config:edit` across the tenant is refused `config:edit` for every forge,
+credential, secret, setting, work source and repository the document names, whether or not it exists. When something
+else in the document cannot be applied either, that refusal lists these alone. A project they do not reach, or a
+repository or work source that no project they view or whose links they edit has linked, answers as one that does not
+exist. An entry naming no project acts in the only one they see.
+
 ## Dry run
 
 `--dry-run`, or `?dry_run=true` over HTTP, runs the same transaction and rolls it back. It reaches every refusal a real
@@ -270,4 +294,5 @@ slug. A retired credential a live record names is written too, so the document a
 ## Recording
 
 An apply writes its rows to the [change log](./config-changes.md) with the `apply` door, and every row one apply writes
-carries the same `apply_id`. Applying needs the `config:edit` permission, and exporting needs `fleet:view`.
+carries the same `apply_id`. [Who may apply](#who-may-apply) says what applying needs; exporting needs `fleet:view`
+across the tenant.
