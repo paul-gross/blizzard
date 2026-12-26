@@ -14,7 +14,7 @@ from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import HubTransactions
 
 
-def race_takes(store: ScopedConnections) -> None:
+def race_takes(store: ScopedConnections, name: str) -> None:
     clock = FixedClock(datetime(2026, 1, 1, tzinfo=UTC))
     transactions = HubTransactions(store)
     leases = NamedLeases(NamedLeaseStore(store), transactions, clock)
@@ -24,7 +24,7 @@ def race_takes(store: ScopedConnections) -> None:
     def take(holder: str) -> Held | None:
         ready.wait()
         with transactions.begin() as unit:
-            return leases.take("one", holder, ttl, transaction=unit.lock_set(keys=[lease_lock("one")]))
+            return leases.take(name, holder, ttl, transaction=unit.lock_set(keys=[lease_lock(name)]))
 
     with ThreadPoolExecutor(max_workers=2) as workers:
         results = list(workers.map(take, ("first", "second")))

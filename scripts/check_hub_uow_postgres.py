@@ -1359,10 +1359,9 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
 def _case_named_lease(hub: _Hub, *, key_alone: bool) -> None:
     from tests.support.named_leases import race_takes
 
-    tenant = "lease_key" if key_alone else "lease_guard"
-    hub.create_tenant(tenant)
-    store = _CompatibleGuard(hub.engine, hub.errors, StoreScope(TenantId(tenant))) if key_alone else hub.scoped(tenant)
-    race_takes(store)
+    tenant = hub.world.tenant
+    store = _CompatibleGuard(hub.engine, hub.errors, StoreScope(tenant)) if key_alone else hub.scoped(tenant)
+    race_takes(store, hub.world.fresh("lease"))
 
 
 def _write_races() -> dict[str, Callable[[_Hub], None]]:

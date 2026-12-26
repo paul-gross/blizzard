@@ -32,7 +32,7 @@ def store(tmp_path: Path) -> Iterator[ScopedConnections]:
 
 
 def test_only_one_take_wins(store: ScopedConnections) -> None:
-    race_takes(store)
+    race_takes(store, "one")
 
 
 def test_expiry_and_stale_versions(store: ScopedConnections) -> None:
