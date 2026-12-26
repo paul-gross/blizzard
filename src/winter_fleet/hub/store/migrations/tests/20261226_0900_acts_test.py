@@ -18,7 +18,7 @@ from tests.support.migrations.store_backends import MigratedHub
 
 pytestmark = pytest.mark.component
 
-_PARENT = "20261225_1000_host_order"
+_PARENT = "20261226_0900_named_leases"
 _REVISION = "20261226_0900_acts"
 _MODULE = importlib.import_module(f"winter_fleet.hub.store.migrations.versions.{_REVISION}")
 _STEPS = 5

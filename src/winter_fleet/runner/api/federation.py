@@ -2,12 +2,13 @@
 
 ``login`` rehomes a browser on an undeclared origin to the canonical one, else stashes ``state`` and
 ``return_to`` in two short-lived cookies and redirects to the hub's authorize endpoint; ``callback``
-validates the round-tripped ``state``, verifies the token, resolves a local role, and mints a session cookie."""
+validates the round-tripped ``state``, verifies the token, resolves a local role, and mints a session cookie. Each
+session read after is judged by the host's :class:`~winter_fleet.runner.auth.sign_in_checks.SignInChecks`."""
 
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Literal, Protocol
 from urllib.parse import parse_qs, quote
 
@@ -16,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
+from winter_fleet.auth_core import Role
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.forwarded import TrustedProxies
 from winter_fleet.foundation.logging import get_logger
@@ -38,6 +40,7 @@ from winter_fleet.runner.auth.session import (
     is_superuser,
     resolve_human_session,
 )
+from winter_fleet.runner.auth.sign_in_checks import Held, SignInChecks, Standing
 from winter_fleet.runner.auth.validate import FederationToken, FederationTokenError
 from winter_fleet.runner.hub.host_identity import ICurrentHostIdentity
 from winter_fleet.runner.hub.host_registration import ICurrentHostRegistration
@@ -61,6 +64,10 @@ class ISignInClient(Protocol):
         """The client id sign-in uses now, or ``None`` while the panel offers no sign-in."""
         ...
 
+    def session_client_id(self) -> str | None:
+        """The client id whose sessions are read now, or ``None`` while none is read."""
+        ...
+
 
 @dataclass(frozen=True)
 class RunnerSignInClient:
@@ -73,12 +80,16 @@ class RunnerSignInClient:
         current = self.identity.current()
         return current.runner_id if current is not None else None
 
+    def session_client_id(self) -> str | None:
+        return self.client_id()
+
 
 @dataclass(frozen=True)
 class HostSignInClient:
-    """A registered host's client: the host itself, by its host id — only while its latest report was answered with
-    the identity it holds. Before an answer, against a hub that refuses it or predates hosts, or when it is
-    unreachable, the panel offers no sign-in."""
+    """A registered host's client: the host itself, by its host id. A new sign-in needs its latest report answered with
+    the identity it holds; sessions are read under that recorded identity also while the hub cannot be reached and
+    before the first answer since a start. Against a hub that refuses it, answers as another or predates hosts, neither
+    is offered."""
 
     registration: ICurrentHostRegistration
     identity: ICurrentHostIdentity
@@ -86,6 +97,14 @@ class HostSignInClient:
     def client_id(self) -> str | None:
         if not self.registration.current().answered_as_this_host():
             return None
+        return self._recorded()
+
+    def session_client_id(self) -> str | None:
+        if not self.registration.current().reads_sessions():
+            return None
+        return self._recorded()
+
+    def _recorded(self) -> str | None:
         current = self.identity.current()
         return current.host_id if current is not None else None
 
@@ -115,7 +134,7 @@ class FederationSettings:
     def cookie_names(self) -> CookieNames | None:
         """The session cookie names, keyed by the client id; ``None`` while there is none, when no sign-in is
         offered and no cookie is read."""
-        current = self.client.client_id()
+        current = self.client.session_client_id()
         return CookieNames(current) if current is not None else None
 
 
@@ -125,6 +144,20 @@ class NeedsFederationBounce(Exception):
 
     def __init__(self, return_to: str) -> None:
         self.return_to = return_to
+
+
+#: The header, and its value, marking a ``503`` as an unconfirmed sign-in, so the panel can say so.
+SIGN_IN_HEADER = "X-Blizzard-Sign-In"
+SIGN_IN_UNCONFIRMED = "unconfirmed"
+
+
+def sign_in_unconfirmed() -> HTTPException:
+    """The ``503`` a session gets while the hub cannot be reached and nothing confirmed its person within the hour."""
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="the hub cannot be reached to confirm this sign-in; the page works again once it answers",
+        headers={SIGN_IN_HEADER: SIGN_IN_UNCONFIRMED},
+    )
 
 
 def federation_settings(federation: FederationSettings | None) -> FederationSettings:
@@ -138,13 +171,15 @@ def federation_settings(federation: FederationSettings | None) -> FederationSett
 class HumanLane:
     """One request's runner-local identity — resolution stays separate from what each surface
     demands of it: the served web app bounces, the human-lane API ``401``s. A session is judged by the hub's auth
-    mode, the federation settings — ``None`` on an app offering no sign-in — the session secret and the clock."""
+    mode, the federation settings — ``None`` on an app offering no sign-in — the session secret, the clock, and the
+    host's checks of its signed-in people with the hub — ``None`` to read a session by its cookie alone."""
 
     request: Request
     auth_mode: IHubAuthMode
     federation: FederationSettings | None
     secret: SessionSecret
     clock: IClock
+    checks: SignInChecks | None = None
 
     @property
     def gated(self) -> bool:
@@ -166,7 +201,34 @@ class HumanLane:
         cookie = self.request.cookies.get(names.session) if names is not None else None
         if cookie is None:
             return None
-        return SessionCookie(self.secret.value).read(cookie, now=self.clock.now())
+        session = SessionCookie(self.secret.value).read(cookie, now=self.clock.now())
+        if session is None or self.checks is None:
+            return session
+        return self._checked(session)
+
+    def _checked(self, session: RunnerSession) -> RunnerSession | None:
+        """``session`` as the hub last judged its person: as issued, with the role last confirmed — the runner's own
+        ``[auth]`` still first — or ``None`` once ended; a ``503`` while the hub cannot confirm it."""
+        assert self.checks is not None
+        match self.checks.judge(session.user_id, session.issued_at):
+            case Standing.AS_ISSUED:
+                return session
+            case Standing.ENDED:
+                return None
+            case Standing.UNCONFIRMED:
+                raise sign_in_unconfirmed()
+            case Held(role=role):
+                if role is None or role not in tuple(Role):
+                    return session
+                local = LocalRole(federation_settings(self.federation).role_policy, session.username, role)
+                return replace(session, role=local.role)
+
+    def still_signed_in(self) -> bool:
+        """Whether the request's session is still served, judged again now — a live stream's question while open."""
+        try:
+            return self.session is not None
+        except HTTPException:
+            return False
 
     def demand_web(self) -> RunnerSession:
         """The served-web-app gate — the browser-navigated HTML surface mounted at ``/``."""
@@ -250,9 +312,10 @@ def require_human_session(
     federation: FederationSettings | None,
     secret: SessionSecret,
     clock: IClock,
+    checks: SignInChecks | None,
 ) -> RunnerSession:
     """The served web app's gate, over the sign-in values the app was built with."""
-    return HumanLane(request, auth_mode, federation, secret, clock).demand_web()
+    return HumanLane(request, auth_mode, federation, secret, clock, checks).demand_web()
 
 
 @inject_sync
@@ -263,11 +326,12 @@ def require_human_api(
     federation: FromDishka[FederationSettings | None],
     secret: FromDishka[SessionSecret],
     clock: FromDishka[IClock],
+    checks: FromDishka[SignInChecks | None],
 ) -> RunnerSession:
     """The human web lane's API gate. It binds the host's process scope itself, so it resolves the sign-in values
     ahead of a runner lane's binding: an unauthenticated request for a runner the host does not serve answers
     ``401``, not ``404``."""
-    return HumanLane(request, auth_mode, federation, secret, clock).demand_api()
+    return HumanLane(request, auth_mode, federation, secret, clock, checks).demand_api()
 
 
 class SuperuserRequired(Exception):
@@ -363,6 +427,7 @@ class _TokenChecks:
     clock: IClock
     trusted_proxies: TrustedProxies
     session_length: SessionLength
+    sign_ins: SignInChecks | None
 
 
 @inject_sync
@@ -374,8 +439,9 @@ def _token_checks(
     clock: FromDishka[IClock],
     trusted_proxies: FromDishka[TrustedProxies],
     session_length: FromDishka[SessionLength],
+    sign_ins: FromDishka[SignInChecks | None],
 ) -> _TokenChecks:
-    return _TokenChecks(jwks, jti_cache, federation, secret, clock, trusted_proxies, session_length)
+    return _TokenChecks(jwks, jti_cache, federation, secret, clock, trusted_proxies, session_length, sign_ins)
 
 
 @router.post("/callback")
@@ -400,10 +466,18 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
         _log.warning("federation token refused", detail=str(exc))
         return bounce.refuse("token refused")
 
-    role = LocalRole(settings.role_policy, username=identity.username, hub_role=identity.role).role
+    local = LocalRole(settings.role_policy, username=identity.username, hub_role=identity.role)
     now = clock.now()
     length = checks.session_length.current()
-    session = RunnerSession(username=identity.username, role=role, issued_at=now, expires_at=now + length)
+    session = RunnerSession(
+        username=identity.username,
+        role=local.role,
+        issued_at=now,
+        expires_at=now + length,
+        user_id=identity.user_id,
+    )
+    if checks.sign_ins is not None:
+        checks.sign_ins.signed_in(identity.user_id, role=identity.role, verbs=identity.verbs)
     cookie_value = SessionCookie(checks.secret.value).mint(session)
 
     response = RedirectResponse(bounce.return_to, status_code=303)
@@ -449,17 +523,26 @@ class RunnerAuthSessionView(BaseModel):
 @inject_sync
 def read_session(
     request: Request,
+    response: Response,
     auth_mode: FromDishka[IHubAuthMode],
     federation: FromDishka[FederationSettings | None],
     secret: FromDishka[SessionSecret],
     clock: FromDishka[IClock],
+    checks: FromDishka[SignInChecks | None],
 ) -> RunnerAuthSessionView:
     """The own-identity read. Public and self-resolving: it reports the identity a request
     *would* resolve to rather than gating on one, so it never ``401``s. Under a ``none``-mode hub the
     surface is authless; under oauth it carries the signed-in username, or ``None`` when none rode
-    along."""
-    lane = HumanLane(request, auth_mode, federation, secret, clock)
-    session = lane.session
+    along. While the hub cannot confirm it, it carries the cookie's own identity and marks the answer as the ``503``
+    is marked, so the page keeps showing who is signed in and says the hub cannot confirm it."""
+    lane = HumanLane(request, auth_mode, federation, secret, clock, checks)
+    try:
+        session = lane.session
+    except HTTPException as exc:
+        unconfirmed = SIGN_IN_HEADER in (exc.headers or {})  # only :func:`sign_in_unconfirmed` sets it
+        if unconfirmed:
+            response.headers[SIGN_IN_HEADER] = SIGN_IN_UNCONFIRMED
+        session = replace(lane, checks=None).session if unconfirmed else None
     if not lane.gated:
         return RunnerAuthSessionView(auth_enabled=False, username=None, superuser=is_superuser(session))
     return RunnerAuthSessionView(

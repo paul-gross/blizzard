@@ -78,6 +78,7 @@ POST /api/fleet/host/runners
 POST /api/fleet/host/runners/{runner_id}/retire
 POST /api/fleet/queue/peek
 POST /api/fleet/routes
+POST /api/fleet/sign-ins/confirm
 POST /api/fleet/runners
 POST /api/fleet/transcripts
 POST /api/hosts

@@ -28,7 +28,7 @@ from winter_fleet.hub.domain.operations.demote import DemoteService
 from winter_fleet.hub.domain.operations.edit import EditService
 from winter_fleet.hub.domain.operations.pause import PauseService
 from winter_fleet.hub.domain.operations.promote import PromoteService
-from winter_fleet.hub.domain.operations.queue import GroupService, QueueOrder, QueueService
+from winter_fleet.hub.domain.operations.queue import GroupService, QueuedProjects, QueueOrder, QueueService
 from winter_fleet.hub.domain.operations.restart import RestartService
 from winter_fleet.hub.domain.operations.stop import StopService
 from winter_fleet.hub.tenancy import STORE_UNAVAILABLE
@@ -97,6 +97,7 @@ _SERVICES: tuple[type[Any], ...] = (
     EditService,
     DeleteService,
     QueueOrder,
+    QueuedProjects,
     QueueService,
     GroupService,
 )

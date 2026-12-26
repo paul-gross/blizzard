@@ -507,7 +507,7 @@ def create_work_item(
     chunk_events.ChunkChanged.of(frames, created.chunk_id, prev_status=None).publish(
         cause="minted", key=f"chunks:{created.chunk_id}"
     )
-    events.publish_queue_changed()  # mint adds the chunk to the backlog list
+    events.publish_queue_changed([project_id])  # mint adds the chunk to the backlog list
     # The freshly minted resting chunk is always its own live holder — no read needed.
     return WorkItemCreateResponse(
         **_view(
@@ -665,4 +665,4 @@ def _publish_holder_deletion(
         by=by,
         status=withdrawn.deleted_chunk_status,
     )
-    events.publish_queue_changed()  # a deleted chunk is never offered for claim again
+    events.publish_queue_changed([withdrawn.deleted_chunk_project])  # a deleted chunk is never offered for claim again

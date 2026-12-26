@@ -43,6 +43,11 @@ export interface MockHubClient {
     systemArtifact(body: { name: string; content: string }): Promise<ApiResponse>;
     answer(body: { question_id: string; answer: string; answered_by?: string }): Promise<ApiResponse>;
     stop(chunkId: string): Promise<ApiResponse>;
+    /**
+     * A sign-in token for `aud`, a runner or host id, as the hub's authorize would deliver it to that client's callback;
+     * its key is in the mock's JWKS from then on.
+     */
+    signInToken(body: { aud: string; sub: string; username: string; role?: string; verbs?: string[] | null }): Promise<ApiResponse<{ token: string }>>;
     /** Clears every runner, token, chunk, and tenant: the test's own mock hub is the only one this reaches. */
     reset(): Promise<ApiResponse>;
   };
@@ -109,6 +114,7 @@ export function mockHubApi(options: { context: APIRequestContext; testInfo: Test
       systemArtifact: (body) => call('POST', '/_seed/system-artifacts', body),
       answer: (body) => call('POST', '/_seed/answer', body),
       stop: (chunkId) => call('POST', '/_seed/stop', { chunk_id: chunkId }),
+      signInToken: (body) => call('POST', '/_seed/sign-in-token', body),
       reset: () => call('POST', '/_seed/reset'),
     },
     levers: {

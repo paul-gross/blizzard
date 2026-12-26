@@ -1362,6 +1362,32 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
     _expect(len(world.rows(s.questions, chunk_id=chunk.chunk_id)) == int(ask_first), "a question only if it landed")
 
 
+def _case_named_lease(hub: _Hub, *, key_alone: bool) -> None:
+    from winter_fleet.hub.domain.leases.model import Held, lease_lock
+    from winter_fleet.hub.domain.leases.service import NamedLeases
+    from winter_fleet.hub.store.internal.named_lease_store import NamedLeaseStore
+
+    store = hub.scoped(hub.world.tenant)
+    transactions = tx.HubTransactions(store)
+    leases = NamedLeases(NamedLeaseStore(store), transactions, _CLOCK)
+    name = hub.world.fresh("lease")
+    ttl = timedelta(minutes=1)
+
+    def take(holder: str) -> Held | None:
+        with transactions.begin() as unit:
+            return leases.take(name, holder, ttl, transaction=unit.lock_set(keys=[lease_lock(name)]))
+
+    first, second = _race(
+        hub,
+        partial(take, "a"),
+        partial(take, "b"),
+        wrote=s.named_leases,
+        beneath=s.keyed_locks if key_alone else None,
+    )
+    if first != Held(1, _CLOCK.now() + ttl) or second is not None:
+        raise AssertionError((first, second))
+
+
 def _write_races() -> dict[str, Callable[[_Hub], None]]:
     """The races of two production verbs, by name. A pair a narrower lock also orders runs a second time on that lock
     alone, the tenant row left unlocked."""
@@ -1376,6 +1402,7 @@ def _write_races() -> dict[str, Callable[[_Hub], None]]:
         cases[f"{name}, on {lock} alone"] = partial(case, **fixed, **{flag: True})
 
     chunk_row = ("row_lock_alone", "the chunk row")
+    add("two takes of one named lease", _case_named_lease, ("key_alone", "the name key"))
     add("claim, then submission capture", _case_claim_against_submission, chunk_row, claim_first=True)
     add("submission capture, then claim", _case_claim_against_submission, chunk_row, claim_first=False)
     add("two claims of one chunk", _case_two_claims_of_one_chunk, chunk_row)

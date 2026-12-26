@@ -2,7 +2,7 @@
 reruns to the unbroken end.
 
 Revision ID: 20261226_0900_acts
-Revises: 20261225_1000_host_order
+Revises: 20261226_0900_named_leases
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from alembic import op
 from alembic.operations import Operations
 
 revision: str = "20261226_0900_acts"
-down_revision: str | None = "20261225_1000_host_order"
+down_revision: str | None = "20261226_0900_named_leases"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
