@@ -28,14 +28,14 @@ from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_written
-from winter_fleet.hub.api.locators import in_projects, listed_projects, of_cadence, store_project
+from winter_fleet.hub.api.locators import of_cadence
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import PathProject, QueryProject
+from winter_fleet.hub.api.project_params import PathProject, ViewedProject, ViewedQueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.cadence.model import (
     ALL_SCOPES,
@@ -64,6 +64,8 @@ from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Proje
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
+from winter_fleet.hub.scopes.narrowed_garden import NarrowedCadenceReads
 from winter_fleet.wire.cadence import (
     CadenceAttentionView,
     CadenceCreateRequest,
@@ -222,22 +224,11 @@ def _labelled(
     )
 
 
-def _listing(
-    reading: CadenceReading,
-    projects: IReadProjectRepository,
-    urgencies: UrgencyReading,
-    within: AllProjects | frozenset[ProjectId],
-    *,
-    include_retired: bool,
-) -> list[CadenceView]:
-    reads = [
-        r
-        for r in reading.list_cadences(store_project(within), include_retired=include_retired)
-        if in_projects(within, r.cadence.project_id)
-    ]
-    labels = ProjectLabels.read(projects, (r.cadence.project_id for r in reads))
-    by_id = urgencies.by_id()
-    return [_cadence_view(r, labels.fields(r.cadence.project_id), by_id) for r in reads]
+def _viewed(shown: Sequence[CadenceRead], reads: NarrowedReads) -> list[CadenceView]:
+    """The views of ``shown``, each labelled with its project."""
+    labels = ProjectLabels.read(reads.projects, (r.cadence.project_id for r in shown))
+    by_id = reads.urgencies.by_id()
+    return [_cadence_view(r, labels.fields(r.cadence.project_id), by_id) for r in shown]
 
 
 def _unprocessable(exc: ConfigFieldError) -> HTTPException:
@@ -262,7 +253,7 @@ def admission_refused(exc: CadenceAdmissionRefused, access: Access) -> HTTPExcep
     )
 
 
-def _cadence_or_404(cadence_id: str, cadences: IReadCadenceRepository) -> Cadence:
+def _cadence_or_404(cadence_id: str, cadences: IReadCadenceRepository | NarrowedCadenceReads) -> Cadence:
     cadence = cadences.get(cadence_id)
     if cadence is None:
         raise ProblemHTTPException(partial(problems_garden.cadence_not_found_problem, f"unknown cadence {cadence_id}"))
@@ -330,19 +321,14 @@ def create_project_cadence(
     response_model=list[CadenceView],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
-@inject_sync
 def list_cadences(
-    access: RequestAccess,
-    reading: Reading,
-    projects: ProjectReads,
-    urgencies: Urgencies,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     include_retired: Annotated[bool, Query()] = False,
 ) -> list[CadenceView]:
     """Every cadence with its attention, newest first — of the project `?project=` names, else of every project the
     caller views; a retired cadence excluded by default, included and marked when `include_retired`."""
-    within = listed_projects(access, Permission.FLEET_VIEW, project)
-    return _listing(reading, projects, urgencies, within, include_retired=include_retired)
+    return _viewed(reads.cadences.list_cadences(project, include_retired=include_retired), reads)
 
 
 @project_router.get(
@@ -350,17 +336,14 @@ def list_cadences(
     response_model=list[CadenceView],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
-@inject_sync
 def list_project_cadences(
-    reading: Reading,
-    projects: ProjectReads,
-    urgencies: Urgencies,
-    project: PathProject,
+    reads: Viewed,
+    project: ViewedProject,
     include_retired: Annotated[bool, Query()] = False,
 ) -> list[CadenceView]:
     """Every cadence of the project with its attention, newest first — a retired cadence excluded by default,
     included and marked when `include_retired`; 404 on an unknown project."""
-    return _listing(reading, projects, urgencies, frozenset({project.project_id}), include_retired=include_retired)
+    return _viewed(reads.cadences.list_cadences(project.project_id, include_retired=include_retired), reads)
 
 
 @router.get(
@@ -368,14 +351,13 @@ def list_project_cadences(
     response_model=CadenceView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_cadence))],
 )
-@inject_sync
-def get_cadence(cadence_id: str, reading: Reading, projects: ProjectReads, urgencies: Urgencies) -> CadenceView:
+def get_cadence(cadence_id: str, reads: Viewed) -> CadenceView:
     """One cadence's whole record with its attention; 404 on an unknown id."""
-    read = reading.show(cadence_id)
+    read = reads.cadences.show(cadence_id)
     if read is None:
         raise ProblemHTTPException(partial(problems_garden.cadence_not_found_problem, f"unknown cadence {cadence_id}"))
-    labels = ProjectLabels.read(projects, [read.cadence.project_id])
-    return _cadence_view(read, labels.fields(read.cadence.project_id), urgencies.by_id())
+    (view,) = _viewed([read], reads)
+    return view
 
 
 @router.get(
@@ -383,14 +365,13 @@ def get_cadence(cadence_id: str, reading: Reading, projects: ProjectReads, urgen
     response_model=list[CadenceErrandView],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_cadence))],
 )
-@inject_sync
-def list_cadence_errands(cadence_id: str, cadences: Cadences, reading: Reading) -> list[CadenceErrandView]:
+def list_cadence_errands(cadence_id: str, reads: Viewed) -> list[CadenceErrandView]:
     """Every errand of the cadence — each chore over each scope — with its state (`due`, `running`, `waiting`, or
     `stopped`), the attention that stops it, its last run, and when it is next due (`due_at`, null while running
     or stopped), chore by chore in cadence order and by scope slug within a chore; 404 on an unknown id. A retired
     cadence's errands are all `stopped`."""
-    cadence = _cadence_or_404(cadence_id, cadences)
-    return [_errand_view(row) for row in reading.errands(cadence)]
+    cadence = _cadence_or_404(cadence_id, reads.cadences)
+    return [_errand_view(row) for row in reads.cadences.errands(cadence)]
 
 
 def _cadence_edit(request: CadenceEditRequest, urgencies: UrgencyReading) -> CadenceEdit:

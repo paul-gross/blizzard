@@ -190,6 +190,18 @@ def test_run_show_renders_the_escalation_when_present() -> None:
     assert "wrapped-cmd" in result.output
 
 
+def test_run_show_omits_takeover_commands_the_hub_leaves_empty() -> None:
+    def fake_get(url: str, *, timeout: float) -> _FakeResponse:
+        escalation = {"node_name": "build", "takeover_command": "", "wrapped_takeover_command": ""}
+        return _FakeResponse(200, _run_delta(outcome="needs_human", escalation=escalation))
+
+    result = bind_stubs(get=fake_get).runner.invoke(hub_group, ["run", "get", "ch_1"])
+
+    assert result.exit_code == 0, result.output
+    assert "escalated at: build" in result.output
+    assert "takeover" not in result.output
+
+
 def test_run_show_renders_added_observed_and_gone_per_set() -> None:
     def fake_get(url: str, *, timeout: float) -> _FakeResponse:
         return _FakeResponse(

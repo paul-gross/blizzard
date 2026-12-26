@@ -23,12 +23,12 @@ from winter_fleet.hub.api import problems, problems_chunks
 from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, each_of, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
-from winter_fleet.hub.api.locators import finding_located, in_projects, listed_projects, of_finding, store_project
+from winter_fleet.hub.api.locators import finding_located, of_finding
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import PathProject, QueryProject, project_of_call
-from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.api.project_params import ViewedProject, ViewedQueryProject, viewed_project_of_call
 from winter_fleet.hub.domain.garden.findings.model import (
     AbsorberNotLive,
     DuplicateFindingError,
@@ -44,6 +44,7 @@ from winter_fleet.hub.domain.garden.findings.model import (
 )
 from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.wire.finding import (
     FindingDetailView,
     FindingExitRequest,
@@ -141,9 +142,8 @@ def _reread(
 
 
 def _page(
-    findings: IReadFindingRepository,
-    projects: IReadProjectRepository,
-    within: AllProjects | frozenset[ProjectId],
+    reads: NarrowedReads,
+    project_id: ProjectId | None,
     *,
     routine: str | None,
     scope: str | None,
@@ -156,8 +156,8 @@ def _page(
     limit: int,
 ) -> FindingsPageView:
     try:
-        page = findings.list_page(
-            project_id=store_project(within),
+        page = reads.findings.list_page(
+            project_id=project_id,
             routine_name=routine,
             scope_slug=scope,
             source=source,
@@ -170,23 +170,18 @@ def _page(
         )
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
-    # Several projects have no store filter: the page is narrowed after the read, so it may come back short.
-    shown = [f for f in page.findings if in_projects(within, f.project_id)]
-    labels = ProjectLabels.read(projects, (f.project_id for f in shown))
+    labels = ProjectLabels.read(reads.projects, (f.project_id for f in page.findings))
     return FindingsPageView(
-        findings=[finding_view(f, labels.fields(f.project_id)) for f in shown], next_cursor=page.next_cursor
+        findings=[finding_view(f, labels.fields(f.project_id)) for f in page.findings], next_cursor=page.next_cursor
     )
 
 
 @router.get(
     "/findings", response_model=FindingsPageView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
 )
-@inject_sync
 def list_findings(
-    access: RequestAccess,
-    findings: Findings,
-    projects: Projects,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     routine: Annotated[str | None, Query()] = None,
     scope: Annotated[str | None, Query()] = None,
     source: Annotated[str | None, Query()] = None,
@@ -201,14 +196,9 @@ def list_findings(
     An explicit state overrides `include_gone`; descending cursors walk older IDs.
     A named routine/scope without `?project=` resolves the call's project;
     absent routine, scope and project read every project the caller views."""
-    project_id: str | None = project
-    if project_id is None and (routine is not None or scope is not None):
-        project_id = project_of_call(projects, access).project_id
-    within = listed_projects(access, Permission.FLEET_VIEW, None if project_id is None else ProjectId(project_id))
     return _page(
-        findings,
-        projects,
-        within,
+        reads,
+        _bucket_project(reads, project, routine=routine, scope=scope),
         routine=routine,
         scope=scope,
         source=source,
@@ -226,11 +216,9 @@ def list_findings(
     response_model=FindingsPageView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
-@inject_sync
 def list_project_findings(
-    findings: Findings,
-    projects: Projects,
-    project: PathProject,
+    reads: Viewed,
+    project: ViewedProject,
     routine: Annotated[str | None, Query()] = None,
     scope: Annotated[str | None, Query()] = None,
     source: Annotated[str | None, Query()] = None,
@@ -244,9 +232,8 @@ def list_project_findings(
     """The project's findings bucket, bounded and keyset-paginated, narrowed as `GET /api/findings` narrows by
     `routine`, `scope`, `source`, `class`, `state`, `descending` and `include_gone`; 404 on an unknown project."""
     return _page(
-        findings,
-        projects,
-        frozenset({project.project_id}),
+        reads,
+        project.project_id,
         routine=routine,
         scope=scope,
         source=source,
@@ -259,18 +246,14 @@ def list_project_findings(
     )
 
 
-def _classes(
-    findings: IReadFindingRepository,
-    within: AllProjects | frozenset[ProjectId],
-    routine: str | None,
-    scope: str | None,
-) -> list[str]:
-    # The list page's ids cannot bound class options: an unloaded page may introduce a new class.
-    if isinstance(within, AllProjects):
-        return findings.distinct_classes(project_id=None, routine_name=routine, scope_slug=scope)
-    return sorted(
-        {c for p in within for c in findings.distinct_classes(project_id=p, routine_name=routine, scope_slug=scope)}
-    )
+def _bucket_project(
+    reads: NarrowedReads, project: ProjectId | None, *, routine: str | None, scope: str | None
+) -> ProjectId | None:
+    """The project an un-nested read of a bucket keeps to: the one named, else, for a routine's or a scope's bucket,
+    the call's own, else ``None`` for every project the caller views."""
+    if project is None and (routine is not None or scope is not None):
+        return viewed_project_of_call(reads).project_id
+    return project
 
 
 @router.get(
@@ -278,21 +261,17 @@ def _classes(
     response_model=list[str],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
-@inject_sync
 def list_finding_classes(
-    access: RequestAccess,
-    findings: Findings,
-    projects: Projects,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     routine: Annotated[str | None, Query()] = None,
     scope: Annotated[str | None, Query()] = None,
 ) -> list[str]:
     """Distinct class labels for the entire routine/scope bucket, independent of list filters."""
-    project_id: str | None = project
-    if project_id is None and (routine is not None or scope is not None):
-        project_id = project_of_call(projects, access).project_id
-    within = listed_projects(access, Permission.FLEET_VIEW, None if project_id is None else ProjectId(project_id))
-    return _classes(findings, within, routine, scope)
+    # The list page's ids cannot bound class options: an unloaded page may introduce a new class.
+    return reads.findings.distinct_classes(
+        project_id=_bucket_project(reads, project, routine=routine, scope=scope), routine_name=routine, scope_slug=scope
+    )
 
 
 @project_router.get(
@@ -300,15 +279,14 @@ def list_finding_classes(
     response_model=list[str],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
-@inject_sync
 def list_project_finding_classes(
-    findings: Findings,
-    project: PathProject,
+    reads: Viewed,
+    project: ViewedProject,
     routine: Annotated[str | None, Query()] = None,
     scope: Annotated[str | None, Query()] = None,
 ) -> list[str]:
     """Distinct class labels in this project's routine/scope bucket."""
-    return _classes(findings, frozenset({project.project_id}), routine, scope)
+    return reads.findings.distinct_classes(project_id=project.project_id, routine_name=routine, scope_slug=scope)
 
 
 @router.get(
@@ -316,15 +294,14 @@ def list_project_finding_classes(
     response_model=FindingDetailView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_finding))],
 )
-@inject_sync
-def get_finding(finding_id: str, findings: Findings, projects: Projects) -> FindingDetailView:
+def get_finding(finding_id: str, reads: Viewed) -> FindingDetailView:
     """One finding's whole record, plus its whole fact chain oldest-first;
     404 on an unknown id."""
-    result = findings.get_with_facts(finding_id)
+    result = reads.findings.get_with_facts(finding_id)
     if result is None:
         raise ProblemHTTPException(partial(problems_chunks.finding_not_found_problem, f"unknown finding {finding_id}"))
     finding, facts = result
-    labels = ProjectLabels.read(projects, [finding.project_id]).fields(finding.project_id)
+    labels = ProjectLabels.read(reads.projects, [finding.project_id]).fields(finding.project_id)
     return FindingDetailView.model_validate(
         {**_finding_view_fields(finding, labels), "facts": [_fact_view(f) for f in facts]}
     )

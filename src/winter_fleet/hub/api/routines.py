@@ -12,7 +12,7 @@ and an optional ``If-Match`` (``bzh:configured-record``). ``GET /routines/trend`
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from functools import partial
 from typing import Annotated
@@ -32,27 +32,32 @@ from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_written
-from winter_fleet.hub.api.locators import in_projects, listed_projects, of_routine, store_project
+from winter_fleet.hub.api.locators import of_routine
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import CallProject, PathProject, QueryProject, project_of_call
+from winter_fleet.hub.api.project_params import (
+    CallProject,
+    PathProject,
+    ViewedProject,
+    ViewedQueryProject,
+    viewed_project_of_call,
+)
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.cadence.kept_by import KeptBy
 from winter_fleet.hub.domain.cadence.services import CadenceReading
 from winter_fleet.hub.domain.chunk.ingest import IngestConflict
 from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from winter_fleet.hub.domain.garden.findings.trend import GardenTrendService, Trend, TrendWindow
-from winter_fleet.hub.domain.garden.proposals.model import GardenProposalCounts, IReadGardenProposalRepository
+from winter_fleet.hub.domain.garden.findings.trend import Trend, TrendWindow
+from winter_fleet.hub.domain.garden.proposals.model import GardenProposalCounts
 from winter_fleet.hub.domain.garden.routines import (
     DEFAULT_URGENCY_FIELD,
     IReadRoutineRepository,
-    IReadRoutineScopeRepository,
     Routine,
     RoutineAuthoring,
     RoutineDefaultScopeUnlinkError,
@@ -65,7 +70,7 @@ from winter_fleet.hub.domain.garden.routines import (
     RoutineSlugImmutableError,
     RoutineSlugTakenError,
 )
-from winter_fleet.hub.domain.garden.runs.baselines import RoutineBaseline, RoutineBaselineService
+from winter_fleet.hub.domain.garden.runs.baselines import RoutineBaseline
 from winter_fleet.hub.domain.garden.runs.run import (
     RoutineRetiredError,
     RunResult,
@@ -73,7 +78,7 @@ from winter_fleet.hub.domain.garden.runs.run import (
     ScopeNotRelatedError,
     ScopeRetiredError,
 )
-from winter_fleet.hub.domain.garden.runs.sweeps import GardenSweeps, GardenSweepsService, SweepWindow
+from winter_fleet.hub.domain.garden.runs.sweeps import GardenSweeps, SweepWindow
 from winter_fleet.hub.domain.garden.runs.window import InvalidWindowError, require_until_after_since
 from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, Scope, ScopeSlug, ScopeSlugError
 from winter_fleet.hub.domain.graph.harnesses import InvalidHarnesses
@@ -82,6 +87,8 @@ from winter_fleet.hub.domain.urgency.chain import ChainLinks, resolve_chain
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
+from winter_fleet.hub.scopes.narrowed_garden import NarrowedRoutineReads
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 from winter_fleet.wire.garden_proposal_counts import GardenProposalCountsRowView, GardenProposalCountsView
 from winter_fleet.wire.garden_sweeps import GardenSweepsView, MeasurementReadingView, ScopeSweepView
@@ -104,8 +111,6 @@ router = APIRouter(prefix="/api", tags=["routines"], dependencies=_GUARDS)
 project_router = APIRouter(prefix="/api/projects/{project}", tags=["routines"], dependencies=_GUARDS)
 Routines = FromDishka[IReadRoutineRepository]
 Scopes = FromDishka[IReadScopeRepository]
-RoutineScopes = FromDishka[IReadRoutineScopeRepository]
-Proposals = FromDishka[IReadGardenProposalRepository]
 ProjectReads = FromDishka[IReadProjectRepository]
 Events = FromDishka[EventBroker]
 Urgencies = FromDishka[UrgencyReading]
@@ -113,7 +118,6 @@ Cadences = FromDishka[CadenceReading]
 Authoring = FromDishka[RoutineAuthoring]
 Lifecycle = FromDishka[RoutineLifecycle]
 Membership = FromDishka[RoutineScopeMembership]
-Baselines = FromDishka[RoutineBaselineService]
 
 
 def _routine_view(
@@ -180,26 +184,19 @@ def _keeping(routine: Routine, cadences: CadenceReading) -> tuple[KeptBy, ...]:
     return cadences.kept_by([routine], project_id=routine.project_id)[routine.routine_id]
 
 
-def _listing(
-    routines: IReadRoutineRepository,
-    projects: IReadProjectRepository,
-    urgencies: UrgencyReading,
-    cadences: CadenceReading,
-    within: AllProjects | frozenset[ProjectId],
-    *,
-    include_retired: bool,
-) -> list[RoutineView]:
-    project_id = store_project(within)
-    listed = [
-        r
-        for r in routines.list_all(project_id)
-        if (include_retired or not r.retired) and in_projects(within, r.project_id)
-    ]
-    labels = ProjectLabels.read(projects, (r.project_id for r in listed))
-    by_id = urgencies.by_id()
-    keeping = cadences.kept_by(listed, project_id=project_id)
-    default_id = urgencies.default_id()
-    return [_routine_view(r, labels.fields(r.project_id), by_id, keeping[r.routine_id], default_id) for r in listed]
+def _viewed(routines: Sequence[Routine], reads: NarrowedReads, project_id: str | None) -> list[RoutineView]:
+    """The views of ``routines``, each kept by the cadences of ``project_id``, or of every project the caller views
+    when it is ``None``."""
+    labels = ProjectLabels.read(reads.projects, (r.project_id for r in routines))
+    by_id = reads.urgencies.by_id()
+    keeping = reads.cadences.kept_by(routines, project_id=project_id)
+    default_id = reads.urgencies.default_id()
+    return [_routine_view(r, labels.fields(r.project_id), by_id, keeping[r.routine_id], default_id) for r in routines]
+
+
+def _listing(reads: NarrowedReads, project_id: ProjectId | None, *, include_retired: bool) -> list[RoutineView]:
+    listed = [r for r in reads.routines.list_all(project_id) if include_retired or not r.retired]
+    return _viewed(listed, reads, project_id)
 
 
 def _unprocessable(exc: ConfigFieldError) -> HTTPException:
@@ -217,7 +214,7 @@ def _definition_refusal(exc: Exception) -> HTTPException:
     return ProblemHTTPException(partial(problems_garden.routine_definition_invalid_problem, str(exc)))
 
 
-def _routine_or_404(routine_id: str, routines: IReadRoutineRepository) -> Routine:
+def _routine_or_404(routine_id: str, routines: IReadRoutineRepository | NarrowedRoutineReads) -> Routine:
     routine = routines.get(routine_id)
     if routine is None:
         raise ProblemHTTPException(
@@ -317,39 +314,27 @@ def create_project_routine(
 @router.get(
     "/routines", response_model=list[RoutineView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
 )
-@inject_sync
 def list_routines(
-    access: RequestAccess,
-    routines: Routines,
-    projects: ProjectReads,
-    urgencies: Urgencies,
-    cadences: Cadences,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     include_retired: Annotated[bool, Query()] = False,
 ) -> list[RoutineView]:
     """Every routine, newest first — of the project `?project=` names, else of every project; a retired routine
     excluded by default, included and marked when ``include_retired``."""
-    within = listed_projects(access, Permission.FLEET_VIEW, project)
-    return _listing(routines, projects, urgencies, cadences, within, include_retired=include_retired)
+    return _listing(reads, project, include_retired=include_retired)
 
 
 @project_router.get(
     "/routines", response_model=list[RoutineView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))]
 )
-@inject_sync
 def list_project_routines(
-    routines: Routines,
-    projects: ProjectReads,
-    urgencies: Urgencies,
-    cadences: Cadences,
-    project: PathProject,
+    reads: Viewed,
+    project: ViewedProject,
     include_retired: Annotated[bool, Query()] = False,
 ) -> list[RoutineView]:
     """Every routine of the project, newest first — a retired routine excluded by default, included and marked
     when ``include_retired``; 404 on an unknown project."""
-    return _listing(
-        routines, projects, urgencies, cadences, frozenset({project.project_id}), include_retired=include_retired
-    )
+    return _listing(reads, project.project_id, include_retired=include_retired)
 
 
 def _parse_instant(value: str, *, field: str) -> datetime:
@@ -393,11 +378,8 @@ def _trend_view(trend: Trend) -> TrendView:
 )
 @inject_sync
 def routine_trend(
-    access: RequestAccess,
-    trends: FromDishka[GardenTrendService],
-    routines: Routines,
-    projects: ProjectReads,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     routine: Annotated[str, Query()],
     since: Annotated[str, Query()],
     introduced_boundary: Annotated[str, Query()],
@@ -411,9 +393,8 @@ def routine_trend(
     `?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an
     unknown routine slug in that project; 422 on a malformed instant, a non-positive `period_days`, a
     non-positive span, or a span/`period_days` pair bucketing past the period cap."""
-    project_id = project if project is not None else project_of_call(projects, access).project_id
-    listed_projects(access, Permission.FLEET_VIEW, ProjectId(project_id))
-    found = routines.get_by_slug(project_id, routine)
+    project_id = project if project is not None else viewed_project_of_call(reads).project_id
+    found = reads.routines.get_by_slug(project_id, routine)
     if found is None:
         raise ProblemHTTPException(
             partial(problems_garden.routine_not_found_problem, f"unknown routine {routine!r}", 404)
@@ -427,7 +408,7 @@ def routine_trend(
         )
     except InvalidWindowError as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_window_invalid_problem, str(exc))) from exc
-    return _trend_view(trends.trend(found, window))
+    return _trend_view(reads.routines.trend(found, window))
 
 
 def _proposal_counts_row_view(counts: GardenProposalCounts, labels: ProjectLabelFields) -> GardenProposalCountsRowView:
@@ -453,11 +434,8 @@ def _proposal_counts_row_view(counts: GardenProposalCounts, labels: ProjectLabel
 )
 @inject_sync
 def routine_proposal_counts(
-    access: RequestAccess,
-    routines: Routines,
-    proposals: Proposals,
-    projects: ProjectReads,
-    project: QueryProject,
+    reads: Viewed,
+    project: ViewedQueryProject,
     since: Annotated[str, Query()],
     clock: FromDishka[IClock],
     until: Annotated[str | None, Query()] = None,
@@ -478,27 +456,18 @@ def routine_proposal_counts(
         require_until_after_since(parsed_since, parsed_until)
     except InvalidWindowError as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_window_invalid_problem, str(exc))) from exc
-    project_id: str | None = project
+    project_id = project
     if routine is not None:
         if project_id is None:
-            project_id = project_of_call(projects, access).project_id
-        if routines.get_by_slug(project_id, routine) is None:
+            project_id = viewed_project_of_call(reads).project_id
+        if reads.routines.get_by_slug(project_id, routine) is None:
             raise ProblemHTTPException(
                 partial(problems_garden.routine_not_found_problem, f"unknown routine {routine!r}", 404)
             )
-    within = listed_projects(access, Permission.FLEET_VIEW, None if project_id is None else ProjectId(project_id))
-    rows = [
-        row
-        for row in proposals.counts_by_class(
-            since=parsed_since,
-            until=parsed_until,
-            routine_name=routine,
-            project_id=store_project(within),
-            origin=origin,
-        )
-        if in_projects(within, row.project_id)
-    ]
-    labels = ProjectLabels.read(projects, (c.project_id for c in rows))
+    rows = reads.proposals.counts_by_class(
+        since=parsed_since, until=parsed_until, routine_name=routine, project_id=project_id, origin=origin
+    )
+    labels = ProjectLabels.read(reads.projects, (c.project_id for c in rows))
     return GardenProposalCountsView(
         since=iso_utc(parsed_since),
         until=iso_utc(parsed_until),
@@ -513,12 +482,11 @@ def routine_proposal_counts(
     response_model=RoutineView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
-@inject_sync
-def get_routine(
-    routine_id: str, routines: Routines, projects: ProjectReads, urgencies: Urgencies, cadences: Cadences
-) -> RoutineView:
+def get_routine(routine_id: str, reads: Viewed) -> RoutineView:
     """One routine's whole record; 404 on an unknown id."""
-    return _labelled(_routine_or_404(routine_id, routines), projects, urgencies, cadences)
+    routine = _routine_or_404(routine_id, reads.routines)
+    (view,) = _viewed([routine], reads, routine.project_id)
+    return view
 
 
 def _baseline_view(baseline: RoutineBaseline) -> RoutineBaselineView:
@@ -538,16 +506,11 @@ def _baseline_view(baseline: RoutineBaseline) -> RoutineBaselineView:
     response_model=list[RoutineBaselineView],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
-@inject_sync
-def routine_baselines(routine_id: str, routines: Routines, baselines: Baselines) -> list[RoutineBaselineView]:
+def routine_baselines(routine_id: str, reads: Viewed) -> list[RoutineBaselineView]:
     """Every scope `routine_id` has swept; a scope it never swept has no row.
     404 on an unknown routine id."""
-    routine = routines.get(routine_id)
-    if routine is None:
-        raise ProblemHTTPException(
-            partial(problems_garden.routine_not_found_problem, f"unknown routine {routine_id}", 404)
-        )
-    return [_baseline_view(b) for b in baselines.baselines_for(routine)]
+    routine = _routine_or_404(routine_id, reads.routines)
+    return [_baseline_view(b) for b in reads.routines.baselines_for(routine)]
 
 
 @router.get(
@@ -555,16 +518,10 @@ def routine_baselines(routine_id: str, routines: Routines, baselines: Baselines)
     response_model=list[str],
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
-@inject_sync
-def list_routine_scopes(routine_id: str, routines: Routines, routine_scopes: RoutineScopes) -> list[str]:
+def list_routine_scopes(routine_id: str, reads: Viewed) -> list[str]:
     """Every scope slug linked to `routine_id`, sorted — its own default
     scope is always among them. 404 on an unknown routine id."""
-    routine = routines.get(routine_id)
-    if routine is None:
-        raise ProblemHTTPException(
-            partial(problems_garden.routine_not_found_problem, f"unknown routine {routine_id}", 404)
-        )
-    return routine_scopes.list_scopes(routine.routine_id)
+    return reads.routines.scopes_of(_routine_or_404(routine_id, reads.routines))
 
 
 def _resolve_scope_for_membership(routine: Routine, scope_slug: str, scopes: IReadScopeRepository) -> Scope:
@@ -780,8 +737,7 @@ def _sweeps_view(sweeps: GardenSweeps) -> GardenSweepsView:
 @inject_sync
 def routine_sweeps(
     routine_id: str,
-    sweeps_service: FromDishka[GardenSweepsService],
-    routines: Routines,
+    reads: Viewed,
     since: Annotated[str, Query()],
     clock: FromDishka[IClock],
     until: Annotated[str | None, Query()] = None,
@@ -791,19 +747,14 @@ def routine_sweeps(
     measurement series over ``[since, until)``, ``until`` defaulting to now; the last-swept table is not windowed.
     404 on an unknown id; 422 on a malformed instant or a non-positive span. Positive spans are uncapped for
     historical comparison."""
-    routine = routines.get(routine_id)
-    if routine is None:
-        raise ProblemHTTPException(
-            partial(problems_garden.routine_not_found_problem, f"unknown routine {routine_id}", 404)
-        )
+    routine = _routine_or_404(routine_id, reads.routines)
     parsed_since = _parse_instant(since, field="since")
     parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     try:
         window = SweepWindow.of(parsed_since, parsed_until)
     except InvalidWindowError as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_window_invalid_problem, str(exc))) from exc
-    sweeps = sweeps_service.sweeps(routine, since=window.since, until=window.until)
-    return _sweeps_view(sweeps)
+    return _sweeps_view(reads.routines.sweeps(routine, window))
 
 
 def _run_response(result: RunResult) -> RoutineRunResponse:

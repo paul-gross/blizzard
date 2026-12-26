@@ -80,7 +80,7 @@ from winter_fleet.hub.domain.config_apply.service import ConfigApplication
 from winter_fleet.hub.domain.execution.fleet import FleetService
 from winter_fleet.hub.domain.execution.host_facts import HostFactIngestService
 from winter_fleet.hub.domain.execution.host_retirement import HostRetirementService
-from winter_fleet.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
+from winter_fleet.hub.domain.garden.findings.model import FindingExitService
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationService, TenantEventDerivations
 from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
@@ -315,7 +315,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
     _hub_routes: list[RouteDependency], _process: OwnedChild
 ) -> None:
     assert {(each.route, each.dependency) for each in _hub_routes} >= {
-        ("GET /api/findings", IReadFindingRepository),
+        ("GET /api/findings", INarrowedReadsOpener),
         ("POST /api/findings/resolve", FindingExitService),
         ("GET /api/config/export", UrgencyReading),
         ("POST /api/config/apply", ConfigApplication),
