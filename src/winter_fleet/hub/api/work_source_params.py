@@ -49,25 +49,13 @@ def source_key(value: str, source_records: IReadWorkSourceRepository) -> str | N
     return None if found is None else found.work_source_id
 
 
-@inject_sync
-def path_source_key(source: str, _tenant: RequestTenant, source_records: _SourceRecords) -> str:
-    """The key the ``{source}`` path segment names (:func:`source_key`); ``404`` when it names none."""
-    key = source_key(source, source_records)
-    if key is None:
-        raise _not_found(source)
-    return key
-
-
 def _not_found(value: str) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems_admin.work_source_not_found_problem, _unknown(value)))
 
 
-PathSourceKey = Annotated[str, Depends(path_source_key)]
-
-
 def viewed_source_key(source: str, access: RequestAccess, reads: Viewed) -> str:
-    """The key a view's ``{source}`` names, ``hub`` or a source a project the caller views links; ``404`` when it names
-    none of them."""
+    """The key an item route's ``{source}`` names, ``hub`` or a source a project the caller views links; ``404`` when
+    it names none of them."""
     return RESERVED_HUB_SOURCE_NAME if is_built_in(source) else viewed_work_source(source, access, reads).work_source_id
 
 

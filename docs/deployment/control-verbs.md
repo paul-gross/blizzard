@@ -197,8 +197,8 @@ own status sits in that unacquired set — a still-unclaimed chunk that has been
 alone.
 
 Delete is also refused (409) when the chunk is a standing prerequisite for another chunk — the refusal names the
-dependents. Deleting a *dependent* chunk instead is unaffected: it still succeeds, and releases that chunk's own
-outgoing standing edges as part of the same delete write.
+dependents, writing those you cannot see as "a chunk in another project". Deleting a *dependent* chunk instead is
+unaffected: it still succeeds, and releases that chunk's own outgoing standing edges as part of the same delete write.
 
 Deleting a chunk atomically withdraws every open hub-owned item it holds; items from configured forge sources are left
 untouched. Withdrawing a hub item deletes its unacquired holder chunk rather than refusing the withdrawal

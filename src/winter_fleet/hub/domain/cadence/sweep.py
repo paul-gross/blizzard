@@ -140,7 +140,8 @@ class TenantCadence:
                 minted = self._mint.mint(errand, judged=item.judged, inputs=inputs[errand.key])
             except _REFUSALS as exc:
                 mine.refused += 1
-                _log.info("cadence errand refused", reason=str(exc) or type(exc).__name__, **fields)
+                held = {"existing_chunk_id": exc.existing_chunk_id} if isinstance(exc, IngestConflict) else {}
+                _log.info("cadence errand refused", reason=str(exc) or type(exc).__name__, **held, **fields)
                 continue
             except Exception as exc:
                 mine.failed += 1

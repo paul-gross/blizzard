@@ -18,6 +18,7 @@ from winter_fleet.hub.api.flow_places import FlowLineReads
 from winter_fleet.hub.api.graph_names import GraphNames, GraphNaming
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields, project_label_fields
+from winter_fleet.hub.api.shown_chunks import shown_chunk
 from winter_fleet.hub.api.urgency_refs import urgency_ref
 from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none
 from winter_fleet.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
@@ -57,6 +58,7 @@ from winter_fleet.hub.domain.runners.route import Route
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.forge.origin_links import origin_links
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.hub.work_sources.source import IWorkSourceBindings, IWorkSourceRegistry
 from winter_fleet.wire.chunk import (
     BlockedView,
@@ -135,14 +137,17 @@ def blocked_view(unmet_prerequisite_chunk_ids: Sequence[str] | None) -> BlockedV
     return BlockedView(prerequisite_chunk_id=marking.prerequisite_chunk_id, unmet_count=marking.unmet_count)
 
 
-def ingest_conflict_refusal(sources: IWorkSourceRegistry, exc: IngestConflict) -> ProblemHTTPException:
+def ingest_conflict_refusal(
+    sources: IWorkSourceRegistry, reads: NarrowedReads, exc: IngestConflict
+) -> ProblemHTTPException:
     """The ``409`` an ingest answers when a live chunk already holds one of its pointers: the pointer by its source's
-    key, with the source's current slug and the pointer's label beside it."""
+    key, with the source's current slug and the pointer's label beside it, and the holder as ``reads``' caller is told
+    of it."""
     pointer = exc.pointer
     return ProblemHTTPException(
         partial(
             problems.pointer_already_held_problem,
-            exc.existing_chunk_id,
+            shown_chunk(reads, exc.existing_chunk_id),
             pointer.source,
             pointer.ref,
             sources.source_label(pointer.source),

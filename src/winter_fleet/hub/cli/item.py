@@ -10,7 +10,7 @@ from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext
 from winter_fleet.hub.cli.inputs import read_body_file
 from winter_fleet.hub.cli.project_option import project_option, project_query
-from winter_fleet.hub.cli.views import pointer_label
+from winter_fleet.hub.cli.views import holder_label, pointer_label
 from winter_fleet.wire.chunk import POINTER_ALREADY_HELD
 from winter_fleet.wire.work_source import WorkItemCreateResponse, WorkItemView
 
@@ -92,9 +92,7 @@ def item_create(
     refusal = refusal_of(resp)
     if refusal.type == POINTER_ALREADY_HELD:
         conflict = refusal.members
-        raise click.ClickException(
-            f"pointer {pointer_label(conflict)} already held by chunk {conflict.get('existing_chunk_id')}"
-        )
+        raise click.ClickException(f"pointer {pointer_label(conflict)} already held by {holder_label(conflict)}")
     cli.check(
         resp,
         "POST /work-sources/{source}/items",

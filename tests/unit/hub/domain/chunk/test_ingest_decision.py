@@ -93,7 +93,7 @@ def test_a_labelled_conflict_names_the_pointer_by_its_current_label() -> None:
 
     labelled = exc_info.value.labelled(_Labels())
 
-    assert str(labelled) == "pointer forge-core#1 already held by live chunk chk_holder"
+    assert str(labelled) == "pointer forge-core#1 already held by a live chunk"
     assert (labelled.pointer, labelled.existing_chunk_id) == (_A, "chk_holder")
 
 

@@ -117,9 +117,14 @@ class ChunkDeleteResponse(BaseModel):
     chunk_id: str
 
 
+#: What a refusal writes in place of the id of a chunk its caller cannot see.
+CHUNK_IN_ANOTHER_PROJECT: Final = "a chunk in another project"
+
+
 class ChunkIngestConflict(ProblemDetails[Literal["urn:blizzard:problem:pointer-already-held"]]):
     """The 409 problem: the pointer is already held by a live chunk. ``source`` is the pointer's source key — ``hub``
-    or the source's id — with the source's current ``slug`` and the pointer's ``label`` beside it."""
+    or the source's id — with the source's current ``slug`` and the pointer's ``label`` beside it.
+    ``existing_chunk_id`` reads ``a chunk in another project`` when the caller cannot see the chunk."""
 
     existing_chunk_id: str
     source: str

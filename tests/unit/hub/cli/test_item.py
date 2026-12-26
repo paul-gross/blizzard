@@ -8,10 +8,11 @@ from pathlib import Path
 from typing import TypedDict, Unpack
 
 import httpx2
+import pytest
 
 from tests.support.worker_http import bind_stubs
 from winter_fleet.hub.cli import hub as hub_group
-from winter_fleet.wire.chunk import POINTER_ALREADY_HELD
+from winter_fleet.wire.chunk import CHUNK_IN_ANOTHER_PROJECT, POINTER_ALREADY_HELD
 
 
 class _FakeResponse:
@@ -100,17 +101,24 @@ def test_create_defaults_source_to_hub_and_reads_a_body_file(tmp_path: Path) -> 
     assert body == {"title": "t", "body": "piped body", "stated_priority": "normal"}
 
 
-def test_create_maps_a_pointer_conflict() -> None:
+@pytest.mark.parametrize(
+    ("holder", "told"),
+    [
+        ("ch_old", "already held by chunk ch_old"),
+        (CHUNK_IN_ANOTHER_PROJECT, f"already held by {CHUNK_IN_ANOTHER_PROJECT}"),
+    ],
+)
+def test_create_maps_a_pointer_conflict(holder: str, told: str) -> None:
     def fake_post(url: str, *, json: object, timeout: float) -> _FakeResponse:
         return _FakeResponse(
-            409, {"type": POINTER_ALREADY_HELD, "existing_chunk_id": "ch_old", "source": "hub", "ref": "42"}
+            409, {"type": POINTER_ALREADY_HELD, "existing_chunk_id": holder, "source": "hub", "ref": "42"}
         )
 
     bound = bind_stubs(post=fake_post)
     result = bound.runner.invoke(hub_group, ["item", "create", "--title", "t", "--body-file", "-"], input="b")
 
     assert result.exit_code != 0
-    assert "ch_old" in result.output
+    assert told in result.output
 
 
 def test_create_surfaces_the_hubs_capability_refusal_verbatim() -> None:

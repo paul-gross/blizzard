@@ -347,6 +347,19 @@ def submit() -> None:
         "warning: the 'github:' pointer prefix is deprecated (in 'github:y') — resolving 'y' on its own\n"
         "Error: pointer issues#41 already held by chunk c\n",
     )
+    hidden = {
+        "type": PROBLEM + "pointer-already-held",
+        "source": "tracker",
+        "slug": "issues",
+        "ref": "41",
+        "existing_chunk_id": "a chunk in another project",
+    }
+    check(
+        "chunk ingest issues:41",
+        Call("POST", "/api/chunks", 409, hidden, {"tokens": ["issues:41"]}),
+        code=1,
+        stderr="Error: pointer issues#41 already held by a chunk in another project\n",
+    )
     changes = {"graph_id": "g", "default_model": ["m2", "m1"], "default_harnesses": ["h2", "h1"]}
     patched = dict(
         ingested, **changes, environments_wanted=1, default_effort=None, urgency=None, intended_migration=None

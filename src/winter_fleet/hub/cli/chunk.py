@@ -18,7 +18,7 @@ from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext
 from winter_fleet.hub.cli.flow import flow_label, place_label
 from winter_fleet.hub.cli.project_option import project_option, project_query
-from winter_fleet.hub.cli.views import CHUNK_PAGE, ChunkLine, Cost, Listing, pointer_label, urgency_label
+from winter_fleet.hub.cli.views import CHUNK_PAGE, ChunkLine, Cost, Listing, holder_label, pointer_label, urgency_label
 from winter_fleet.wire.chunk import (
     DEPENDENCY_WOULD_CLOSE_CYCLE,
     DEPENDENT_NOT_EDITABLE,
@@ -262,9 +262,7 @@ def chunk_ingest(cli: CliContext, pointers: tuple[str, ...], project: str | None
     refusal = refusal_of(resp)
     if refusal.type == POINTER_ALREADY_HELD:
         conflict = refusal.members
-        raise click.ClickException(
-            f"pointer {pointer_label(conflict)} already held by chunk {conflict.get('existing_chunk_id')}"
-        )
+        raise click.ClickException(f"pointer {pointer_label(conflict)} already held by {holder_label(conflict)}")
     cli.check(resp, "POST /chunks")
     raw, body = cli.decode(resp, _INGESTED, "POST /chunks")
     cli.show_lines(raw, f"ingested {len(tokens)} pointer(s) → chunk {body.chunk_id}")

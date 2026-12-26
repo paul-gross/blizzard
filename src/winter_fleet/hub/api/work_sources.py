@@ -33,10 +33,11 @@ from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject, project_of_call
 from winter_fleet.hub.api.record_reads import Reads, RecordReads
+from winter_fleet.hub.api.shown_chunks import shown_chunk, shown_chunks
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.user_names import user_names
 from winter_fleet.hub.api.work_item_authors import AuthorNames, author_names, author_view
-from winter_fleet.hub.api.work_source_params import PathSourceKey, PathWorkSource, ViewedSourceKey, viewed_work_source
+from winter_fleet.hub.api.work_source_params import PathWorkSource, ViewedSourceKey, viewed_work_source
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import Project
 from winter_fleet.hub.auth.users import IReadUserRepository
@@ -468,7 +469,7 @@ def list_work_items(
 def create_work_item(
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_INGEST, at=in_body))],
     access: RequestAccess,
-    source: PathSourceKey,
+    source: ViewedSourceKey,
     request: WorkItemCreateRequest,
     sources: Sources,
     urgencies: FromDishka[UrgencyReading],
@@ -512,7 +513,7 @@ def create_work_item(
     except (UrgencyUnknown, UrgencyRetired) as exc:  # retired after the edge's check
         raise urgency_refusal(exc) from exc
     except IngestConflict as exc:
-        raise ingest_conflict_refusal(sources, exc) from exc
+        raise ingest_conflict_refusal(sources, reads, exc) from exc
     # A freshly minted chunk rests `not_ready`, exactly as a `POST /chunks` ingest does.
     chunk_events.ChunkChanged.of(frames, created.chunk_id, prev_status=None).publish(
         cause="minted", key=f"chunks:{created.chunk_id}"
@@ -567,7 +568,7 @@ def get_work_item(source: ViewedSourceKey, ref: str, reads: Viewed, users: Users
 )
 @inject_sync
 def patch_work_item(
-    source: PathSourceKey,
+    source: ViewedSourceKey,
     ref: str,
     request: WorkItemPatchRequest,
     sources: Sources,
@@ -613,7 +614,7 @@ def patch_work_item(
 @inject_sync
 def withdraw_work_item(
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_work_item))],
-    source: PathSourceKey,
+    source: ViewedSourceKey,
     ref: str,
     sources: Sources,
     reads: Viewed,
@@ -640,9 +641,19 @@ def withdraw_work_item(
     except WorkItemNotEditable as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_not_editable_problem, str(exc))) from exc
     except WorkItemHeldByLiveChunk as exc:
-        raise ProblemHTTPException(partial(problems_admin.work_item_held_by_live_chunk_problem, str(exc))) from exc
+        raise ProblemHTTPException(
+            partial(
+                problems_admin.work_item_held_by_live_chunk_problem,
+                exc.naming(shown_chunk(reads, exc.chunk_id)),
+            )
+        ) from exc
     except WorkItemHeldByDependents as exc:
-        raise ProblemHTTPException(partial(problems_admin.work_item_held_by_dependents_problem, str(exc))) from exc
+        raise ProblemHTTPException(
+            partial(
+                problems_admin.work_item_held_by_dependents_problem,
+                exc.naming(shown_chunk(reads, exc.chunk_id), shown_chunks(reads, exc.dependent_chunk_ids)),
+            )
+        ) from exc
     _publish_holder_deletion(frames, events, withdrawn, by=identity.username)
     holder = reads.holders.find_live_holder(pointer)
     return _view(

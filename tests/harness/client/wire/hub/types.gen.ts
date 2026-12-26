@@ -2562,6 +2562,7 @@ export type ChunkHasDependentsProblem = {
  *
  * The 409 problem: the pointer is already held by a live chunk. ``source`` is the pointer's source key — ``hub``
  * or the source's id — with the source's current ``slug`` and the pointer's ``label`` beside it.
+ * ``existing_chunk_id`` reads ``a chunk in another project`` when the caller cannot see the chunk.
  */
 export type ChunkIngestConflict = {
     /**

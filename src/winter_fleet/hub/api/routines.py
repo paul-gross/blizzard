@@ -792,6 +792,7 @@ def run_routine(
     routines: Routines,
     scopes: Scopes,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_routine))],
+    reads: Viewed,
 ) -> object:
     """Mint and ingest a hub work item from the routine; its chunk rests ``not_ready`` until promoted. 422 on an
     unknown ``mode`` (before any lookup), a malformed, unheld, or unrelated scope, or ``urgency_unknown``/
@@ -841,7 +842,7 @@ def run_routine(
     except (RoutineGraphUnresolvedError, ScopeRetiredError, RoutineRetiredError) as exc:
         raise ProblemHTTPException(partial(problems_garden.routine_not_runnable_problem, str(exc))) from exc
     except IngestConflict as exc:
-        raise ingest_conflict_refusal(work_sources, exc) from exc
+        raise ingest_conflict_refusal(work_sources, reads, exc) from exc
     # The chunk is minted `not_ready`, so its post-write status reads `not_ready`.
     chunk_events.ChunkChanged.of(frames, result.chunk_id, prev_status=None).publish(
         cause="minted", key=f"chunks:{result.chunk_id}"

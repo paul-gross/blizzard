@@ -17,20 +17,20 @@ from fastapi import APIRouter, Depends, Header, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import anywhere, gate, project_path
+from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.narrowed import Viewed, narrowed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import PathProject, ViewedProject
-from winter_fleet.hub.api.repository_params import PathRepository
-from winter_fleet.hub.api.work_source_params import configurable_work_source, resolved_work_source
+from winter_fleet.hub.api.repository_params import LinkedRepository, PathRepository
+from winter_fleet.hub.api.work_source_params import configurable_work_source, resolved_work_source, viewed_work_source
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.domain.config.check_definitions import IReadCheckRepository
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.config.landing_policies import landing_sort_key
-from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository
 from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository, is_built_in
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 from winter_fleet.hub.domain.kernel.unset import UNSET
@@ -74,7 +74,6 @@ Authoring = FromDishka[ProjectAuthoring]
 LinkReads = FromDishka[IReadProjectLinks]
 #: What a landing-order write answers with: the links of the projects whose links the caller edits.
 EditedLinks = Annotated[NarrowedReads, Depends(narrowed(Permission.LINK_EDIT))]
-RepositoryReads = FromDishka[IReadRepositoryRecordRepository]
 WorkSourceReads = FromDishka[IReadWorkSourceRepository]
 
 
@@ -276,6 +275,8 @@ def unlink_source(
     authoring: Authoring,
     links: LinkReads,
     work_sources: WorkSourceReads,
+    access: RequestAccess,
+    reads: Viewed,
     if_match: IfMatch = None,
 ) -> SourceLinkView:
     """Unlink the project from a work source, named by its id or slug, by retiring the link; unlinking an unlinked
@@ -283,6 +284,8 @@ def unlink_source(
     ``hub`` source, which every project draws from, and for a stale `If-Match`."""
     record = configurable_work_source(source, work_sources)
     link = links.source_link(project.project_id, record.work_source_id)
+    if link is None or not link.linked:
+        viewed_work_source(source, access, reads)  # one hidden from the caller answers as a missing one
     if link is None:
         raise _not_found(f"project {project.slug} has no link to work source {record.slug!r}")
     try:
@@ -341,7 +344,7 @@ def patch_repository_link(
     identity: LinkEditor,
     checks: FromDishka[IReadCheckRepository],
     project: PathProject,
-    repository: PathRepository,
+    repository: LinkedRepository,
     request: RepositoryLinkPatchRequest,
     door: RequestDoor,
     authoring: Authoring,
@@ -370,7 +373,7 @@ def patch_repository_link(
 def unlink_repository(
     identity: LinkEditor,
     project: PathProject,
-    repository: PathRepository,
+    repository: LinkedRepository,
     door: RequestDoor,
     authoring: Authoring,
     links: LinkReads,
@@ -392,14 +395,16 @@ def unlink_repository(
 
 
 def _linked_repository(
-    reference: str, field: str, project: Project, repositories: IReadRepositoryRecordRepository
+    reference: str, field: str, project: Project, access: Access, *views: NarrowedReads
 ) -> ConfiguredRepository:
-    """The repository ``reference`` names, by id, slug or former slug; a reference naming none names no repository the
-    project links."""
-    found = repositories.resolve(reference)
-    if found is None:
-        raise RepositoryNotLinked(field, reference, project.slug)
-    return found
+    """The repository ``reference`` names in one of the caller's ``views``, by id, slug or former slug; a reference
+    naming none, or one hidden from them, names no repository the project links."""
+    for reads in views:
+        found = reads.repositories.resolve(reference)
+        if found is not None:
+            return found
+    refusal = RepositoryNotLinked(field, reference, project.slug)
+    raise access.refusing(refusal) if views[0].repositories.hides(reference) else refusal
 
 
 @router.put("/projects/{project}/landing-order", response_model=RepositoryLinksView)
@@ -411,7 +416,8 @@ def put_landing_order(
     request: LandingOrderRequest,
     door: RequestDoor,
     authoring: Authoring,
-    repositories: RepositoryReads,
+    access: RequestAccess,
+    viewed: Viewed,
 ) -> RepositoryLinksView:
     """Rank `repositories` `1.0`, `2.0`, … in the list's order and leave every other linked repository unranked,
     writing a fact only for a link whose position changes — putting the order the project has writes nothing.
@@ -419,7 +425,9 @@ def put_landing_order(
     repository the project does not link, and 422 for one named twice; 409 `landing_order_conflict` when concurrent
     landing-order writes keep changing the order between this one's read and its write."""
     try:
-        ranked = [_linked_repository(ref, "repositories", project, repositories) for ref in request.repositories]
+        ranked = [
+            _linked_repository(ref, "repositories", project, access, reads, viewed) for ref in request.repositories
+        ]
         authoring.order_repositories(project, ranked, change_context(identity, door))
     except ConfigFieldError as exc:
         raise _unprocessable(exc.field, exc.message, exc.code) from exc
@@ -437,7 +445,8 @@ def position_repository(
     request: LandingPositionRequest,
     door: RequestDoor,
     authoring: Authoring,
-    repositories: RepositoryReads,
+    access: RequestAccess,
+    viewed: Viewed,
 ) -> RepositoryLinksView:
     """Move `repository` to just after `after_repository`, to the front when that is null, or to unranked with
     `unranked: true`, writing one fact at the midpoint between its new neighbours — after renumbering the ranked
@@ -447,11 +456,11 @@ def position_repository(
     `landing_order_conflict` when concurrent landing-order writes keep changing the order between this one's read and
     its write."""
     try:
-        repository = _linked_repository(request.repository, "repository", project, repositories)
+        repository = _linked_repository(request.repository, "repository", project, access, reads, viewed)
         after = (
             None
             if request.after_repository is None
-            else _linked_repository(request.after_repository, "after_repository", project, repositories)
+            else _linked_repository(request.after_repository, "after_repository", project, access, reads, viewed)
         )
         authoring.position_repository(
             project, repository, change_context(identity, door), after=after, unranked=request.unranked

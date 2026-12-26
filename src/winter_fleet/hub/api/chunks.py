@@ -7,6 +7,7 @@ stored column. The work-item read is a pass-through whose contents are never per
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
@@ -38,6 +39,7 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.project_params import QueryProject, body_project, project_of_call, project_ref
+from winter_fleet.hub.api.shown_chunks import shown_chunks
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.work_item_authors import tenant_author_names
 from winter_fleet.hub.api.work_item_reads import read_chunk_work_items, viewed_chunk_work_items
@@ -53,6 +55,7 @@ from winter_fleet.hub.domain.chunk.ingest import (
     IngestProjectUnknown,
     IngestService,
     IngestSourceNotLinked,
+    configured_sources,
     ingest_work_refs,
 )
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
@@ -64,6 +67,7 @@ from winter_fleet.hub.domain.execution.decisions import NotEscalated, RequeueSer
 from winter_fleet.hub.domain.execution.detach import DetachService, NotRouted
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
 from winter_fleet.hub.domain.graph.model import IReadGraphRepository, TargetGraphRetired
+from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from winter_fleet.hub.domain.operations.complete import CompleteService
 from winter_fleet.hub.domain.operations.delete import (
@@ -90,12 +94,14 @@ from winter_fleet.hub.domain.operations.restart import (
     RestartService,
 )
 from winter_fleet.hub.domain.operations.stop import ChunkNotStoppable, StopService
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.urgency.model import UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.graphs import PackagedDefaultGraph
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 from winter_fleet.wire.chunk import (
     BoardDonePolicyView,
@@ -181,6 +187,34 @@ def _ingest_project(
     return chosen
 
 
+def _claimed(
+    tokens: Sequence[str],
+    sources: IWorkSourceRegistry,
+    links: IReadProjectLinks,
+    access: Access,
+    reads: NarrowedReads,
+) -> list[WorkRef]:
+    """The pointer each of ``tokens`` names, in order; ``422`` for the first no work source claims, listing the
+    sources the caller views. A token of a source no project the caller sees links is answered as unclaimed too."""
+    resolved = [sources.resolve(token) for token in tokens]
+    hidden: set[str] = set()
+    if not access.sees_every_project():
+        configured = configured_sources([pointer for pointer in resolved if pointer is not None])
+        linking = links.projects_linking_sources(configured)
+        hidden = {source for source in configured if not any(map(access.sees, linking.get(source, ())))}
+    pointers: list[WorkRef] = []
+    for token, pointer in zip(tokens, resolved, strict=True):
+        if pointer is not None and pointer.source not in hidden:
+            pointers.append(pointer)
+            continue
+        viewed = {source.slug for source in reads.work_sources.list_all(include_retired=False)}
+        named = ", ".join(sorted(viewed.union([RESERVED_HUB_SOURCE_NAME]).intersection(sources.names())))
+        detail = f"token {token!r} is not claimed by any configured work source (configured: {named})"
+        refusal = ProblemHTTPException(partial(problems_chunks.ingest_token_unclaimed_problem, detail))
+        raise refusal if pointer is None else access.refusing(refusal)
+    return pointers
+
+
 def _mismatch_refusal(exc: IngestItemProjectMismatch, access: Access) -> ProblemHTTPException:
     """The refusal of a hub item recording another project, named only when the caller sees it; an item they do not see
     is recorded as hidden from them."""
@@ -243,6 +277,8 @@ def ingest_chunk(
     frames: Frames,
     events: Events,
     access: RequestAccess,
+    links: FromDishka[IReadProjectLinks],
+    reads: Viewed,
 ) -> object:
     """Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an
     unheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,
@@ -253,18 +289,7 @@ def ingest_chunk(
     # token should not consult the store, and the request rejects as a whole.
     named = body_project(request.project, projects, access=access).project_id if request.project is not None else None
     urgency = stated_urgency(request.urgency, urgencies)
-    pointers: list[WorkRef] = []
-    for token in request.tokens:
-        pointer = sources.resolve(token)
-        if pointer is None:
-            configured = ", ".join(sorted(sources.names())) or "none"
-            raise ProblemHTTPException(
-                partial(
-                    problems_chunks.ingest_token_unclaimed_problem,
-                    f"token {token!r} is not claimed by any configured work source (configured: {configured})",
-                )
-            )
-        pointers.append(pointer)
+    pointers = _claimed(request.tokens, sources, links, access, reads)
     try:
         # The batch is refused before the default graph resolves, which may mint one.
         pointers = ingest_work_refs(pointers)
@@ -287,7 +312,7 @@ def ingest_chunk(
     except IngestSourceNotLinked as exc:  # unlinked after the project was chosen
         return ingest_project_refusal(http_request, projects, sources, exc, access)
     except IngestConflict as exc:
-        raise ingest_conflict_refusal(sources, exc) from exc
+        raise ingest_conflict_refusal(sources, reads, exc) from exc
     except IngestItemProjectMismatch as exc:  # a hub item of a project the choice could not see
         raise _mismatch_refusal(exc, access) from exc
     chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=None).publish(cause="minted", key=f"chunks:{chunk_id}")
@@ -994,11 +1019,12 @@ def delete_chunk(
     frames: Frames,
     events: Events,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
+    reads: Viewed,
 ) -> ChunkDeleteResponse:
     """Delete an unacquired CHUNK, withdrawing every open ``hub:``-source item it holds
     in the same write. 404 for an unknown chunk or one a race deletes
     between resolving it and this write; 409 for one held, terminal, or a standing
-    prerequisite for another chunk, naming the dependents in that case.
+    prerequisite for another chunk, naming the dependents the caller sees in that case.
     Irreversible: CHUNK is gone from every read the instant this returns."""
     chunk = records.get(chunk_id)
     if chunk is None:
@@ -1011,7 +1037,8 @@ def delete_chunk(
     except ChunkNotDeletable as exc:
         raise ProblemHTTPException(partial(problems_chunks.chunk_not_deletable_problem, str(exc))) from exc
     except ChunkHasDependents as exc:
-        raise ProblemHTTPException(partial(problems_chunks.chunk_has_dependents_problem, str(exc))) from exc
+        detail = exc.naming(shown_chunks(reads, exc.dependent_chunk_ids))
+        raise ProblemHTTPException(partial(problems_chunks.chunk_has_dependents_problem, detail)) from exc
     change.publish(cause="deleted", key=f"chunk_deleted:{deleted_id}", by=identity.username, status=change.prev_status)
     events.publish_queue_changed([chunk.project_id])  # a deleted chunk is never offered for claim again
     return ChunkDeleteResponse(chunk_id=chunk_id)

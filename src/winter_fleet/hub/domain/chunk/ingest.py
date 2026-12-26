@@ -63,7 +63,7 @@ class IngestConflict(Exception):
 
     def __init__(self, *, existing_chunk_id: str, pointer: WorkRef, label: str | None = None) -> None:
         shown = label if label is not None else f"{pointer.source}#{pointer.ref}"
-        super().__init__(f"pointer {shown} already held by live chunk {existing_chunk_id}")
+        super().__init__(f"pointer {shown} already held by a live chunk")
         self.existing_chunk_id = existing_chunk_id
         self.pointer = pointer
 
