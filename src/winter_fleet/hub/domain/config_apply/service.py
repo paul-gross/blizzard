@@ -1,7 +1,8 @@
 """``ConfigApplication`` — the use case behind a declarative apply: it loads what the entries name, mints the ids and
 the instant they write under, plans the ``projects`` section and the urgency sections, and hands the whole
 declaration to :class:`~winter_fleet.hub.domain.config.authoring.ConfigAuthoring` to reconcile
-(``bzh:config-apply``)."""
+(``bzh:config-apply``), each planned change judged by its own verb before the transaction opens
+(:mod:`winter_fleet.hub.domain.config_apply.verbs`)."""
 
 from __future__ import annotations
 
@@ -64,7 +65,6 @@ from winter_fleet.hub.domain.config.forges import (
 from winter_fleet.hub.domain.config.records import NamedRetirableConfiguredRecord
 from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
-    IReadRepositoryRecordRepository,
     RepositoryId,
     RepositoryRef,
     RepositorySlug,
@@ -72,7 +72,6 @@ from winter_fleet.hub.domain.config.repositories import (
 from winter_fleet.hub.domain.config.secrets import ISecretCatalog
 from winter_fleet.hub.domain.config.work_sources import (
     ConfiguredWorkSource,
-    IReadWorkSourceRepository,
     WorkSourceId,
     WorkSourceRef,
     WorkSourceSlug,
@@ -84,6 +83,7 @@ from winter_fleet.hub.domain.config_apply.entries import (
     DeclaredRoutine,
     DocumentEntries,
 )
+from winter_fleet.hub.domain.config_apply.verbs import Applier, ApplyVerbsNeeded, NeededVerb, verbs_lacking, withhold
 from winter_fleet.hub.domain.garden.declarations import RoutineDeclaration, ScopeDeclaration
 from winter_fleet.hub.domain.garden.routines import (
     DEFAULT_URGENCY_FIELD,
@@ -104,7 +104,7 @@ from winter_fleet.hub.domain.projects.declarations import (
     plan_projects,
 )
 from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink, SourceLink
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId, ProjectSlug
+from winter_fleet.hub.domain.projects.model import Project, ProjectId, ProjectSlug
 from winter_fleet.hub.domain.projects.order import IReadProjectPositions
 from winter_fleet.hub.domain.urgency.declarations import StoredUrgencies, UrgencyWrite, plan_urgencies
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, require_live
@@ -131,9 +131,10 @@ class ApplyResult:
 @domain_model
 @dataclass(frozen=True)
 class _Repositories:
-    """The repositories a document's apply meets: every stored one by current slug (retired included); the one that
-    left each slug the document declares or a project lists that none holds; and the id each declared slug takes —
-    the stored record's, or one minted for a record the document creates, so the projects section can link to it."""
+    """The repositories a document's apply meets: every stored one its applier may name, by current slug (retired
+    included); the one that left each slug the document declares or a project lists that none holds; and the id each
+    declared slug takes — the stored record's, or one minted for a record the document creates, so the projects section
+    can link to it."""
 
     stored: dict[str, ConfiguredRepository]
     former: dict[str, ConfiguredRepository]
@@ -152,9 +153,9 @@ class _Repositories:
 @domain_model
 @dataclass(frozen=True)
 class _WorkSources:
-    """The work sources a document's apply meets, as :class:`_Repositories` holds the repositories: every stored one by
-    current slug (retired included); the one that left each slug the document declares or a project lists that none
-    holds; and the id each declared slug takes."""
+    """The work sources a document's apply meets, as :class:`_Repositories` holds the repositories: every stored one
+    its applier may name, by current slug (retired included); the one that left each slug the document declares or a
+    project lists that none holds; and the id each declared slug takes."""
 
     stored: dict[str, ConfiguredWorkSource]
     former: dict[str, ConfiguredWorkSource]
@@ -237,11 +238,8 @@ class ConfigApplication:
         self,
         *,
         authoring: ConfigAuthoring,
-        repositories: IReadRepositoryRecordRepository,
-        work_sources: IReadWorkSourceRepository,
         forges: IReadForgeRepository,
         credentials: IReadCredentialRepository,
-        projects: IReadProjectRepository,
         links: IReadProjectLinks,
         positions: IReadProjectPositions,
         scopes: IReadScopeRepository,
@@ -258,11 +256,8 @@ class ConfigApplication:
         clock: IClock,
     ) -> None:
         self._authoring = authoring
-        self._repositories = repositories
-        self._work_sources = work_sources
         self._forges = forges
         self._credentials = credentials
-        self._projects = projects
         self._links = links
         self._positions = positions
         self._scopes = scopes
@@ -278,15 +273,38 @@ class ConfigApplication:
         self._pick = pick
         self._clock = clock
 
-    def apply(self, entries: DocumentEntries, *, actor: str, dry_run: bool, may_admit: bool) -> ApplyResult:
-        """Apply ``entries`` as ``actor`` through the apply door. :class:`ApplyEntryRefused` names the entry that
-        refused, and the store is left as it was; a planned write leaving a cadence admitting work raises
-        :class:`~winter_fleet.hub.domain.cadence.model.CadenceAdmissionRefused` unless ``may_admit``."""
+    def apply(self, entries: DocumentEntries, *, applier: Applier, dry_run: bool) -> ApplyResult:
+        """Apply ``entries`` as ``applier`` through the apply door. :class:`ApplyVerbsNeeded` lists every verb they
+        lack for what the document would change; :class:`ApplyEntryRefused` names the entry that refused. Either leaves
+        the store as it was.
+
+        A name hidden from ``applier`` answers as one nothing holds. The entries they may neither read nor change are
+        refused without looking up a name in them: the rest is still planned, to list the verbs it lacks too, and
+        whatever refuses it goes unsaid."""
+        repositories = self._held_repositories(entries, applier)
+        sources = self._held_work_sources(entries, applier)
+        withheld = withhold(entries, applier)
+        try:
+            return self._apply(withheld.entries, repositories, sources, applier, withheld.needed, dry_run=dry_run)
+        except ApplyEntryRefused:
+            if withheld.needed:
+                raise ApplyVerbsNeeded(withheld.needed) from None
+            raise
+
+    def _apply(
+        self,
+        entries: DocumentEntries,
+        repositories: _Repositories,
+        sources: _WorkSources,
+        applier: Applier,
+        needed: tuple[NeededVerb, ...],
+        *,
+        dry_run: bool,
+    ) -> ApplyResult:
+        """Plan ``entries``, refuse the verbs ``applier`` lacks for them beside those already ``needed``, and commit."""
         apply_id = None if dry_run else Id.mint(IdPrefix.CONFIG_APPLY, self._clock).value
-        ctx = ChangeContext(actor=actor, door=Door.APPLY, apply_id=apply_id)
-        repositories = self._held_repositories(entries)
-        sources = self._held_work_sources(entries)
-        projects = self._plan_projects(entries, ctx, repositories, sources)
+        ctx = ChangeContext(actor=applier.user_id, door=Door.APPLY, apply_id=apply_id)
+        projects = self._plan_projects(entries, ctx, repositories, sources, applier)
         held_forges = {f.slug: f for f in self._forges.list_all(include_retired=True)}
         declared_forges, lookup, former_forges = self._held_forges(entries, held_forges, ctx)
         urgency_plan = self._plan_urgencies(entries, ctx)
@@ -294,7 +312,7 @@ class ConfigApplication:
         held_credentials = _HeldCredentials(self._credentials)
         credentials = self._held_credentials(entries, held_credentials, lookup, ctx)
         declaration = self._declaration(entries, projects, repositories, sources, lookup, credentials.planned, names)
-        cadences, held_cadences = self._cadence_declarations(entries, projects, names, may_admit=may_admit)
+        cadences, held_cadences = self._cadence_declarations(entries, projects, names)
         declaration = replace(
             declaration,
             declared_forges=declared_forges,
@@ -315,7 +333,13 @@ class ConfigApplication:
             reference_guards=guards,
             reference_locks=tuple(sorted({urgency_lock(UrgencyId(guard.urgency_id)) for guard in guards})),
         )
-        applied = self._authoring.apply(declaration, stored, ctx, dry_run=dry_run)
+
+        def judge(plan: ApplyPlan) -> None:
+            lacking = (*needed, *verbs_lacking(plan, entries, applier, projects.projects))
+            if lacking:
+                raise ApplyVerbsNeeded(lacking)
+
+        applied = self._authoring.apply(declaration, stored, ctx, judge=judge, dry_run=dry_run)
         return ApplyResult(apply_id, applied.outcomes, applied.committed)
 
     def _held_forges(
@@ -437,8 +461,8 @@ class ConfigApplication:
             record = record if edited is None else edited[0]
         return CredentialDeclaration(draft, entry.edit, credential_id), record
 
-    def _held_repositories(self, entries: DocumentEntries) -> _Repositories:
-        stored = {r.slug: r for r in self._repositories.list_all(include_retired=True)}
+    def _held_repositories(self, entries: DocumentEntries, applier: Applier) -> _Repositories:
+        stored = {r.slug: r for r in applier.repositories.list_all(include_retired=True)}
         named = {entry.slug for entry in entries.repositories} | {
             reference
             for entry in entries.projects
@@ -451,7 +475,7 @@ class ConfigApplication:
         former: dict[str, ConfiguredRepository] = {}
         for value in sorted(named - stored.keys()):
             slug = RepositorySlug.of(value)
-            left = self._repositories.get_by_former_slug(slug) if slug is not None else None
+            left = applier.repositories.get_by_former_slug(slug) if slug is not None else None
             if left is not None:
                 former[value] = left
         ids = {
@@ -462,15 +486,15 @@ class ConfigApplication:
         }
         return _Repositories(stored, former, ids)
 
-    def _held_work_sources(self, entries: DocumentEntries) -> _WorkSources:
-        stored = {r.slug: r for r in self._work_sources.list_all(include_retired=True)}
+    def _held_work_sources(self, entries: DocumentEntries, applier: Applier) -> _WorkSources:
+        stored = {r.slug: r for r in applier.work_sources.list_all(include_retired=True)}
         named = {entry.slug for entry in entries.work_sources} | {
             reference for entry in entries.projects for reference in entry.sources or ()
         }
         former: dict[str, ConfiguredWorkSource] = {}
         for value in sorted(named - stored.keys()):
             slug = WorkSourceSlug.of(value)
-            left = self._work_sources.get_by_former_slug(slug) if slug is not None else None
+            left = applier.work_sources.get_by_former_slug(slug) if slug is not None else None
             if left is not None:
                 former[value] = left
         ids = {
@@ -487,9 +511,11 @@ class ConfigApplication:
         ctx: ChangeContext,
         held_repositories: _Repositories,
         held_sources: _WorkSources,
+        applier: Applier,
     ) -> ProjectsPlan:
-        """The planned ``projects`` section, from what the store holds for the projects and links the entries name."""
-        projects = self._projects.list_all()
+        """The planned ``projects`` section, from what the store holds for the projects and links the entries
+        name. A project ``applier`` does not reach is planned as a creation, as a name nobody uses is."""
+        projects = applier.projects.list_all()
         current = {project.slug: project for project in projects}
         named = {entry.slug for entry in entries.projects} | {
             entry.project
@@ -499,7 +525,7 @@ class ConfigApplication:
         former: dict[str, Project] = {}
         for value in sorted(named - current.keys()):
             slug = ProjectSlug.of(value)
-            left = self._projects.get_by_former_slug(slug) if slug is not None else None
+            left = applier.projects.get_by_former_slug(slug) if slug is not None else None
             if left is not None:
                 former[value] = left
         links = self._links
@@ -723,10 +749,10 @@ class ConfigApplication:
         )
 
     def _cadence_declarations(
-        self, entries: DocumentEntries, projects: ProjectsPlan, names: _UrgencyNames, *, may_admit: bool
+        self, entries: DocumentEntries, projects: ProjectsPlan, names: _UrgencyNames
     ) -> tuple[tuple[CadenceDeclaration, ...], dict[tuple[str, str], Cadence]]:
-        """Each cadence entry within the project it names, its chores' urgencies resolved, beside the revision of the
-        stored cadence it names, and those stored cadences by key — one read per project the entries name."""
+        """Each cadence entry within the project it names, its chores' urgencies resolved, and the stored cadences of
+        those projects by key — one read per project the entries name."""
         keyed = [
             (projects.project_of(CADENCES_SECTION, index, entry.project).project_id, _resolved(index, entry, names))
             for index, entry in enumerate(entries.cadences)
@@ -735,14 +761,7 @@ class ConfigApplication:
         for project_id in sorted({project_id for project_id, _ in keyed}):
             held.update({(project_id, c.slug): c for c in self._cadences.list_all(project_id)})
         declarations = tuple(
-            CadenceDeclaration(
-                shape=entry.shape,
-                edit=entry.edit,
-                project_id=project_id,
-                may_admit=may_admit,
-                stored_revision=stored.revision if (stored := held.get((project_id, entry.shape.slug or ""))) else None,
-            )
-            for project_id, entry in keyed
+            CadenceDeclaration(shape=entry.shape, edit=entry.edit, project_id=project_id) for project_id, entry in keyed
         )
         return declarations, held
 

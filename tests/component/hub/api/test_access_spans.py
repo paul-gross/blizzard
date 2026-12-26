@@ -258,15 +258,34 @@ def _promoting_cadence(world: World) -> Send:
 
 
 def _promoting_cadence_applied(world: World) -> Send:
-    editor = seed_member_with(world.hub, "editor", {None: seed_role(world.hub, [Permission.CONFIG_EDIT])})
+    editor = seed_member_with(
+        world.hub, "editor", {None: seed_role(world.hub, [Permission.FLEET_VIEW, Permission.CADENCE_EDIT])}
+    )
     cadence = {"slug": "nightly", "name": "nightly", "project": "default", "spacing": "1d", **_PROMOTING}
     body = {"version": 3, "cadences": [cadence]}
     return lambda: world.hub.client.post("/api/config/apply", json=body, headers=editor)
 
 
+def _hidden_name_applied(world: World, project: dict[str, object], **sections: object) -> Send:
+    viewer = seed_member_with(world.hub, "viewer", {world.alpha: seed_role(world.hub, [Permission.FLEET_VIEW])})
+    body = {"version": 3, "projects": [{"slug": "default", **project}], **sections}
+    return lambda: world.hub.client.post("/api/config/apply", json=body, headers=viewer)
+
+
+def _hidden_source_applied(world: World) -> Send:
+    return _hidden_name_applied(world, {"sources": ["b"]})
+
+
+def _hidden_project_applied(world: World) -> Send:
+    scope = {"slug": "docs", "description": "Docs", "project": world.beta}
+    return _hidden_name_applied(world, {}, scopes=[scope])
+
+
 @pytest.mark.parametrize(
     ("arrange", "status", "verb"),
     [
+        (_hidden_source_applied, 422, Permission.FLEET_VIEW),
+        (_hidden_project_applied, 422, Permission.FLEET_VIEW),
         (_hidden_prerequisite, 404, Permission.FLEET_VIEW),
         (_hidden_wait_released, 409, Permission.CHUNK_CONTROL),
         (_hidden_batch_member, 404, Permission.CHUNK_CONTROL),

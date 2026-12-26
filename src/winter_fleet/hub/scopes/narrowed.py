@@ -33,8 +33,14 @@ from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     IReadRepositoryRecordRepository,
     RepositoryId,
+    RepositorySlug,
 )
-from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository, WorkSourceId
+from winter_fleet.hub.domain.config.work_sources import (
+    ConfiguredWorkSource,
+    IReadWorkSourceRepository,
+    WorkSourceId,
+    WorkSourceSlug,
+)
 from winter_fleet.hub.domain.graph.model import (
     Graph,
     GraphSummary,
@@ -113,6 +119,9 @@ class NarrowedProjectReads:
     def get_by_slug(self, slug: ProjectSlug) -> Project | None:
         return self._projects.get_by_slug(slug)
 
+    def get_by_former_slug(self, slug: ProjectSlug) -> Project | None:
+        return self._projects.get_by_former_slug(slug)
+
     def resolve(self, value: str) -> Project | None:
         return self._projects.resolve(value)
 
@@ -163,6 +172,9 @@ class NarrowedRepositoryReads:
     def list_all(self, *, include_retired: bool) -> list[ConfiguredRepository]:
         return self._repositories.list_all(include_retired=include_retired)
 
+    def get_by_former_slug(self, slug: RepositorySlug) -> ConfiguredRepository | None:
+        return self._repositories.get_by_former_slug(slug)
+
     def resolve(self, value: str) -> ConfiguredRepository | None:
         return self._repositories.resolve(value)
 
@@ -185,6 +197,9 @@ class NarrowedWorkSourceReads:
 
     def list_all(self, *, include_retired: bool) -> list[ConfiguredWorkSource]:
         return self._work_sources.list_all(include_retired=include_retired)
+
+    def get_by_former_slug(self, slug: WorkSourceSlug) -> ConfiguredWorkSource | None:
+        return self._work_sources.get_by_former_slug(slug)
 
     def resolve(self, value: str) -> ConfiguredWorkSource | None:
         return self._work_sources.resolve(value)

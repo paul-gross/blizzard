@@ -857,7 +857,10 @@ export const getWorkItemsApiChunksChunkIdWorkItemsGet = <ThrowOnError extends bo
  * Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any
  * other version, a missing one included.
  *
- * A dry run rolls the transaction back; a refusal leaves the store unchanged.
+ * Each change needs the verb and area it would need on its own: 403 `apply-verbs-needed` lists every one the caller
+ * lacks, and a record the document leaves unchanged needs none. A project, repository or work source hidden from the
+ * caller answers as one that does not exist. A dry run rolls the transaction back; a refusal leaves the store
+ * unchanged.
  * See the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).
  */
 export const applyConfigApiConfigApplyPost = <ThrowOnError extends boolean = false>(options: Options<ApplyConfigApiConfigApplyPostData, ThrowOnError>): RequestResult<ApplyConfigApiConfigApplyPostResponses, ApplyConfigApiConfigApplyPostErrors, ThrowOnError> => (options.client ?? client).post<ApplyConfigApiConfigApplyPostResponses, ApplyConfigApiConfigApplyPostErrors, ThrowOnError>({

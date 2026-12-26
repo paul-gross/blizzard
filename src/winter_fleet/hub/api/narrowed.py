@@ -11,11 +11,22 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends
 
 from winter_fleet.auth_core import Permission
-from winter_fleet.hub.api.access import RequestAccess
+from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.auth.reach import TENANT
 from winter_fleet.hub.auth.reach import AllProjects as HeldEverywhere
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener, NarrowedReads
 from winter_fleet.hub.tenancy import AllProjects
+
+
+def reads_of(
+    held: HeldEverywhere | frozenset[ProjectId], access: Access, opener: INarrowedReadsOpener
+) -> NarrowedReads:
+    """The reads of the projects ``held``."""
+    return opener.open(
+        AllProjects() if isinstance(held, HeldEverywhere) else frozenset(held),
+        tenant_view=access.allows(Permission.FLEET_VIEW, TENANT),
+    )
 
 
 def narrowed(verb: Permission) -> Callable[..., NarrowedReads]:
@@ -24,11 +35,7 @@ def narrowed(verb: Permission) -> Callable[..., NarrowedReads]:
 
     @inject_sync
     def _narrowed(access: RequestAccess, opener: FromDishka[INarrowedReadsOpener]) -> NarrowedReads:
-        held = access.where(verb)
-        return opener.open(
-            AllProjects() if isinstance(held, HeldEverywhere) else frozenset(held),
-            tenant_view=access.allows(Permission.FLEET_VIEW, TENANT),
-        )
+        return reads_of(access.where(verb), access, opener)
 
     setattr(_narrowed, "__narrows__", verb)  # noqa: B010 — a function carries no declared attribute to assign
     return _narrowed

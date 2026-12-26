@@ -1212,6 +1212,79 @@
         "title": "ApplyResponse",
         "type": "object"
       },
+      "ApplyVerbNeeded": {
+        "description": "A verb the caller lacks for one entry of the document they applied.",
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "verb": {
+            "title": "Verb",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "key",
+          "verb",
+          "area"
+        ],
+        "title": "ApplyVerbNeeded",
+        "type": "object"
+      },
+      "ApplyVerbsNeededProblem": {
+        "additionalProperties": true,
+        "description": "The caller lacks a verb some change of the document needs. ``needed`` lists every one missing, and nothing was\nwritten. ``detail`` names each verb and area once.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "needed": {
+            "items": {
+              "$ref": "#/components/schemas/ApplyVerbNeeded"
+            },
+            "title": "Needed",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:apply-verbs-needed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance",
+          "status",
+          "needed"
+        ],
+        "title": "ApplyVerbsNeededProblem",
+        "type": "object"
+      },
       "AreaRef": {
         "description": "Where a grant counts: the whole tenant (``kind`` ``tenant``), or one project of it, named by ``project_id``.",
         "properties": {
@@ -46531,7 +46604,7 @@
     },
     "/api/config/apply": {
       "post": {
-        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any\nother version, a missing one included.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).",
+        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any\nother version, a missing one included.\n\nEach change needs the verb and area it would need on its own: 403 `apply-verbs-needed` lists every one the caller\nlacks, and a record the document leaves unchanged needs none. A project, repository or work source hidden from the\ncaller answers as one that does not exist. A dry run rolls the transaction back; a refusal leaves the store\nunchanged.\nSee the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).",
         "operationId": "apply_config_api_config_apply_post",
         "parameters": [
           {
@@ -46621,7 +46694,14 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PermissionRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApplyVerbsNeededProblem"
+                    }
+                  ]
                 }
               }
             },
