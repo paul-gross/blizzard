@@ -154,6 +154,8 @@ class GraphNodeView(WireModel):
     ci_reruns: int | None = None
     # Nudges per attempt for unmet ``produces:``; ``None`` where the graph authored none.
     nudges: int | None = None
+    # Whether the graph marks the node as one whose agent acts on the hub, whatever the flag that gives it access.
+    acts_on_hub: bool = False
     #: The mark shown for the node; ``None`` where the graph authored none.
     mark: MarkView | None = None
 

@@ -212,6 +212,8 @@ graph_nodes = Table(
     # The mark: an emoji, or the digest of an icon ``mark_icons`` holds for the tenant; both null when unmarked.
     Column("emoji", String, nullable=True),
     Column("icon_digest", String, nullable=True),
+    # Whether the node's agent acts on the hub.
+    Column("acts_on_hub", Boolean, nullable=False, server_default=false()),
     info={"reach": "shared"},
 )
 Index("ix_graph_nodes_tenant_emoji", graph_nodes.c.tenant_id, graph_nodes.c.emoji)

@@ -215,6 +215,15 @@ class Parser:
         except ValueError as exc:
             raise GraphParseError(f"{self.where}: `{key}` must be a whole number, got {value!r}") from exc
 
+    def flag(self, key: str) -> bool:
+        """One true-or-false value, false when absent; any other type is refused rather than read by its truthiness."""
+        value = self.body.get(key)
+        if value is None:
+            return False
+        if not isinstance(value, bool):
+            raise GraphParseError(f"{self.where}: `{key}` must be true or false, got {value!r}")
+        return value
+
     def items(self, key: str) -> list[object]:
         value = self.body.get(key)
         if value is None:
@@ -432,6 +441,15 @@ class NodeDoc(NodeShape):
     forbidden_shell_fields: tuple[str, ...] = ()
     # The ``emoji:`` or ``icon:`` the node declares.
     mark: AuthoredMark = NO_AUTHORED_MARK
+    # Whether the node's agent acts on the hub, rather than only on its chunk's work.
+    acts_on_hub: bool = False
+
+    def is_gate(self) -> bool:
+        return self.judgement is not None and self.judgement.by is JudgedBy.HUMAN
+
+    def runs_agent(self) -> bool:
+        """Whether the node launches an agent, and so has a session another node could resume."""
+        return self.executor is Executor.RUNNER and self.mode != "shell" and not self.is_gate()
 
     def outputs(self) -> list[ProducesSpec]:
         return [ProducesSpec("check-report")] if self.mode == "shell" else list(self.produces)
@@ -472,6 +490,7 @@ class NodeDoc(NodeShape):
             "requires_checks",
             "time_limit_seconds",
             "nudges",
+            "acts_on_hub",
         )
         fields = [key for key in forbidden if key in body.body]
         judgement = body.get("judgement")
@@ -552,6 +571,7 @@ class NodeDoc(NodeShape):
             time_limit_seconds=body.number("time_limit_seconds"),
             retired_keys=tuple(sorted(key for key in RETIRED_NODE_KEYS if key in body.body)),
             mark=AuthoredMark.of(body.body.get("emoji"), body.body.get("icon")),
+            acts_on_hub=body.flag("acts_on_hub"),
         )
 
     @staticmethod
@@ -849,6 +869,8 @@ class Node(NodeShape):
     time_limit_seconds: int | None = None
     mode: RunnerMode | None = None
     mark: Mark | None = None
+    # See ``NodeDoc.acts_on_hub``.
+    acts_on_hub: bool = False
 
     def __post_init__(self) -> None:
         if self.executor is Executor.RUNNER and self.mode is None:

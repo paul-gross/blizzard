@@ -15,6 +15,7 @@ import pytest
 import sqlalchemy as sa
 import structlog
 
+from tests.support.config_inputs import HUB_FLAGS
 from tests.support.scaffolding import (
     TEST_HUB_ACTIONS,
     HubHarness,
@@ -260,7 +261,7 @@ def test_an_unknown_admin_creates_nothing_though_the_graphs_were_already_minted(
 
 
 def test_a_creation_interrupted_after_its_mints_leaves_no_partial_tenant(hub: HubHarness) -> None:
-    mint = packaged_minter(hub.clock, YAML_CODEC, TEST_HUB_ACTIONS.catalogue, PACKAGED)
+    mint = packaged_minter(hub.clock, YAML_CODEC, TEST_HUB_ACTIONS.catalogue, PACKAGED, HUB_FLAGS)
     minted: list[int] = []
 
     def mint_then_fail(graphs: IWriteGraphRepository, icons: IWriteMarkIcons) -> None:

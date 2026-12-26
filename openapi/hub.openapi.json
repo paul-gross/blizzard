@@ -15926,6 +15926,11 @@
             ],
             "title": "Action Timeout Seconds"
           },
+          "acts_on_hub": {
+            "default": false,
+            "title": "Acts On Hub",
+            "type": "boolean"
+          },
           "bounce_cap": {
             "anyOf": [
               {
@@ -16199,6 +16204,7 @@
           "action_timeout_seconds",
           "ci_reruns",
           "nudges",
+          "acts_on_hub",
           "mark"
         ],
         "title": "GraphNodeView",
@@ -20771,6 +20777,11 @@
       "NodeConfig": {
         "description": "The node's invariant identity for this step.",
         "properties": {
+          "acts_on_hub": {
+            "default": false,
+            "title": "Acts On Hub",
+            "type": "boolean"
+          },
           "checks": {
             "default": [],
             "items": {
@@ -20974,6 +20985,7 @@
           "produces",
           "retries_max",
           "nudges",
+          "acts_on_hub",
           "choices"
         ],
         "title": "NodeConfig",

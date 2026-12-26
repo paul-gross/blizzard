@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.flags import Flags
 from winter_fleet.foundation.ids import Id, IdPrefix
 from winter_fleet.foundation.node_steps import JudgedBy
 from winter_fleet.foundation.roles import domain_model
@@ -29,7 +30,7 @@ from winter_fleet.hub.domain.graph.model import (
     NodeDoc,
     graph_name_lock,
 )
-from winter_fleet.hub.domain.graph.validation import Validator, cross_graph_warnings
+from winter_fleet.hub.domain.graph.validation import Validator, acts_on_hub_warnings, cross_graph_warnings
 from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction, Transaction
 
@@ -187,6 +188,7 @@ class Reification:
             checks_timeout=nd.checks_timeout,
             time_limit_seconds=nd.time_limit_seconds,
             mark=nd.mark.stored(),
+            acts_on_hub=nd.acts_on_hub,
         )
 
     def _edges(self, index: int, nd: NodeDoc) -> list[Edge]:
@@ -250,11 +252,13 @@ class GraphMintService:
         clock: IClock,
         catalogue: HubActionCatalogue,
         transactions: IHubTransactions,
+        flags: Flags,
     ) -> None:
         self._graphs = graphs
         self._icons = icons
         self._clock = clock
         self._catalogue = catalogue
+        self._flags = flags
         self._transactions = transactions
 
     @property
@@ -282,7 +286,11 @@ class GraphMintService:
         result = Validator.of(doc, self._catalogue).require_valid()
         graph = Reification.of(doc, self._clock).graph
         enabled = self._graphs.enabled_names(graph.cross_graph_targets())
-        return graph, [*result.warnings, *cross_graph_warnings(graph, enabled_names=enabled)]
+        return graph, [
+            *result.warnings,
+            *acts_on_hub_warnings(doc, agent_access=self._flags.on("agent-access")),
+            *cross_graph_warnings(graph, enabled_names=enabled),
+        ]
 
     def reconcile(
         self,
