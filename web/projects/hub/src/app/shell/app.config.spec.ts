@@ -15,7 +15,7 @@ describe('hub appConfig', () => {
     stub = stubHubClient({
       'GET /api/me': () => OPERATOR_ME_RESPONSE,
       'GET /api/flags': () => flagsResponse(),
-      'GET /api/marks/graphs': () => ({ graphs: [{ graph_id: 'gr_1', mark: { emoji: '📦', icon_digest: null } }], nodes: [] }),
+      'GET /api/marks/graphs': () => ({ graphs: [{ graph_id: 'gr_1', mark: { emoji: '📦', icon_digest: null } }], nodes: [], ends: [] }),
       'GET /api/runners': () => ({ runners: [] }),
       'GET /api/hosts': () => ({ hosts: [] }),
     });

@@ -9,8 +9,8 @@ export interface HeldMarks extends GraphMarks {
 }
 
 /** The digest of each distinct image among the marks. */
-export function markIconDigests({ graphs, nodes, runners, hosts }: HeldMarks): readonly string[] {
-  return [...new Set([...graphs, ...nodes, ...runners, ...hosts].flatMap(({ mark }) => (mark.iconDigest === null ? [] : [mark.iconDigest])))];
+export function markIconDigests({ graphs, done, stopped, nodes, runners, hosts }: HeldMarks): readonly string[] {
+  return [...new Set([...graphs, ...done, ...stopped, ...nodes, ...runners, ...hosts].flatMap(({ mark }) => (mark.iconDigest === null ? [] : [mark.iconDigest])))];
 }
 
 /** The marks ready to draw, by owner. An image not read yet has no URL, so its owner shows its name. */
@@ -22,6 +22,8 @@ export function fleetMarks(held: HeldMarks, iconUrls: Readonly<Record<string, st
   const byId = (owners: readonly MarkedOwner[]) => new Map(owners.map(({ id, mark }) => [id, drawn(mark)]));
   return {
     graph: byId(held.graphs),
+    done: byId(held.done),
+    stopped: byId(held.stopped),
     node: byId(held.nodes),
     runner: byId(held.runners),
     host: byId(held.hosts),

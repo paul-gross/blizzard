@@ -58,6 +58,7 @@ class TargetGraphRetired(Exception):
 
 # The reserved terminal a choice may point at instead of a node name.
 RESERVED_TERMINAL = "done"
+GRAPH_ENDS = (RESERVED_TERMINAL, "stopped")
 
 # The reserved escalation a choice may point at: taking it parks the chunk `needs_human`
 # with an escalation instead of recording a transition.
@@ -686,6 +687,8 @@ class GraphDoc:
     # The ``emoji:`` or ``icon:`` the graph declares.
     mark: AuthoredMark = NO_AUTHORED_MARK
 
+    ends: dict[str, AuthoredMark] = field(default_factory=dict[str, AuthoredMark])
+
     @classmethod
     def of(cls, raw: dict[str, object]) -> GraphDoc:
         """Parse a plain ``dict`` (a decoded config document) into a whole doc."""
@@ -705,7 +708,23 @@ class GraphDoc:
             sessions=cls._sessions(raw.get("sessions")),
             artifacts=cls._artifacts(raw.get("artifacts")),
             mark=AuthoredMark.of(raw.get("emoji"), raw.get("icon")),
+            ends=cls._ends(raw.get("ends", {})),
         )
+
+    @staticmethod
+    def _ends(raw: object) -> dict[str, AuthoredMark]:
+        if not _is_mapping(raw):
+            raise GraphParseError("`ends` must be a map of end name -> mark")
+        ends: dict[str, AuthoredMark] = {}
+        for name, body in raw.items():
+            if name not in GRAPH_ENDS:
+                mark = AuthoredMark(refusal="unknown end; expected `done` or `stopped`")
+            elif not _is_mapping(body) or set(body) - {"emoji", "icon"}:
+                mark = AuthoredMark(refusal="expected a map with `emoji` or `icon`")
+            else:
+                mark = AuthoredMark.of(body.get("emoji"), body.get("icon"))
+            ends[str(name)] = mark
+        return ends
 
     @staticmethod
     def _sessions(raw: object) -> dict[str, SessionDecl]:
@@ -737,9 +756,12 @@ class GraphDoc:
     def _canonical(self) -> GraphDoc:
         return replace(self, nodes=[node.canonical() for node in self.nodes])
 
+    def end_marks(self) -> dict[str, Mark]:
+        return {name: mark for name, authored in self.ends.items() if (mark := authored.stored()) is not None}
+
     def icons(self) -> list[Icon]:
-        """Every icon the graph and its nodes declare."""
-        marks = [self.mark, *(node.mark for node in self.nodes)]
+        """Every icon the graph, its nodes and its ends declare."""
+        marks = [self.mark, *self.ends.values(), *(node.mark for node in self.nodes)]
         return [mark.icon for mark in marks if mark.icon is not None]
 
     def node(self, name: str) -> NodeDoc | None:
@@ -865,6 +887,7 @@ class Graph:
     # The graph-scoped `artifacts:` declarations, in authored order.
     artifacts: list[GraphArtifact] = field(default_factory=list[GraphArtifact])
     mark: Mark | None = None
+    ends: dict[str, Mark] = field(default_factory=dict[str, Mark])
 
     @property
     def declares_git_commit(self) -> bool:  # ast-grep-ignore: bzh:property-delegates
@@ -1042,15 +1065,17 @@ class GraphSummary:
     entry_node_id: str
     created_at: datetime
     mark: Mark | None = None
+    ends: dict[str, Mark] = field(default_factory=dict[str, Mark])
 
 
 @domain_model
 @dataclass(frozen=True)
 class MarkedGraphs:
-    """The tenant's marked graphs by ``graph_id``, and marked nodes by ``node_id``; an unmarked one is absent."""
+    """Marked graphs and nodes by id, and marked ends by graph id and end name."""
 
     graphs: Mapping[str, Mark]
     nodes: Mapping[str, Mark]
+    ends: Mapping[tuple[str, str], Mark]
 
 
 # --- Mint selection (which mint of a name a chunk sees) ---------------------
@@ -1076,6 +1101,7 @@ class Mint:
                 entry_node_id=graph.entry_node_id,
                 created_at=graph.created_at,
                 mark=graph.mark,
+                ends=graph.ends,
             )
         )
 
@@ -1203,10 +1229,10 @@ class IReadNodeExecutors(Protocol):
 
 
 class IReadGraphMarks(Protocol):
-    """The marks read: which graphs and nodes carry one, across every mint of the tenant."""
+    """The marks read: which graphs, nodes and ends carry one, across every mint of the tenant."""
 
     def marked(self) -> MarkedGraphs:
-        """Every marked graph and node, retired and superseded mints included, reading only marked rows."""
+        """Every marked graph, node and end, retired and superseded mints included, reading only marked rows."""
         ...
 
 

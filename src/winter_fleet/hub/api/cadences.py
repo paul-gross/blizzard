@@ -254,9 +254,12 @@ def _may_admit(access: Access, project_id: str) -> bool:
     return access.allows(Permission.CHUNK_CONTROL, ProjectArea(ProjectId(project_id)))
 
 
-def admission_refused(exc: CadenceAdmissionRefused) -> HTTPException:
+def admission_refused(exc: CadenceAdmissionRefused, access: Access) -> HTTPException:
     """403 for a write leaving a cadence promoting its runs, by a caller who may not admit work."""
-    return ProblemHTTPException(partial(problems_garden.cadence_admission_refused_problem, str(exc)))
+    return access.refusing(
+        ProblemHTTPException(partial(problems_garden.cadence_admission_refused_problem, str(exc))),
+        Permission.CHUNK_CONTROL,
+    )
 
 
 def _cadence_or_404(cadence_id: str, cadences: IReadCadenceRepository) -> Cadence:
@@ -289,7 +292,7 @@ def _create(
     except CadenceSlugTakenError as exc:
         raise ProblemHTTPException(partial(problems_garden.cadence_slug_taken_problem, str(exc))) from exc
     except CadenceAdmissionRefused as exc:
-        raise admission_refused(exc) from exc
+        raise admission_refused(exc, access) from exc
     events.publish_garden_changed(
         cadence.cadence_id, kind="cadence-created", project_id=cadence.project_id, by=identity.username
     )
@@ -440,7 +443,7 @@ def edit_cadence(
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     except CadenceAdmissionRefused as exc:
-        raise admission_refused(exc) from exc
+        raise admission_refused(exc, access) from exc
     publish_written(events, cadence_id, cadence, edited, kind="cadence-edited", by=identity.username)
     return _labelled(edited, reading, projects, urgencies)
 
@@ -501,6 +504,6 @@ def enable_cadence(
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     except CadenceAdmissionRefused as exc:
-        raise admission_refused(exc) from exc
+        raise admission_refused(exc, access) from exc
     publish_written(events, cadence_id, cadence, enabled, kind="cadence-enabled", by=identity.username)
     return _labelled(enabled, reading, projects, urgencies)

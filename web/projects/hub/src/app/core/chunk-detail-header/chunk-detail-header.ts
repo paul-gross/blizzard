@@ -17,7 +17,7 @@ import { KitCloseButton, KitDotJoin, KitJoinPart, KitRef, KitSwatch } from 'flee
 import { AppLink } from 'fleet/shell';
 
 type ChunkHeaderDetail = Pick<ChunkDetailAggregate, 'chunk_id' | 'project_name' | 'work_refs' | 'pause' | 'route' | 'terminal' | 'urgency' |
-  'pausable' | 'completable' | 'current_node_name' | 'current_node_id' | 'delete_refusal' | 'neighborhood'>;
+  'pausable' | 'completable' | 'graph_id' | 'current_node_name' | 'current_node_id' | 'delete_refusal' | 'neighborhood'>;
 
 /**
  * The chunk detail dock's header — the chunk's identity (short name, work item, state,

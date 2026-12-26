@@ -737,6 +737,10 @@ export type ChunkDetail = {
      */
     open_prs: Array<PrView>;
     /**
+     * Operator Completed At
+     */
+    operator_completed_at: string | null;
+    /**
      * Pausable
      */
     pausable: boolean;
@@ -785,6 +789,10 @@ export type ChunkDetail = {
     runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
+    /**
+     * Stopped At
+     */
+    stopped_at: string | null;
     /**
      * Terminal
      */

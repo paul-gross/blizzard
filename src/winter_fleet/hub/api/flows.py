@@ -67,7 +67,7 @@ def _overview(
     )
     if not any(access.allows(Permission.FLEET_VIEW, Project(project_id)) for project_id in linking):
         if not linking:
-            raise ProblemHTTPException(not_found)
+            raise access.refusing(ProblemHTTPException(not_found), Permission.FLEET_VIEW)
         access.require(Permission.FLEET_VIEW, Project(linking[0]), not_found=not_found)
     return found
 

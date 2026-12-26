@@ -1188,6 +1188,17 @@
             "title": "Open Prs",
             "type": "array"
           },
+          "operator_completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Completed At"
+          },
           "pausable": {
             "default": false,
             "title": "Pausable",
@@ -1324,6 +1335,17 @@
               }
             ]
           },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
           "terminal": {
             "default": false,
             "title": "Terminal",
@@ -1377,6 +1399,8 @@
           "pausable",
           "status_if_paused",
           "completable",
+          "stopped_at",
+          "operator_completed_at",
           "deletable",
           "delete_refusal",
           "promotable",

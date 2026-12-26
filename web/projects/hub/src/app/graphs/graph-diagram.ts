@@ -1,3 +1,5 @@
+import { FLEET_MARKS } from 'fleet/core';
+import { KitMark } from 'fleet/kit';
 import { ChangeDetectionStrategy, Component, InjectionToken, computed, inject, input, output } from '@angular/core';
 
 import { type DiagramSelection, endpointNodeIds, incidentEdgeIds } from './graph-diagram-selection';
@@ -49,7 +51,7 @@ export const GRAPH_LAYOUT = new InjectionToken<(graph: Graph, measure: TextMeasu
 @Component({
   selector: 'app-graph-diagram',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GraphDiagramNodeShape, GraphDiagramStart, GraphDiagramMigration],
+  imports: [KitMark, GraphDiagramNodeShape, GraphDiagramStart, GraphDiagramMigration],
   templateUrl: './graph-diagram.html',
   styleUrl: './graph-diagram.css',
 })
@@ -57,6 +59,11 @@ export class GraphDiagram {
   /** The already-fetched graph to render — no re-fetch here (`bzh:generated-client`);
    * `graph-detail.ts` passes in the same `Graph` its structured table already
    * holds. */
+  private readonly marks = inject(FLEET_MARKS);
+  protected readonly doneMark = computed(() => {
+    const mark = this.marks().done.get(this.graph().graphId);
+    return mark?.emoji || mark?.iconUrl ? mark : null;
+  });
   readonly graph = input.required<Graph>();
 
   /** The current selection, fully controlled by the parent — this component never
