@@ -33,10 +33,10 @@ echo "$client"
     ("case", "reason"),
     [
         ("absent", "winter launcher unavailable"),
-        ("uninstalled", "no installed winter hub client"),
-        ("missing", "installed winter hub client unavailable"),
-        ("0.0.1", "winter hub older than runner"),
-        ("unknown", "invalid winter hub version"),
+        ("uninstalled", "native hub client is not installed"),
+        ("missing", "installed native hub client is unavailable"),
+        ("0.0.1", "native hub client is older than the runner"),
+        ("unknown", "invalid native hub client version"),
     ],
 )
 def test_declines_untrusted_client(tmp_path: Path, case: str, reason: str) -> None:

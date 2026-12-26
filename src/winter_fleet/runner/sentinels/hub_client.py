@@ -24,24 +24,24 @@ def hub_client(data_dir: Path, children: IChildProcesses, service_env: Mapping[s
         return None
     path = Path(selected.stdout.rstrip("\n"))
     if selected.exit_code != 0 or not path.is_absolute():
-        _log.warning("no installed winter hub client")
+        _log.warning("native hub client is not installed")
         return None
     try:
         client = path.resolve(strict=True)
         probe = children.run([str(client), "--version"], cwd=data_dir, env=env, timeout=_PROBE_SECONDS)
     except (OSError, ValueError):
-        _log.warning("installed winter hub client unavailable")
+        _log.warning("installed native hub client is unavailable")
         return None
     name, _, release = probe.stdout.strip().partition(" ")
     if probe.exit_code != 0 or name != "winter-hub":
-        _log.warning("winter hub version probe failed")
+        _log.warning("native hub client version probe failed")
         return None
     try:
         version = Version(release)
     except InvalidVersion:
-        _log.warning("invalid winter hub version")
+        _log.warning("invalid native hub client version")
         return None
     if version < Version(__version__):
-        _log.warning("winter hub older than runner", client=str(version), runner=__version__)
+        _log.warning("native hub client is older than the runner", client=str(version), runner=__version__)
         return None
     return client
