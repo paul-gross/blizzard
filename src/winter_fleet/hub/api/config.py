@@ -1,8 +1,9 @@
 """Configuration routes — the served document schemas, the change log, and the declarative
 document: ``POST /apply`` reconciles one, ``GET /export`` writes the current one.
 
-The reads need ``Permission.FLEET_VIEW``. An apply opens to whoever holds that anywhere, needs the verb of each change
-it would make, and always writes as ``Door.APPLY``: the door is never read from the request (``bzh:config-apply``)."""
+The reads need ``Permission.FLEET_VIEW``; the exports and the change log open to whoever holds it anywhere, and show the
+projects it counts in. An apply opens to them too, needs the verb of each change it would make, and always writes as
+``Door.APPLY``: the door is never read from the request (``bzh:config-apply``)."""
 
 from __future__ import annotations
 
@@ -27,47 +28,47 @@ from winter_fleet.hub.api.auth_session import RequestTenant, tenant_bound
 from winter_fleet.hub.api.cadences import cadence_shape, chore_scopes, chore_shapes, schedule_shape
 from winter_fleet.hub.api.forges import delays_in, delays_out
 from winter_fleet.hub.api.garden_frames import publish_applied
-from winter_fleet.hub.api.narrowed import reads_of
+from winter_fleet.hub.api.narrowed import Viewed, reads_of
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.api.project_params import PROJECT_REQUIRED, QueryProject
+from winter_fleet.hub.api.project_params import PROJECT_REQUIRED, ViewedQueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.api.user_names import user_names
 from winter_fleet.hub.auth.reach import ALL_PROJECTS, TENANT, AllProjects, Project
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.documents import ConfigDecodeError, codec_for_media_type
 from winter_fleet.hub.domain.cadence.model import Cadence, CadenceEdit, Spacing
-from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
 from winter_fleet.hub.domain.config.apply import (
     CADENCES_SECTION,
+    CREDENTIALS_SECTION,
+    FORGES_SECTION,
     PROJECTS_SECTION,
     REPOSITORIES_SECTION,
     ROUTINES_SECTION,
     SCOPES_SECTION,
+    SECRETS_SECTION,
+    SETTINGS_SECTION,
     WORK_SOURCES_SECTION,
     ApplyEntryRefused,
     EntryOutcome,
 )
-from winter_fleet.hub.domain.config.changes import ConfigChange, IReadConfigChanges, RecordKind
+from winter_fleet.hub.domain.config.changes import ConfigChange, RecordKind
 from winter_fleet.hub.domain.config.credential_naming import CredentialId
 from winter_fleet.hub.domain.config.credential_resolution import FieldMovedToCredential
-from winter_fleet.hub.domain.config.credentials import CredentialEdit, IReadCredentialRepository
+from winter_fleet.hub.domain.config.credentials import CredentialEdit
 from winter_fleet.hub.domain.config.errors import ConfigFieldError
 from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
-from winter_fleet.hub.domain.config.forges import ForgeEdit, ForgeFields, ForgeId, IReadForgeRepository
+from winter_fleet.hub.domain.config.forges import ForgeEdit, ForgeFields, ForgeId
 from winter_fleet.hub.domain.config.landing_policies import (
     DEFAULT_LANDING_POLICY,
     POLICY_CAPABILITIES,
     landing_sort_key,
 )
 from winter_fleet.hub.domain.config.repositories import (
-    IReadRepositoryRecordRepository,
     RepositoryDraft,
     RepositoryEdit,
     RepositoryId,
 )
-from winter_fleet.hub.domain.config.secrets import ISecretCatalog
 from winter_fleet.hub.domain.config.work_sources import (
-    IReadWorkSourceRepository,
     WorkSourceDraft,
     WorkSourceEdit,
     WorkSourceId,
@@ -84,8 +85,8 @@ from winter_fleet.hub.domain.config_apply.entries import (
 )
 from winter_fleet.hub.domain.config_apply.service import ConfigApplication
 from winter_fleet.hub.domain.config_apply.verbs import Applier, ApplyVerbsNeeded
-from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository, IReadRoutineScopeRepository, RoutineEdit
-from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeEdit
+from winter_fleet.hub.domain.garden.routines import RoutineEdit
+from winter_fleet.hub.domain.garden.scopes import ScopeEdit
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.operations.queue import QueuedProjects
 from winter_fleet.hub.domain.projects.declarations import (
@@ -97,7 +98,7 @@ from winter_fleet.hub.domain.projects.declarations import (
     EntryProjectRequired,
     ProjectDeclaration,
 )
-from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
+from winter_fleet.hub.domain.projects.links import RepositoryLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId
 from winter_fleet.hub.domain.urgency.declarations import (
     UrgencyDeclaration,
@@ -106,7 +107,6 @@ from winter_fleet.hub.domain.urgency.declarations import (
     urgency_color,
 )
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
-from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener, NarrowedReads
 from winter_fleet.wire.cadence import CadenceDocument, CadenceScheduleDocument, ChoreDocument
@@ -149,34 +149,12 @@ router = APIRouter(
 UNCHANGED = "unchanged"
 
 
-#: The gate of each read route; the apply route's is held anywhere.
+#: The gate of the reads that show no record, and that of the exports, the change log and the apply.
 _VIEW = Depends(gate(Permission.FLEET_VIEW))
+_VIEW_ANYWHERE = Depends(gate(Permission.FLEET_VIEW, at=anywhere))
 
 #: The largest page of the change log a caller may request.
 MAX_CHANGES_LIMIT = 200
-
-
-@dataclass(frozen=True)
-class _KeyedRecords:
-    """The tenant's slugged records a change-log row or filter is keyed by."""
-
-    repositories: IReadRepositoryRecordRepository
-    source_records: IReadWorkSourceRepository
-    forge_records: IReadForgeRepository
-    credentials: IReadCredentialRepository
-    projects: IReadProjectRepository
-
-
-@inject_sync
-def _keyed_records(
-    _tenant: RequestTenant,
-    repositories: FromDishka[IReadRepositoryRecordRepository],
-    source_records: FromDishka[IReadWorkSourceRepository],
-    forge_records: FromDishka[IReadForgeRepository],
-    credentials: FromDishka[IReadCredentialRepository],
-    projects: FromDishka[IReadProjectRepository],
-) -> _KeyedRecords:
-    return _KeyedRecords(repositories, source_records, forge_records, credentials, projects)
 
 
 @dataclass(frozen=True)
@@ -262,33 +240,11 @@ def _applying(
     )
 
 
-@dataclass(frozen=True)
-class _ExportReads:
-    """Every read a config export takes of the tenant."""
-
-    records: _KeyedRecords
-    secrets: ISecretCatalog
-    routines: IReadRoutineRepository
-    routine_scopes: IReadRoutineScopeRepository
-    cadences: IReadCadenceRepository
-    scopes: IReadScopeRepository
-    links: IReadProjectLinks
-    urgencies: UrgencyReading
-
-
-@inject_sync
-def _export_reads(
-    records: Annotated[_KeyedRecords, Depends(_keyed_records)],
-    secrets: FromDishka[ISecretCatalog],
-    routines: FromDishka[IReadRoutineRepository],
-    routine_scopes: FromDishka[IReadRoutineScopeRepository],
-    cadences: FromDishka[IReadCadenceRepository],
-    scopes: FromDishka[IReadScopeRepository],
-    links: FromDishka[IReadProjectLinks],
-    urgencies: FromDishka[UrgencyReading],
-) -> _ExportReads:
-    return _ExportReads(records, secrets, routines, routine_scopes, cadences, scopes, links, urgencies)
-
+#: The sections an export leaves empty for a caller without the tenant-wide view.
+_TENANT_SECTIONS = (FORGES_SECTION, CREDENTIALS_SECTION, SECRETS_SECTION, SETTINGS_SECTION)
+#: The document field naming them, and the code a document carrying it is refused under.
+_OMITTED = "omitted"
+PARTIAL_EXPORT = "partial_export"
 
 #: The one document version a hub applies, exports and serves schemas for.
 DOCUMENT_VERSION = 3
@@ -339,7 +295,7 @@ def _invalid(errors: list[dict[str, object]]) -> HTTPException:
 
 
 def _labels(
-    changes: list[ConfigChange], records: _KeyedRecords
+    changes: list[ConfigChange], reads: NarrowedReads
 ) -> tuple[dict[tuple[RecordKind, str], str], dict[str, str]]:
     """The current slug of each slugged record a page of changes names: one read each of the repositories, the work
     sources, the forges, the credentials and the projects it keys (``bzh:bulk-reconstitution``)."""
@@ -359,17 +315,17 @@ def _labels(
     credential_ids = list({CredentialId(c.record_key) for c in changes if c.record_kind in _CREDENTIAL_KEYED})
     project_ids = list({ProjectId(c.record_key) for c in changes if c.record_kind in _PROJECT_KEYED})
     labels: dict[tuple[RecordKind, str], str] = {}
-    for repository_id, repository in records.repositories.get_many(repository_ids).items():
+    for repository_id, repository in reads.repositories.get_many(repository_ids).items():
         labels.update({(kind, repository_id): repository.slug for kind in _REPOSITORY_KEYED})
-    for source_id, source in records.source_records.get_many(source_ids).items():
+    for source_id, source in reads.work_sources.get_many(source_ids).items():
         labels.update({(kind, source_id): source.slug for kind in _WORK_SOURCE_KEYED})
-    forges = records.forge_records.get_many(forge_ids)
+    forges = reads.forges.get_many(forge_ids)
     forge_labels = {str(forge_id): f"{forge.slug} · {forge.name}" for forge_id, forge in forges.items()}
     for forge_id, forge in forges.items():
         labels.update({(kind, str(forge_id)): forge.slug for kind in _FORGE_KEYED})
-    for credential_id, credential in records.credentials.get_many(credential_ids).items():
+    for credential_id, credential in reads.credentials.get_many(credential_ids).items():
         labels.update({(kind, str(credential_id)): credential.slug for kind in _CREDENTIAL_KEYED})
-    for project_id, project in records.projects.get_many(project_ids).items():
+    for project_id, project in reads.projects.get_many(project_ids).items():
         labels.update({(kind, project_id): project.slug for kind in _PROJECT_KEYED})
     return labels, forge_labels
 
@@ -436,61 +392,59 @@ def get_schema(kind: str, version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSIO
     return model.model_json_schema()
 
 
-@router.get("/changes", response_model=ConfigChangesPage, dependencies=[_VIEW])
+@router.get("/changes", response_model=ConfigChangesPage, dependencies=[_VIEW_ANYWHERE])
 @inject_sync
 def list_changes(
-    changes: FromDishka[IReadConfigChanges],
-    records: Annotated[_KeyedRecords, Depends(_keyed_records)],
+    reads: Viewed,
     users: FromDishka[IReadUserRepository],
     before: Annotated[int | None, Query(ge=1)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_CHANGES_LIMIT)] = 50,
     record_kind: RecordKind | None = None,
     record_key: str | None = None,
-    project: QueryProject = None,
+    project: ViewedQueryProject = None,
 ) -> ConfigChangesPage:
     """The change log newest-first, keyset-paged on `id`: pass the page's `next_before` as
     `before` for the next. Optionally narrowed to one `record_kind` and `record_key` — for a project or a repository
     the record's id or slug — and to the changes concerning one `project` (its id or slug; 422 when the tenant holds
-    no such project)."""
-    rows = changes.page(
+    no such project). A caller who views only some projects gets the changes concerning those alone."""
+    key = _key_of(record_kind, record_key, reads)
+    rows = reads.changes.page(
         before=before,
         limit=limit + 1,
         record_kind=record_kind,
-        record_key=_key_of(record_kind, record_key, records),
+        record_key=key,
         project_id=project,
     )
     page = rows[:limit]
-    labels, forge_labels = _labels(page, records)
+    labels, forge_labels = _labels(page, reads)
     names = _actor_names(page, users)
     return ConfigChangesPage(
         changes=[_view(c, labels, names, forge_labels) for c in page],
         next_before=page[-1].id if len(rows) > limit else None,
-        total=changes.count(
-            record_kind=record_kind, record_key=_key_of(record_kind, record_key, records), project_id=project
-        ),
+        total=reads.changes.count(record_kind=record_kind, record_key=key, project_id=project),
     )
 
 
-def _key_of(kind: RecordKind | None, key: str | None, records: _KeyedRecords) -> str | None:
+def _key_of(kind: RecordKind | None, key: str | None, reads: NarrowedReads) -> str | None:
     """The stored key a change-log filter names: the id of the project, repository, work source, forge or credential an
     id or slug resolves to; the value as given when it resolves to none (so the page is empty) or the kind is keyed by
     its name."""
     if key is None:
         return None
     if kind in _PROJECT_KEYED:
-        found = records.projects.resolve(key)
+        found = reads.projects.resolve(key)
         return key if found is None else found.project_id
     if kind in _REPOSITORY_KEYED:
-        repository = records.repositories.resolve(key)
+        repository = reads.repositories.resolve(key)
         return key if repository is None else repository.repository_id
     if kind in _WORK_SOURCE_KEYED:
-        source = records.source_records.resolve(key)
+        source = reads.work_sources.resolve(key)
         return key if source is None else source.work_source_id
     if kind in _FORGE_KEYED:
-        forge = records.forge_records.resolve(key)
+        forge = reads.forges.resolve(key)
         return key if forge is None else forge.forge_id
     if kind in _CREDENTIAL_KEYED:
-        credential = records.credentials.resolve(key)
+        credential = reads.credentials.resolve(key)
         return key if credential is None else credential.credential_id
     return key
 
@@ -753,6 +707,9 @@ def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3WithHist
     version = mapping.get("version")
     if version != DOCUMENT_VERSION:
         raise _version_retired(["body", "version"], version)
+    if _OMITTED in mapping:
+        msg = "an export that omits sections is a copy to read, never applied"
+        raise _invalid([{"loc": ["body", _OMITTED], "msg": msg, "type": PARTIAL_EXPORT}])
     _refuse_moved_to_credential(mapping)
     try:
         return ConfigDocumentV3WithHistory.model_validate(mapping)
@@ -845,7 +802,7 @@ def install_config_request_schemas(app: FastAPI) -> None:
     "/apply",
     response_model=ConfigApplyResponse,
     openapi_extra={"requestBody": _APPLY_BODY},
-    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+    dependencies=[_VIEW_ANYWHERE],
 )
 async def apply_config(
     request: Request,
@@ -862,9 +819,9 @@ async def apply_config(
     return await run_in_threadpool(_apply, document, access, applying, dry_run=dry_run)
 
 
-@router.get("/export/full", response_model=ConfigDocumentV3WithHistory, dependencies=[_VIEW])
+@router.get("/export/full", response_model=ConfigDocumentV3WithHistory, dependencies=[_VIEW_ANYWHERE])
 def export_config_full(
-    reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
+    reads: Viewed, version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
 ) -> ConfigDocumentV3WithHistory:
     """Every project with its standing links, every live urgency — an icon as its media type and base64 bytes — in
     order with the tenant's default, every active forge, every active, non-built-in work source and
@@ -872,37 +829,47 @@ def export_config_full(
     slug, with every field, every active secret name, and every active credential — and each retired one a work source
     or repository names, so the document applies — as a version-3 document that applies back as a no-op. Each work
     source and repository names the credential it acts with by slug. Retired records are left out, since applying one
-    would enable it. 422 `config_version_retired` for any `version` but 3."""
+    would enable it. 422 `config_version_retired` for any `version` but 3.
+
+    A caller who views only some projects gets those, what they link and the urgencies; each source and repository names
+    no forge or credential, and `omitted` names the sections left empty. Applying refuses such a document."""
     if version != DOCUMENT_VERSION:
         raise _version_retired(["query", "version"], version)
-    records = reads.records
-    retired = reads.secrets.retired_names()
-    projects = records.projects.list_all()
+    projects = reads.projects.list_all()
     slug_of: dict[str, str] = {project.project_id: project.slug for project in projects}
     live_routines = [
         r for r in sorted(reads.routines.list_all(), key=lambda r: (slug_of[r.project_id], r.slug)) if not r.retired
     ]
-    scope_links = reads.routine_scopes.list_scopes_for([r.routine_id for r in live_routines])
+    scope_links = reads.routines.scopes_of_all(live_routines)
     live_cadences = sorted(
         (c for c in reads.cadences.list_all() if not c.retired), key=lambda c: (slug_of[c.project_id], c.slug)
     )
-    sources = records.source_records.list_all(include_retired=False)
-    repositories = records.repositories.list_all(include_retired=False)
-    held_credentials = records.credentials.list_all(include_retired=True)
+    sources = reads.work_sources.list_all(include_retired=False)
+    repositories = reads.repositories.list_all(include_retired=False)
+    held_credentials = reads.credentials.list_all(include_retired=True)
     credential_slugs = {c.credential_id: c.slug for c in held_credentials}
     named_credentials = {r.fields.credential_id for r in (*sources, *repositories)}
-    forges = records.forge_records.get_many(
+    forges = reads.forges.get_many(
         list(
             {r.fields.forge_id for r in sources}
             | {r.fields.forge_id for r in repositories}
             | {c.fields.forge_id for c in held_credentials if not c.retired}
         )
     )
-    repository_slugs = {r.repository_id: r.slug for r in records.repositories.list_all(include_retired=True)}
-    source_slugs = {r.work_source_id: r.slug for r in records.source_records.list_all(include_retired=True)}
+    # Neither holds any for a caller without the tenant-wide view, whose entries then name none.
+    forge_slugs = {forge_id: forge.slug for forge_id, forge in forges.items()}
+    repository_slugs = {r.repository_id: r.slug for r in reads.repositories.list_all(include_retired=True)}
+    source_slugs = {r.work_source_id: r.slug for r in reads.work_sources.list_all(include_retired=True)}
     project_ids = [project.project_id for project in projects]
-    source_links = reads.links.sources_of_projects(project_ids)
-    repository_links = reads.links.repositories_of_projects(project_ids)
+    # A link made since the slugs were read names a record this export does not hold.
+    source_links = {
+        project_id: [link for link in links if link.work_source_id in source_slugs]
+        for project_id, links in reads.links.sources_of_projects(project_ids).items()
+    }
+    repository_links = {
+        project_id: [link for link in links if link.repository_id in repository_slugs]
+        for project_id, links in reads.links.repositories_of_projects(project_ids).items()
+    }
     live_urgencies = reads.urgencies.ordered()
     icons = reads.urgencies.icons()
     urgencies = reads.urgencies.by_id()
@@ -921,7 +888,9 @@ def export_config_full(
             for u in live_urgencies
         ],
         urgency_order=[u.slug for u in live_urgencies],
-        settings=SettingsEntry(default_urgency=urgencies[reads.urgencies.default_id()].slug),
+        settings=SettingsEntry(default_urgency=urgencies[reads.urgencies.default_id()].slug)
+        if reads.tenant_view
+        else None,
         projects=[
             ProjectDocument(
                 slug=project.slug,
@@ -939,7 +908,7 @@ def export_config_full(
             )
             for project in projects
         ],
-        secrets=[s.name for s in reads.secrets.list_all() if s.name not in retired],
+        secrets=reads.secrets.active_names(),
         scopes=[
             ScopeEntry(slug=s.slug, description=s.description, project=slug_of[s.project_id])
             for s in sorted(reads.scopes.list_all(), key=lambda s: (slug_of[s.project_id], s.slug))
@@ -973,7 +942,7 @@ def export_config_full(
                 attempt_timeout_seconds=f.fields.attempt_timeout_seconds,
                 retry_delays_seconds=delays_out(f.fields.retry_delays_seconds),
             )
-            for f in records.forge_records.list_all(include_retired=False)
+            for f in reads.forges.list_all(include_retired=False)
         ],
         credentials=[
             CredentialEntry(
@@ -993,9 +962,9 @@ def export_config_full(
                 name=r.name,
                 provider=r.fields.provider,
                 locator=r.fields.locator,
-                forge=forges[r.fields.forge_id].slug,
+                forge=forge_slugs.get(r.fields.forge_id, ""),
                 annotate=r.fields.annotate,
-                credential=credential_slugs[r.fields.credential_id],
+                credential=credential_slugs.get(r.fields.credential_id),
                 held_for_seconds=r.fields.held_for_seconds,
                 timeout_seconds=r.fields.timeout_seconds,
             )
@@ -1005,11 +974,11 @@ def export_config_full(
             RepositoryEntryV3WithHistory(
                 slug=r.slug,
                 name=r.name,
-                forge=forges[r.fields.forge_id].slug,
+                forge=forge_slugs.get(r.fields.forge_id, ""),
                 owner=r.fields.owner,
                 repo=r.fields.repo,
                 base_branch=r.fields.base_branch,
-                credential=credential_slugs[r.fields.credential_id],
+                credential=credential_slugs.get(r.fields.credential_id, ""),
                 landing_policy=r.fields.landing_policy,
                 history=r.fields.history,
                 allow_no_ci=r.fields.allow_no_ci,
@@ -1018,13 +987,12 @@ def export_config_full(
             )
             for r in repositories
         ],
+        omitted=None if reads.tenant_view else list(_TENANT_SECTIONS),
     )
 
 
-@router.get("/export", response_model=ConfigDocumentV3Export, dependencies=[_VIEW])
-def export_config(
-    reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
-) -> ConfigDocumentV3Export:
+@router.get("/export", response_model=ConfigDocumentV3Export, dependencies=[_VIEW_ANYWHERE])
+def export_config(reads: Viewed, version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION) -> ConfigDocumentV3Export:
     """Export the legacy document representation, without the settings older clients do not know: repository history
     requirements and no-CI graces, and forge call timing."""
     full = export_config_full(reads, version)

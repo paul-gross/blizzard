@@ -49,3 +49,6 @@ def narrows(dependency: Any) -> Permission | None:
 
 #: The request's reads of the projects its caller views.
 Viewed = Annotated[NarrowedReads, Depends(narrowed(Permission.FLEET_VIEW))]
+
+#: The request's reads of the projects its caller reads transcripts in.
+TranscriptsRead = Annotated[NarrowedReads, Depends(narrowed(Permission.TRANSCRIPT_READ))]

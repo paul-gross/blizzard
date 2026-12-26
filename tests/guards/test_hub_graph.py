@@ -68,12 +68,8 @@ from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.config_keys import HUB_REGISTRY
 from winter_fleet.hub.delivery.action_registry import SHIPPED_ACTIONS, HubActions
 from winter_fleet.hub.domain.cadence.sweep import TenantCadences
-from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
-from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from winter_fleet.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
 from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
-from winter_fleet.hub.domain.config.changes import IReadConfigChanges
 from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
 from winter_fleet.hub.domain.config.secrets import ISecretCatalog
 from winter_fleet.hub.domain.config_apply.service import ConfigApplication
@@ -106,7 +102,6 @@ from winter_fleet.hub.domain.runners.host_report import HostReportService
 from winter_fleet.hub.domain.runners.marks import MarkIconUploads
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.tenancy.teardown import ClosedTenantForgetting
-from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.domain.work_items.closure import CloseIntentDrainers
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.forge.budget import ForgeBudgets
@@ -317,9 +312,9 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
     assert {(each.route, each.dependency) for each in _hub_routes} >= {
         ("GET /api/findings", INarrowedReadsOpener),
         ("POST /api/findings/resolve", FindingExitService),
-        ("GET /api/config/export", UrgencyReading),
+        ("GET /api/config/export", INarrowedReadsOpener),
         ("POST /api/config/apply", ConfigApplication),
-        ("GET /api/config/changes", IReadConfigChanges),
+        ("GET /api/config/changes", INarrowedReadsOpener),
         ("GET /api/secrets", ISecretCatalog),
         ("GET /api/forges/{forge}", ForgeBudgets),
         ("POST /api/forges", ConfigAuthoring),
@@ -380,16 +375,15 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
     assert {(each.route, each.dependency) for each in _hub_routes} >= {
         ("GET /api/events/stream", EventBroker),
         ("GET /api/events/stream", IReadRunnerRegistry),
-        ("GET /api/events", IReadChunkEventsRepository),
-        ("GET /api/events", OpenEscalationReads),
+        ("GET /api/events", INarrowedReadsOpener),
         ("GET /api/activity", IClock),
-        ("GET /api/chunks/{chunk_id}/transcripts", IReadTranscriptSegments),
+        ("GET /api/chunks/{chunk_id}/transcripts", INarrowedReadsOpener),
         ("GET /api/env-timeline", EnvTimelineReading),
         ("GET /api/env-timeline/step/transcript", IReadTranscriptSegments),
-        ("GET /api/spend", IReadChunkUsageRepository),
+        ("GET /api/spend", INarrowedReadsOpener),
         ("POST /api/analytics/re-derive", EventDerivationService),
-        ("GET /api/analytics/events/ndjson", IReadAnalyticsEventQueries),
-        ("GET /api/analytics/spend/chunks/ndjson", IReadOperationalAnalytics),
+        ("GET /api/analytics/events/ndjson", INarrowedReadsOpener),
+        ("GET /api/analytics/spend/chunks/ndjson", INarrowedReadsOpener),
         ("GET /api/admin/events", IReadHubEventLog),
         ("GET /api/admin/invariants", HubInvariantCheck),
         ("GET /api/traces/status", TraceStatusReader),

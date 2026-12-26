@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from functools import partial
 
-from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends
 from pydantic import TypeAdapter
 
@@ -20,10 +19,9 @@ from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.locators import of_chunk
+from winter_fleet.hub.api.narrowed import TranscriptsRead
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.observability.transcripts import (
-    IReadTranscriptSegments,
     SegmentRecordContent,
     SegmentSummary,
     TranscriptIngestResult,
@@ -142,14 +140,11 @@ def lease_content_view(
     response_model=TranscriptSegmentIndexView,
     dependencies=[Depends(gate(Permission.TRANSCRIPT_READ, at=of_chunk))],
 )
-@inject_sync
-def list_transcript_segments(
-    chunk_id: str, records: FromDishka[IReadChunkRecordRepository], transcripts: FromDishka[IReadTranscriptSegments]
-) -> TranscriptSegmentIndexView:
+def list_transcript_segments(chunk_id: str, reads: TranscriptsRead) -> TranscriptSegmentIndexView:
     """The chunk's segment index — metadata and byte counts only, never turns."""
-    if records.get(chunk_id) is None:
+    if reads.chunks.get(chunk_id) is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
-    rows = transcripts.segments_for_chunk(chunk_id)
+    rows = reads.transcripts.segments_for_chunk(chunk_id)
     return TranscriptSegmentIndexView(chunk_id=chunk_id, segments=[_index_entry(row) for row in rows])
 
 
@@ -158,18 +153,12 @@ def list_transcript_segments(
     response_model=TranscriptSegmentContentView,
     dependencies=[Depends(gate(Permission.TRANSCRIPT_READ, at=of_chunk))],
 )
-@inject_sync
-def get_transcript_segment(
-    chunk_id: str,
-    segment_id: str,
-    records: FromDishka[IReadChunkRecordRepository],
-    transcripts: FromDishka[IReadTranscriptSegments],
-) -> TranscriptSegmentContentView:
+def get_transcript_segment(chunk_id: str, segment_id: str, reads: TranscriptsRead) -> TranscriptSegmentContentView:
     """One segment's decompressed turns, concatenated across its stored records in
     turn-range order — the lazy per-segment content read."""
-    if records.get(chunk_id) is None:
+    if reads.chunks.get(chunk_id) is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
-    stored = transcripts.records_for_segment(chunk_id, segment_id)
+    stored = reads.transcripts.records_for_segment(chunk_id, segment_id)
     if not stored:
         raise ProblemHTTPException(partial(problems_runners.transcript_segment_not_found_problem, segment_id))
     return content_view(segment_id, stored)

@@ -245,7 +245,7 @@ class RepositoryEntryV3Export(WireModel):
 
 
 class ConfigDocumentV3Export(WireModel):
-    """A legacy exported configuration, with every top-level field present."""
+    """A legacy exported configuration, with every top-level field present but ``omitted``."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -262,6 +262,9 @@ class ConfigDocumentV3Export(WireModel):
     scopes: list[ScopeEntry] = []
     routines: list[RoutineEntry] = []
     cadences: list[CadenceEntry] = []
+    #: The sections left empty for a caller who views only some projects; absent from every other export. Applying
+    #: refuses a document that carries it.
+    omitted: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class RepositoryEntryV3WithHistory(RepositoryEntryV3):
@@ -289,6 +292,9 @@ class ConfigDocumentV3WithHistory(BaseModel):
     scopes: list[ScopeEntry] = []
     routines: list[RoutineEntry] = []
     cadences: list[CadenceEntry] = []
+    #: The sections left empty for a caller who views only some projects; absent from every other export. Applying
+    #: refuses a document that carries it.
+    omitted: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ConfigApplyOutcome(WireModel):

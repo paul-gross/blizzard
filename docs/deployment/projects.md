@@ -210,6 +210,11 @@ looked up within it. The tenant-wide reads take the same filter over HTTP as `?p
 the queue and backlog, open questions and decisions, runs, spend, the analytics reads, the event feed and the event
 stream.
 
+Someone who holds `fleet:view` in some projects only gets the rows of those projects' chunks from the event feed, the
+activity feed and spend. Neither feed names a runner to them, and an event has no `detail` and an empty `message` where
+it could name a host, a forge or a credential. A row naming no chunk, and `GET /api/events?runner_id=`, need
+`fleet:view` across the tenant.
+
 ## Runners serve projects
 
 A runner is offered only the chunks of the projects it serves, and the hub rechecks the project when the runner claims

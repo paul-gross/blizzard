@@ -27,3 +27,31 @@ surface = "http-api"
 where = "POST /api/config/apply 403 application/problem+json"
 reason = "response property type changed"
 because = "The 403 gains the variant apply-verbs-needed beside permission-required, which the route's gate still answers with; both carry a string detail naming the verbs and areas needed. 0.7's consumers of the route are its two hub CLIs, and neither branches on this 403. The native one reads any problem's detail as its words (v0.7.1:projects/fleet-cli-core/src/wire.rs:65-68) and prints them for a refusal it does not know (:116-118), its own rewording being for config-document-invalid alone (v0.7.1:projects/hub-cli/src/settings/gateway.rs:120-122). The Python one passes a type outside its three document refusals (v0.7.1:src/winter_fleet/hub/cli/config.py:168-170) to a check that prints the detail (v0.7.1:src/winter_fleet/hub/cli/context.py:343-344). 0.7's runner, runner panel and board never call the route."
+
+[[allowance]]
+line = "0.6"
+surface = "http-api"
+where = "ConfigDocumentV3Export.omitted"
+reason = "property added to a forbid schema a response reaches"
+because = "The hub writes the property only for a caller who holds fleet:view in some projects and not across the tenant, and leaves the key out of every other export. A 0.6 hub answers an export only to a caller holding fleet:view across the tenant (v0.6.0:src/blizzard/hub/api/config.py:127, :756, :915), so no caller a 0.6 hub answers is sent the property, and none loses an export. 0.6's consumers of the two routes are its two hub CLIs. The native one ignores a property its schema does not name (v0.6.0:projects/fleet-cli-core/src/contract.rs:133-143, v0.6.0:projects/fleet-cli-core/src/wire.rs:471-490) and prints the raw document, omitted included (v0.6.0:projects/hub-cli/src/settings/gateway.rs:56-75). The Python one refuses an unknown property (v0.6.0:src/blizzard/wire/config.py:278, v0.6.0:src/blizzard/hub/cli/config.py:57, :204), so for the project-only member its export ends in an unreadable-answer error where a 0.6 hub ended it in a 403; the current CLI reads the document. 0.6's runner, runner panel and board never call either route."
+
+[[allowance]]
+line = "0.6"
+surface = "http-api"
+where = "ConfigDocumentV3WithHistory.omitted"
+reason = "property added to a forbid schema a response reaches"
+because = "The hub writes the property only for a caller who holds fleet:view in some projects and not across the tenant, and leaves the key out of every other export. A 0.6 hub answers an export only to a caller holding fleet:view across the tenant (v0.6.0:src/blizzard/hub/api/config.py:127, :756, :915), so no caller a 0.6 hub answers is sent the property, and none loses an export. 0.6's consumers of the two routes are its two hub CLIs. The native one ignores a property its schema does not name (v0.6.0:projects/fleet-cli-core/src/contract.rs:133-143, v0.6.0:projects/fleet-cli-core/src/wire.rs:471-490) and prints the raw document, omitted included (v0.6.0:projects/hub-cli/src/settings/gateway.rs:56-75). The Python one refuses an unknown property (v0.6.0:src/blizzard/wire/config.py:278, v0.6.0:src/blizzard/hub/cli/config.py:57, :204), so for the project-only member its export ends in an unreadable-answer error where a 0.6 hub ended it in a 403; the current CLI reads the document. 0.6's runner, runner panel and board never call either route."
+
+[[allowance]]
+line = "0.7"
+surface = "http-api"
+where = "ConfigDocumentV3Export.omitted"
+reason = "property added to a forbid schema a response reaches"
+because = "The hub writes the property only for a caller who holds fleet:view in some projects and not across the tenant, and leaves the key out of every other export. A 0.7 hub answers an export only to a caller holding fleet:view across the tenant (v0.7.1:src/winter_fleet/hub/api/config.py:131, :760, :919), so no caller a 0.7 hub answers is sent the property, and none loses an export. 0.7's consumers of the two routes are its two hub CLIs. The native one ignores a property its schema does not name (v0.7.1:projects/fleet-cli-core/src/contract.rs:133-143, v0.7.1:projects/fleet-cli-core/src/wire.rs:474-493) and prints the raw document, omitted included (v0.7.1:projects/hub-cli/src/settings/gateway.rs:56-75). The Python one refuses an unknown property (v0.7.1:src/winter_fleet/wire/config.py:278, v0.7.1:src/winter_fleet/hub/cli/config.py:58, :205), so for the project-only member its export ends in an unreadable-answer error where a 0.7 hub ended it in a 403; the current CLI reads the document. 0.7's runner, runner panel and board never call either route."
+
+[[allowance]]
+line = "0.7"
+surface = "http-api"
+where = "ConfigDocumentV3WithHistory.omitted"
+reason = "property added to a forbid schema a response reaches"
+because = "The hub writes the property only for a caller who holds fleet:view in some projects and not across the tenant, and leaves the key out of every other export. A 0.7 hub answers an export only to a caller holding fleet:view across the tenant (v0.7.1:src/winter_fleet/hub/api/config.py:131, :760, :919), so no caller a 0.7 hub answers is sent the property, and none loses an export. 0.7's consumers of the two routes are its two hub CLIs. The native one ignores a property its schema does not name (v0.7.1:projects/fleet-cli-core/src/contract.rs:133-143, v0.7.1:projects/fleet-cli-core/src/wire.rs:474-493) and prints the raw document, omitted included (v0.7.1:projects/hub-cli/src/settings/gateway.rs:56-75). The Python one refuses an unknown property (v0.7.1:src/winter_fleet/wire/config.py:278, v0.7.1:src/winter_fleet/hub/cli/config.py:58, :205), so for the project-only member its export ends in an unreadable-answer error where a 0.7 hub ended it in a 403; the current CLI reads the document. 0.7's runner, runner panel and board never call either route."

@@ -22,13 +22,13 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems, problems_runners
-from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
+from winter_fleet.hub.api.access import anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.narrowed import TranscriptsRead
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.api.project_params import QueryProject
-from winter_fleet.hub.api.work_source_params import QuerySource
-from winter_fleet.hub.auth.reach import TENANT, AllProjects, Project
+from winter_fleet.hub.api.project_params import TranscriptsQueryProject
+from winter_fleet.hub.api.work_source_params import TranscriptsQuerySource
 from winter_fleet.hub.domain.kernel.pagination import MalformedCursor
 from winter_fleet.hub.domain.observability.analytics.derivation import (
     EventDerivationService,
@@ -76,7 +76,8 @@ router = APIRouter(
     prefix="/api/analytics", tags=["analytics"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
 
-#: The gate of every read: ``transcript:read`` anywhere, narrowed by :func:`readable_project`.
+#: The gate of every read: ``transcript:read`` anywhere, each reading the projects it counts in
+#: (:data:`~winter_fleet.hub.api.narrowed.TranscriptsRead`), a stream until its last row.
 _TRANSCRIPT_READER = gate(Permission.TRANSCRIPT_READ, at=anywhere)
 
 #: Default internal page size for the NDJSON stream — never the whole result set at once.
@@ -95,24 +96,6 @@ def re_derive(request: ReDeriveRequest, derivation: FromDishka[EventDerivationSe
         raise ProblemHTTPException(partial(problems_runners.re_derive_scope_refused_problem, exc)) from exc
     outcome = derivation.re_derive(scope, limit=request.limit)
     return ReDeriveResponse(derived=outcome.derived, remaining=outcome.remaining, not_visible=outcome.not_visible)
-
-
-def readable_project(access: RequestAccess, project: QueryProject = None) -> ProjectId | None:
-    """The project ``?project=`` narrows a transcript read to, once ``transcript:read`` counts there: a caller holding
-    it across the tenant reads any project or the whole tenant; any other names a project it holds it in — one it
-    does not reach answers as a project the tenant does not hold — since a read with no project covers the tenant."""
-    verb = Permission.TRANSCRIPT_READ
-    if isinstance(access.where(verb), AllProjects):
-        return project
-    if project is None:
-        access.require(verb, TENANT)
-        return None
-    access.require(verb, Project(project), not_found=partial(problems.unknown_query_project_problem, project))
-    return project
-
-
-#: ``?project=`` as :func:`readable_project` admits it.
-ReadableProject = Annotated[ProjectId | None, Depends(readable_project)]
 
 
 # --- read-only events/counts --------------------------------------
@@ -146,17 +129,17 @@ class ScopeFilters:
     source: str | None
     since: datetime | None
     until: datetime | None
-    # The project lens: a read names one project or, with ``None``, covers the whole tenant.
+    # The project lens: a read names one project or, with ``None``, covers every one the caller reads transcripts in.
     project: ProjectId | None = None
 
     @classmethod
     def of(
         cls,
         graph_id: Annotated[str | None, Query()] = None,
-        source: QuerySource = None,
+        source: TranscriptsQuerySource = None,
         since: Annotated[datetime | None, Query()] = None,
         until: Annotated[datetime | None, Query()] = None,
-        project: ReadableProject = None,
+        project: TranscriptsQueryProject = None,
     ) -> ScopeFilters:
         return cls(graph_id, source, since, until, project)
 
@@ -192,14 +175,14 @@ class OperationalScopeFilters:
     def of(
         cls,
         graph_id: Annotated[str | None, Query()] = None,
-        source: QuerySource = None,
+        source: TranscriptsQuerySource = None,
         since: Annotated[datetime | None, Query()] = None,
         until: Annotated[datetime | None, Query()] = None,
         harness_id: Annotated[str | None, Query()] = None,
         harness_version: Annotated[str | None, Query()] = None,
         model: Annotated[str | None, Query()] = None,
         effort: Annotated[str | None, Query()] = None,
-        project: ReadableProject = None,
+        project: TranscriptsQueryProject = None,
     ) -> OperationalScopeFilters:
         return cls(ScopeFilters(graph_id, source, since, until, project), model, harness_id, harness_version, effort)
 
@@ -231,7 +214,7 @@ class EventScopeFilters:
     def of(
         cls,
         graph_id: Annotated[str | None, Query()] = None,
-        source: QuerySource = None,
+        source: TranscriptsQuerySource = None,
         since: Annotated[datetime | None, Query()] = None,
         until: Annotated[datetime | None, Query()] = None,
         extractor_version: Annotated[str | None, Query()] = None,
@@ -239,7 +222,7 @@ class EventScopeFilters:
         harness_version: Annotated[str | None, Query()] = None,
         model: Annotated[str | None, Query()] = None,
         effort: Annotated[str | None, Query()] = None,
-        project: ReadableProject = None,
+        project: TranscriptsQueryProject = None,
     ) -> EventScopeFilters:
         return cls(
             ScopeFilters(graph_id, source, since, until, project),
@@ -370,9 +353,8 @@ def counts_response(rows: list[KeyedCount]) -> AnalyticsCountsResponse:
 
 
 @router.get("/events", response_model=AnalyticsEventsResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
-@inject_sync
 def list_events(
-    queries: FromDishka[IReadAnalyticsEventQueries],
+    reads: TranscriptsRead,
     filters: Annotated[EventFilters, Depends(EventFilters.of)],
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
@@ -381,7 +363,7 @@ def list_events(
     to the current extractor version — a caller wanting an older one names it, since
     mixing versions would double-count the same occurrence."""
     try:
-        page = queries.events(filters.criteria, cursor=cursor, limit=limit)
+        page = reads.events.events(filters.criteria, cursor=cursor, limit=limit)
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
     return _events_response(page)
@@ -396,22 +378,20 @@ def list_events(
     response_model=None,
     responses={200: {"content": {"application/x-ndjson": {"schema": {"type": "string"}}}}},
 )
-@inject_sync
 def stream_events(
-    queries: FromDishka[IReadAnalyticsEventQueries],
+    reads: TranscriptsRead,
     filters: Annotated[EventFilters, Depends(EventFilters.of)],
 ) -> StreamingResponse:
     """Every event matching the same filters as the paginated events endpoint, streamed
     one JSON object per line in the same order — the bulk-export encoding. Internally
     paginated so an arbitrarily large result set never loads into memory at once, unlike
     the single-page JSON response."""
-    return StreamingResponse(ndjson_lines(queries, filters.criteria), media_type="application/x-ndjson")
+    return StreamingResponse(ndjson_lines(reads.events, filters.criteria), media_type="application/x-ndjson")
 
 
 @router.get("/counts/files", response_model=AnalyticsCountsResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
-@inject_sync
 def counts_by_file(
-    queries: FromDishka[IReadAnalyticsEventQueries],
+    reads: TranscriptsRead,
     scope: Annotated[EventScopeFilters, Depends(EventScopeFilters.of)],
     tool: Annotated[str | None, Query()] = None,
     subject_prefix: Annotated[str | None, Query()] = None,
@@ -423,7 +403,7 @@ def counts_by_file(
     into the top N by count. Omitted, every path returns, since the complete distribution is the default answer:
     one aggregated row per distinct path in the filtered set, so its size tracks paths read, not events."""
     criteria = replace(scope.criteria, tool=tool, subject_prefix=subject_prefix, node_id=node_id)
-    return counts_response(queries.counts_by_file(criteria, limit=limit))
+    return counts_response(reads.events.counts_by_file(criteria, limit=limit))
 
 
 @router.get(
@@ -431,9 +411,8 @@ def counts_by_file(
     response_model=AnalyticsCountsResponse,
     dependencies=[Depends(_TRANSCRIPT_READER)],
 )
-@inject_sync
 def counts_by_skill(
-    queries: FromDishka[IReadAnalyticsEventQueries],
+    reads: TranscriptsRead,
     scope: Annotated[EventScopeFilters, Depends(EventScopeFilters.of)],
     node_id: Annotated[str | None, Query()] = None,
 ) -> AnalyticsCountsResponse:
@@ -441,7 +420,7 @@ def counts_by_skill(
     other filter. ``kind`` is not offered (this count fixes it), nor ``tool`` (that kind
     always records ``Skill``), nor ``subject_prefix`` — a skill name is a flat name, so a
     prefix of one narrows nothing a caller could not name outright."""
-    return counts_response(queries.counts_by_skill(replace(scope.criteria, node_id=node_id)))
+    return counts_response(reads.events.counts_by_skill(replace(scope.criteria, node_id=node_id)))
 
 
 @router.get(
@@ -449,22 +428,20 @@ def counts_by_skill(
     response_model=AnalyticsCountsResponse,
     dependencies=[Depends(_TRANSCRIPT_READER)],
 )
-@inject_sync
 def counts_by_agent_type(
-    queries: FromDishka[IReadAnalyticsEventQueries],
+    reads: TranscriptsRead,
     filters: Annotated[EventFilters, Depends(EventFilters.of)],
 ) -> AnalyticsCountsResponse:
     """Occurrence counts by the enclosing sidechain's agent type, across every kind
     matching the filters — how much activity happened under which agent type, not
     narrowed to spawn events alone. Filter ``kind=agent_spawn`` on the raw events
     endpoint instead for counts of spawns by the type each one spawned."""
-    return counts_response(queries.counts_by_agent_type(filters.criteria))
+    return counts_response(reads.events.counts_by_agent_type(filters.criteria))
 
 
 @router.get("/counts/nodes", response_model=AnalyticsCountsResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
-@inject_sync
 def counts_by_node(
-    queries: FromDishka[IReadAnalyticsEventQueries],
+    reads: TranscriptsRead,
     scope: Annotated[EventScopeFilters, Depends(EventScopeFilters.of)],
     kind: Annotated[str | None, Query()] = None,
     tool: Annotated[str | None, Query()] = None,
@@ -475,7 +452,7 @@ def counts_by_node(
     ``node_id`` is not offered: it would select a single group, not narrow the count.
     ``by_name`` folds the per-mint rows into one per ``<graph_name>/<node_name>``."""
     criteria = replace(scope.criteria, kind=kind, tool=tool, subject_prefix=subject_prefix)
-    rows = queries.counts_by_node(criteria)
+    rows = reads.events.counts_by_node(criteria)
     return counts_response(named_counts(rows, by_name))
 
 
@@ -507,9 +484,8 @@ def _durations_response(stats: list[DurationStats]) -> AnalyticsDurationsRespons
     response_model=AnalyticsDurationsResponse,
     dependencies=[Depends(_TRANSCRIPT_READER)],
 )
-@inject_sync
 def durations_by_node(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsDurationsResponse:
@@ -517,7 +493,7 @@ def durations_by_node(
     ``AnalyticsDurationView`` for the wall-clock semantics. Complete history unless filtered, so the read's cost
     grows with the history it covers. ``by_name`` folds the per-mint rows into one per
     ``<graph_name>/<node_name>``."""
-    return _durations_response(named_durations(operational.durations_by_node(scope.criteria), by_name))
+    return _durations_response(named_durations(reads.operational.durations_by_node(scope.criteria), by_name))
 
 
 @router.get(
@@ -525,16 +501,15 @@ def durations_by_node(
     response_model=AnalyticsDurationsResponse,
     dependencies=[Depends(_TRANSCRIPT_READER)],
 )
-@inject_sync
 def durations_by_graph(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsDurationsResponse:
     """The same rollup grouped by the graph the step happened in — the transition's
     own ``graph_id``, never the chunk's current pin. Complete history unless filtered, so the read's cost grows with
     the history it covers. ``by_name`` folds the per-mint rows into one per graph name."""
-    return _durations_response(named_durations(operational.durations_by_graph(scope.criteria), by_name))
+    return _durations_response(named_durations(reads.operational.durations_by_graph(scope.criteria), by_name))
 
 
 def spend_response(stats: list[SpendStats]) -> AnalyticsSpendResponse:
@@ -568,39 +543,36 @@ def named_spend(stats: list[SpendStats], by_name: bool) -> list[SpendStats]:
 
 
 @router.get("/spend/nodes", response_model=AnalyticsSpendResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
-@inject_sync
 def spend_by_node(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsSpendResponse:
     """Usage/cost rollups grouped by node — the same lower-bound + PARTIAL contract
     ``GET /api/spend`` publishes. ``by_name`` folds the per-mint rows into one per
     ``<graph_name>/<node_name>``."""
-    return spend_response(named_spend(operational.spend_by_node(scope.criteria), by_name))
+    return spend_response(named_spend(reads.operational.spend_by_node(scope.criteria), by_name))
 
 
 @router.get("/spend/graphs", response_model=AnalyticsSpendResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
-@inject_sync
 def spend_by_graph(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsSpendResponse:
     """The same rollup grouped by each usage fact's chunk's *current* graph pin — a
     chunk that migrated attributes every usage fact it ever recorded to where it lives
     today. ``by_name`` folds the per-mint rows into one per graph name."""
-    return spend_response(named_spend(operational.spend_by_graph(scope.criteria), by_name))
+    return spend_response(named_spend(reads.operational.spend_by_graph(scope.criteria), by_name))
 
 
 @router.get("/spend/models", response_model=AnalyticsSpendResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
-@inject_sync
 def spend_by_model(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
 ) -> AnalyticsSpendResponse:
     """The same rollup grouped by the model each usage fact recorded."""
-    return spend_response(operational.spend_by_model(scope.criteria))
+    return spend_response(reads.operational.spend_by_model(scope.criteria))
 
 
 def _chunk_spend_view(record: SpendStats) -> AnalyticsChunkSpendView:
@@ -640,9 +612,8 @@ def chunk_spend_ndjson_lines(
     response_model=AnalyticsChunkSpendResponse,
     dependencies=[Depends(_TRANSCRIPT_READER)],
 )
-@inject_sync
 def spend_by_chunk(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
@@ -651,7 +622,7 @@ def spend_by_chunk(
     wide window, unlike the per-node/per-graph groupings, so this takes a cursor rather
     than a single envelope."""
     try:
-        page = operational.spend_by_chunk(scope.criteria, cursor=cursor, limit=limit)
+        page = reads.operational.spend_by_chunk(scope.criteria, cursor=cursor, limit=limit)
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
     return AnalyticsChunkSpendResponse(spend=[_chunk_spend_view(r) for r in page.records], next_cursor=page.next_cursor)
@@ -666,15 +637,14 @@ def spend_by_chunk(
     response_model=None,
     responses={200: {"content": {"application/x-ndjson": {"schema": {"type": "string"}}}}},
 )
-@inject_sync
 def stream_chunk_spend(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
 ) -> StreamingResponse:
     """Every chunk's spend rollup matching the same filters as the paginated route,
     streamed one JSON object per line in the same order."""
     return StreamingResponse(
-        chunk_spend_ndjson_lines(operational, scope.criteria),
+        chunk_spend_ndjson_lines(reads.operational, scope.criteria),
         media_type="application/x-ndjson",
     )
 
@@ -699,9 +669,8 @@ def _outcomes_response(stats: list[OutcomeStats]) -> AnalyticsOutcomesResponse:
     response_model=AnalyticsOutcomesResponse,
     dependencies=[Depends(_TRANSCRIPT_READER)],
 )
-@inject_sync
 def outcomes_by_node(
-    operational: FromDishka[IReadOperationalAnalytics],
+    reads: TranscriptsRead,
     scope: Annotated[OperationalScopeFilters, Depends(OperationalScopeFilters.of)],
     by_name: Annotated[bool, Query()] = False,
 ) -> AnalyticsOutcomesResponse:
@@ -710,5 +679,5 @@ def outcomes_by_node(
     never blended into one rate. A delivery kick-back (``chunk_bounces``) counts as
     neither. Complete history unless filtered, so the read's cost grows with the history it covers.
     ``by_name`` folds the per-mint rows into one per ``<graph_name>/<node_name>``."""
-    stats = operational.outcomes_by_node(scope.criteria)
+    stats = reads.operational.outcomes_by_node(scope.criteria)
     return _outcomes_response(fold_outcomes_by_name(stats) if by_name else stats)
