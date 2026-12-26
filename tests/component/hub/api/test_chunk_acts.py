@@ -133,10 +133,11 @@ class _World:
         with self.hub.engine.begin() as conn:
             conn.execute(hub_scoped(sa.delete(s.acts)))
 
-    def row_counts(self) -> dict[str, int]:
+    def rows(self) -> dict[str, list[str]]:
+        """Every row of every table, whole, so a row rewritten in place shows as well as one added."""
         with self.hub.engine.connect() as conn:
             return {
-                table.name: conn.execute(hub_scoped(sa.select(sa.func.count()).select_from(table))).scalar_one()
+                table.name: sorted(repr(tuple(row)) for row in conn.execute(hub_scoped(sa.select(table))))
                 for table in s.metadata.sorted_tables
             }
 
@@ -385,6 +386,10 @@ def test_each_route_records_one_act_of_its_own(tmp_path: Path, route: tuple[str,
     )
 
 
+#: What a failed request still leaves: an item's ref is allocated ahead of its unit, and a failed mint burns it.
+_BURNED = {("POST", "/api/work-sources/{source}/items"): {"work_item_sequence"}}
+
+
 @_ROUTES
 def test_a_change_whose_unit_fails_leaves_neither_the_change_nor_its_act(
     tmp_path: Path, route: tuple[str, str], monkeypatch: pytest.MonkeyPatch
@@ -397,13 +402,13 @@ def test_a_change_whose_unit_fails_leaves_neither_the_change_nor_its_act(
         record(self, act, transaction=transaction)
         raise RuntimeError("the unit fails")
 
-    before = world.row_counts()
+    before = world.rows()
     monkeypatch.setattr(ActStore, "record", record_then_fail)
     with pytest.raises(RuntimeError, match="the unit fails"):
         world.hub.client.request(call.method, call.path, json=call.body)
 
-    changed = {name for name, count in world.row_counts().items() if count != before[name]}
-    assert changed == set()
+    after = world.rows()
+    assert {name for name in after if after[name] != before[name]} == _BURNED.get(route, set())
 
 
 #: The routes whose request, made a second time, is answered and changes nothing.
@@ -431,12 +436,13 @@ def test_a_repeat_that_changes_nothing_records_nothing(tmp_path: Path, route: tu
     world = _World(tmp_path)
     call = _CALLS[route](world)
     world.ok(call.method, call.path, call.body)
-    before = world.row_counts()
+    before = world.rows()
     world.hub.clock.advance(timedelta(minutes=1))
 
     world.ok(call.method, call.path, call.body)
 
-    assert world.row_counts() == before
+    after = world.rows()
+    assert {name for name in after if after[name] != before[name]} == set()
 
 
 @pytest.mark.parametrize("verb", ["pause", "resume"])

@@ -297,7 +297,7 @@ class WorkItemEditService:
         transaction: LockedTransaction,
     ) -> CreatedWorkItem:
         """Mint ``drafted``'s item and chunk (:func:`mint_item`) in the caller's ``transaction``, which declares
-        :meth:`DraftedMint.lock_keys`; the chunk carries the urgency resolved under them. The caller records the act."""
+        :meth:`DraftedMint.lock_keys`; the chunk carries the urgency resolved under them. Records no act."""
         chunk = drafted.draft.mint(self._default.resolve(drafted.ahead, transaction).urgency_id)
         item = mint_item(
             self._items,
