@@ -11,7 +11,7 @@ from pathlib import PurePath
 from winter_fleet.hub.documents.codec import ConfigDecodeError, ConfigEncodeError, IConfigCodec
 from winter_fleet.hub.documents.internal.json_codec import JSON_CODEC
 from winter_fleet.hub.documents.internal.toml_codec import TOML_CODEC, decode_toml_value
-from winter_fleet.hub.documents.internal.yaml_codec import YAML_CODEC
+from winter_fleet.hub.documents.internal.yaml_codec import YAML_CODEC, LiteralBlock
 
 __all__ = [
     "CONFIG_CODECS",
@@ -21,6 +21,7 @@ __all__ = [
     "ConfigDecodeError",
     "ConfigEncodeError",
     "IConfigCodec",
+    "LiteralBlock",
     "accepted_extensions",
     "codec_for_media_type",
     "codec_for_path",

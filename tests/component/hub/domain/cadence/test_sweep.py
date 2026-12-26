@@ -215,7 +215,7 @@ def test_a_failed_announcement_is_logged_and_the_committed_mint_still_counts(
     _routine(hub, default_tenant(hub.engine), hub, project, "sweep", "runner")
     _cadence(hub, default_tenant(hub.engine), project, ChoreShape("every", "sweep", scopes="all"))
 
-    def refuse() -> None:
+    def refuse(_projects: object) -> None:
         raise RuntimeError("broker down")
 
     monkeypatch.setattr(hub.default_adapter(EventBroker), "publish_queue_changed", refuse)

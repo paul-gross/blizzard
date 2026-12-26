@@ -374,7 +374,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("PUT /api/admin/hub-admins/{user_id}", HubAdministrators),
         ("GET /api/auth/{name}/callback", SignIn),
         ("GET /api/members", TenantMembers),
-        ("POST /api/users/{user_id}/role", EventBroker),
+        ("POST /api/users/{user_id}/role", TenantMembers),
         ("POST /api/invitations", InvitationService),
     }
     assert {(each.route, each.dependency) for each in _hub_routes} >= {
