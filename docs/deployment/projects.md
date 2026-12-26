@@ -211,9 +211,9 @@ the queue and backlog, open questions and decisions, runs, spend, the analytics 
 stream.
 
 Someone who holds `fleet:view` in some projects only gets the rows of those projects' chunks from the event feed, the
-activity feed and spend. Neither feed names a runner to them, and an event has no `detail` and an empty `message` where
-it could name a host, a forge or a credential. A row naming no chunk, and `GET /api/events?runner_id=`, need
-`fleet:view` across the tenant.
+activity feed and spend. Neither feed names a runner to them, and an event has no `detail`, and an empty `message` when
+a runner wrote it or it could name a host, a forge or a credential. A row naming no chunk, and
+`GET /api/events?runner_id=`, need `fleet:view` across the tenant.
 
 ## Runners serve projects
 

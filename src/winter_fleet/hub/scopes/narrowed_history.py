@@ -44,34 +44,30 @@ from winter_fleet.hub.domain.observability.transcripts import (
 from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RecordedPause
 
-#: The kinds whose message says only what became of the chunk's own step. Any other's may name a host's directory, a
-#: forge, a credential or an unlinked repository, so it takes the tenant-wide view.
+#: The kinds whose message, when the hub writes it, is built only from the chunk's own step: its nodes, action, turn,
+#: branch or item. Any other's may name a host's directory, a forge, a credential or an unlinked repository.
 _TOLD_KINDS: Final[frozenset[EventLogKind]] = frozenset(
     {
         "needs-human",
-        "worker-lost",
-        "owner-unresolvable",
-        "no-acceptable-harness",
-        "harness-version-changed",
         "hub-node-unroutable-outcome",
         "hub-action-overran",
         "turn-interrupted",
         "flow-landed",
-        "attempt-failed",
-        "attempt-abandoned",
-        "transcript-truncated",
-        "transcript-sidechain-dropped",
-        "worker-context-warned",
-        "worker-no-progress",
         "work-item-closed",
     }
 )
 
 
+def _told_message(row: OperationalEvent) -> str:
+    """What a caller without the tenant-wide view reads as ``row``'s message. A runner writes its own rows' messages,
+    in free text that may name its environments and directories, so none of those is told, whatever the kind."""
+    return row.message if row.runner_id is None and row.kind in _TOLD_KINDS else ""
+
+
 class NarrowedFeedReads:
     """The event and activity feeds of the projects a narrowed request may read. A caller without the tenant-wide view
-    gets the rows naming one of those projects' chunks alone, each without its runner, its detail, and a message that
-    may name more than the chunk's own step."""
+    gets the rows naming one of those projects' chunks alone, each without its runner, its detail, and any message a
+    runner wrote or that may name more than the chunk's own step."""
 
     def __init__(
         self,
@@ -119,10 +115,7 @@ class NarrowedFeedReads:
         )
         if self._tenant_view:
             return rows
-        return [
-            replace(row, runner_id=None, detail=None, message=row.message if row.kind in _TOLD_KINDS else "")
-            for row in rows
-        ]
+        return [replace(row, runner_id=None, detail=None, message=_told_message(row)) for row in rows]
 
     def open_escalations(self, *, project: ProjectId | None, chunk_id: str | None) -> list[EscalationOpen]:
         """The open escalations; without the tenant-wide view, neither the takeover command nor the detail."""

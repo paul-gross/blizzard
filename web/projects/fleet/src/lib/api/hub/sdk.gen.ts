@@ -1121,8 +1121,8 @@ export const envTimelineStepTranscriptApiEnvTimelineStepTranscriptGet = <ThrowOn
  * neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
  * comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.
  * Without ``fleet:view`` across the tenant, the feed holds only rows naming a chunk of a project it counts in, each
- * without its runner and ``detail``, and with an empty ``message`` where that could name a host, forge or credential;
- * ``runner_id`` is then refused ``403``.
+ * without its runner and ``detail``, and with an empty ``message`` when a runner wrote it or it could name a host,
+ * forge or credential; ``runner_id`` is then refused ``403``.
  */
 export const listEventsApiEventsGet = <ThrowOnError extends boolean = false>(options?: Options<ListEventsApiEventsGetData, ThrowOnError>): RequestResult<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError>({ url: '/api/events', ...options });
 

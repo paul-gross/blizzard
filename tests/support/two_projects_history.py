@@ -20,8 +20,8 @@ from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistry
 
 #: A window's opening edge before every seeded row.
 SINCE = "2020-01-01T00:00:00Z"
-#: A row whose message is about its chunk's own step, and one whose message may name a forge.
-TOLD: EventLogKind = "attempt-failed"
+#: A hub-written row whose message is about its chunk's own step, and one whose message may name a forge.
+TOLD: EventLogKind = "hub-action-overran"
 WITHHELD: EventLogKind = "forge-auth-refused"
 #: A row naming the runner and no chunk, and one naming neither.
 RUNNERS_OWN: EventLogKind = "credential-check"
@@ -109,7 +109,7 @@ def _history(world: TwoProjects, project: ProjectRows, *, tokens: int) -> Histor
             cost_usd=None,
             at=hub.clock.now(),
         )
-    _log(world, TOLD, chunk=project.chunk, runner=RUNNER_ID, message=f"the {label} step failed")
+    _log(world, TOLD, chunk=project.chunk, runner=None, message=f"the {label} step overran")
     _log(world, WITHHELD, chunk=project.chunk, runner=RUNNER_ID, message=f"{RUNNER_NAME} was refused by the forge")
     return HistoryRows(segment, tokens)
 

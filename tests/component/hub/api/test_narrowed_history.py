@@ -11,6 +11,8 @@ from typing import Any
 import pytest
 
 from tests.support.reach_seeds import seed_member_with, seed_role
+from tests.support.scaffolding import runner_token
+from tests.support.shell_fixture import failed_shell_event
 from tests.support.two_projects_history import (
     HUBS_OWN,
     READS,
@@ -92,12 +94,36 @@ def test_a_member_reads_the_events_of_its_project_without_their_runner(world: Tw
 
     assert {row["chunk_id"] for row in rows} == {world.winter.chunk}
     assert {(row["runner_id"], row["runner_name"], row["detail"]) for row in rows} == {(None, None, None)}
-    assert {row["kind"]: row["message"] for row in rows} == {TOLD: "the winter step failed", WITHHELD: ""}
+    assert {row["kind"]: row["message"] for row in rows} == {TOLD: "the winter step overran", WITHHELD: ""}
     full = ok(world.get("/api/events", world.guest, since=SINCE))["events"]
     assert {row["kind"] for row in full} >= {TOLD, WITHHELD, RUNNERS_OWN, HUBS_OWN}
     assert {row["chunk_id"] for row in full} == {world.winter.chunk, world.blizzard.chunk, None}
-    assert {row["runner_name"] for row in full if row["kind"] != HUBS_OWN} == {RUNNER_NAME}
+    assert {row["runner_name"] for row in full if row["kind"] not in (HUBS_OWN, TOLD)} == {RUNNER_NAME}
     assert all(row["message"] and row["detail"] == {"host": RUNNER_NAME} for row in full)
+
+
+@pytest.mark.parametrize(("retries", "kind"), [(0, "worker-lost"), (1, "attempt-failed")])
+def test_a_member_reads_none_of_what_a_runner_wrote(world: TwoProjects, retries: int, kind: str) -> None:
+    """The runner's own failure of a shell step names the environment it held; a hub-written kind's message is
+    withheld too once a runner is the one reporting it."""
+    environment = "borealis-env-7"
+    failure = failed_shell_event(environment, retries=retries)
+    assert failure["kind"] == kind and environment in failure["message"]
+    forged = {"kind": "flow-landed", "severity": "info", "message": f"{environment} landed it"}
+    payloads = [{**each, "chunk_id": world.winter.chunk} for each in (failure, forged)]
+    facts = [{"seq": seq, "kind": "event.recorded", "payload": each} for seq, each in enumerate(payloads, start=1)]
+    token = {"Authorization": f"Bearer {runner_token(RUNNER_ID)}"}
+    ok(world.hub.client.post("/api/fleet/events", json={"runner_id": RUNNER_ID, "facts": facts}, headers=token))
+
+    answer = world.get("/api/events", world.member)
+
+    assert {row["kind"]: (row["message"], row["detail"]) for row in ok(answer)["events"]} == {
+        kind: ("", None),
+        "flow-landed": ("", None),
+    }
+    assert environment not in answer.text
+    full = {row["kind"]: row["message"] for row in ok(world.get("/api/events", world.guest))["events"]}
+    assert full == {kind: failure["message"], "flow-landed": forged["message"]}
 
 
 def test_a_filter_by_runner_takes_the_tenant_wide_view(world: TwoProjects, history: History) -> None:
