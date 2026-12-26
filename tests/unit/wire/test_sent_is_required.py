@@ -1,6 +1,6 @@
 """The wire schemas' ``required`` lists (unit tier): in each exported spec, a response-only component
-schema lists every property as required, because the server always sends it. The sets are derived from the
-built apps and their specs, so a model added later without the wire base fails here (``bzh:wire-sent-is-required``)."""
+schema lists every property as required, because the server always sends it, and none the model itself leaves out
+of some replies (``exclude_if``). The sets are derived from the built apps and their specs, so a model added later without the wire base fails here (``bzh:wire-sent-is-required``)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any, cast, get_args
 import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
+from pydantic import Field
 
 from winter_fleet.cli.config_inputs import packaged_flag_registry
 from winter_fleet.hub.app import create_app_for_export as build_hub_app
@@ -126,6 +127,11 @@ def _sse_payloads() -> set[str]:
     return {cls.__name__ for cls in (*_subclasses(SseFramePayload), SseFramePayload, RunnerScopedPayload)}
 
 
+def _sometimes_sent(cls: type[WireModel]) -> set[str]:
+    """The properties ``cls`` leaves out of a reply by its own ``exclude_if``, which a client must read as optional."""
+    return {field.serialization_alias or name for name, field in cls.model_fields.items() if field.exclude_if}
+
+
 def _optional_properties(schema_name: str, schema: dict[str, Any], partial_status: set[str]) -> set[str]:
     optional = set(schema.get("properties", {})) - set(schema.get("required", []))
     if schema_name in partial_status:
@@ -162,14 +168,41 @@ def test_a_response_only_schema_lists_every_property_as_required(name: str, app:
         if (field := cls.model_fields.get("status")) is not None and field.annotation == int | None
     }
 
+    sometimes_sent = {cls.__name__: _sometimes_sent(cls) for cls in _subclasses(WireModel)}
+
     optional = {
         schema_name: sorted(missing)
         for schema_name, schema in schemas.items()
         if schema_name not in exempt and schema.get("type") == "object" and schema.get("properties")
-        if (missing := _optional_properties(schema_name, schema, partial_status))
+        if (
+            missing := _optional_properties(schema_name, schema, partial_status)
+            - sometimes_sent.get(schema_name, set[str]())
+        )
     }
 
     assert not optional, f"{name}: response-only schemas with optional properties; subclass WireModel: {optional}"
+
+
+@pytest.mark.parametrize(("name", "app"), _apps(), ids=lambda value: value if isinstance(value, str) else "")
+def test_a_property_the_model_can_leave_out_is_never_required(name: str, app: FastAPI) -> None:
+    schemas = app.openapi()["components"]["schemas"]
+
+    misleading = {
+        cls.__name__: sorted(required)
+        for cls in _subclasses(WireModel)
+        if (required := _sometimes_sent(cls) & set(schemas.get(cls.__name__, {}).get("required", [])))
+    }
+
+    assert not misleading, f"{name}: required fields the server can omit mislead the client: {misleading}"
+
+
+def test_only_a_property_with_its_own_exclusion_is_sometimes_sent() -> None:
+    class Partial(WireModel):
+        always: int | None = None
+        sometimes: int | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    assert _sometimes_sent(Partial) == {"sometimes"}
+    assert Partial().model_dump() == {"always": None}
 
 
 def test_optional_problem_status_exemption_does_not_hide_other_optional_fields() -> None:

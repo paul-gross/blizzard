@@ -12,6 +12,6 @@ from pydantic import BaseModel, ConfigDict
 
 
 class WireModel(BaseModel):
-    """A model whose every field is always serialized and never parsed from a request."""
+    """A model never parsed from a request, whose every field is always serialized, save one with an ``exclude_if``."""
 
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
