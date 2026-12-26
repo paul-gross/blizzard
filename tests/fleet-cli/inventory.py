@@ -201,7 +201,7 @@ def reconcile(role: str, cases: list[str]) -> None:
         (
             "host|init|migrate|config check|config check-forges|config import-legacy|secret rotate-key"
             if role == "hub"
-            else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive"
+            else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive|sentinel-tool"
         ).split("|")
     )
     assert sum(len(v["aliases"]) for v in saved.values() if v["state"] != "excluded") == (50 if role == "hub" else 12)

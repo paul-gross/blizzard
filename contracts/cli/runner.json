@@ -1793,6 +1793,12 @@
       "path": "runner selftest",
       "short_help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo \u2014 a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command \u2014 touching no chunk, environment, or hub. (DEPRECATED: Use `winter runner selftest`.)"
     },
+    "sentinel-tool": {
+      "help": "Serve the sentinel's winter tool over standard input and output.",
+      "params": [],
+      "path": "runner sentinel-tool",
+      "short_help": "Serve the sentinel's winter tool over standard input and output."
+    },
     "session-end": {
       "deprecated": true,
       "help": "Worker hook: record the session's exit (identity from the environment) \u2014 the worker's\n\"declared done\" signal.\n\nFails **soft**, like the heartbeat.",
