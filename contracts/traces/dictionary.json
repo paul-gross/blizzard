@@ -1227,6 +1227,16 @@
   "platform": {
     "attributes": [
       {
+        "meaning": "On a request a person made to a tenant's route, whether the hub's access check allowed it: false for a verb the caller lacks and for a record hidden from them.",
+        "name": "blizzard.allowed",
+        "type": "bool"
+      },
+      {
+        "meaning": "The name of the automation identity the caller acts as; absent for a caller acting as none.",
+        "name": "blizzard.automation_identity",
+        "type": "string"
+      },
+      {
         "meaning": "Who the verified credential names: `runner`, `board`, `operator` or `worker`; absent when none was verified.",
         "name": "blizzard.caller",
         "type": "string"
@@ -1279,6 +1289,11 @@
       {
         "meaning": "The tick step a child span covers.",
         "name": "blizzard.tick.step",
+        "type": "string"
+      },
+      {
+        "meaning": "The verb that access check judged: the one the route asks for, or the one refused; absent on a route that asks for none.",
+        "name": "blizzard.verb",
         "type": "string"
       },
       {

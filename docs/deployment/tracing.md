@@ -374,6 +374,11 @@ step's root, as described under **Nesting under a step** below. The [Spans](#spa
   as the span starts, so a rename by restart shows from the first span after it; a span started before the runner's
   first registration is never exported. The hub stamps a request a runner bearer authenticated with that runner's id and
   the name the hub holds for it.
+- **What the access check decided.** The hub stamps a person's request to a tenant's route with the verb it judged and
+  whether it allowed it: `blizzard.allowed` is false for a verb the caller lacks and for a record in a project they
+  cannot see. That record answers as a missing one, and only the span tells the two apart. A request the check allowed
+  can still be refused by another rule, such as giving a member a role the caller may not give. None of these attributes
+  names the person, and a runner's or host's own request carries neither.
 - **What is left out.** A worker's `POST /runners/{runner_id}/api/heartbeat` and any `/v1/traces`, `/v1/metrics` or
   `/v1/logs` path make no span, and neither do the store queries they run.
 - **Names.** `service.name` follows the rule in [Resource attributes](#resource-attributes). Sweep and tick spans carry
@@ -597,26 +602,29 @@ endpoint the operator configures, with no daemon in between.
 
 ### Platform attributes
 
-| Attribute                    | Type     | Meaning                                                                                                      |
-| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `blizzard.caller`            | `string` | Who the verified credential names: `runner`, `board`, `operator` or `worker`; absent when none was verified. |
-| `blizzard.chunk.id`          | `string` | The chunk a request's route names.                                                                           |
-| `blizzard.cli.command`       | `string` | The CLI command a worker or an operator ran, as a span of the scope `blizzard.cli`.                          |
-| `blizzard.hub.action.choice` | `string` | The choice a hub node's action pass answered; empty when it answered an escalation.                          |
-| `blizzard.hub.action.name`   | `string` | The hub action a hub node's pass took.                                                                       |
-| `blizzard.lease.id`          | `string` | The lease a worker's span arrived under, stamped by the runner.                                              |
-| `blizzard.runner.id`         | `string` | The runner the span belongs to, or the runner a request authenticated as.                                    |
-| `blizzard.runner.name`       | `string` | The latest registered name of the runner the span belongs to, or of the runner a request authenticated as.   |
-| `blizzard.tenant`            | `string` | The tenant a request acts in, or the tenant the runner the span belongs to serves; absent until known.       |
-| `blizzard.tenant_name`       | `string` | The name of that tenant, as of when the span was told.                                                       |
-| `blizzard.tick.step`         | `string` | The tick step a child span covers.                                                                           |
-| `error.type`                 | `string` | The error class when the CLI's request failed.                                                               |
-| `http.request.method`        | `string` | The HTTP method of the CLI's request to a daemon.                                                            |
-| `http.response.status_code`  | `int`    | The status the daemon answered the CLI's request with.                                                       |
-| `process.exit.code`          | `int`    | The exit code of the CLI command.                                                                            |
-| `server.address`             | `string` | The host the CLI's request went to.                                                                          |
-| `server.port`                | `int`    | The port the CLI's request went to.                                                                          |
-| `url.full`                   | `string` | The CLI request's URL, without query string or fragment.                                                     |
+| Attribute                      | Type     | Meaning                                                                                                                                                         |
+| ------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blizzard.allowed`             | `bool`   | On a request a person made to a tenant's route, whether the hub's access check allowed it: false for a verb the caller lacks and for a record hidden from them. |
+| `blizzard.automation_identity` | `string` | The name of the automation identity the caller acts as; absent for a caller acting as none.                                                                     |
+| `blizzard.caller`              | `string` | Who the verified credential names: `runner`, `board`, `operator` or `worker`; absent when none was verified.                                                    |
+| `blizzard.chunk.id`            | `string` | The chunk a request's route names.                                                                                                                              |
+| `blizzard.cli.command`         | `string` | The CLI command a worker or an operator ran, as a span of the scope `blizzard.cli`.                                                                             |
+| `blizzard.hub.action.choice`   | `string` | The choice a hub node's action pass answered; empty when it answered an escalation.                                                                             |
+| `blizzard.hub.action.name`     | `string` | The hub action a hub node's pass took.                                                                                                                          |
+| `blizzard.lease.id`            | `string` | The lease a worker's span arrived under, stamped by the runner.                                                                                                 |
+| `blizzard.runner.id`           | `string` | The runner the span belongs to, or the runner a request authenticated as.                                                                                       |
+| `blizzard.runner.name`         | `string` | The latest registered name of the runner the span belongs to, or of the runner a request authenticated as.                                                      |
+| `blizzard.tenant`              | `string` | The tenant a request acts in, or the tenant the runner the span belongs to serves; absent until known.                                                          |
+| `blizzard.tenant_name`         | `string` | The name of that tenant, as of when the span was told.                                                                                                          |
+| `blizzard.tick.step`           | `string` | The tick step a child span covers.                                                                                                                              |
+| `blizzard.verb`                | `string` | The verb that access check judged: the one the route asks for, or the one refused; absent on a route that asks for none.                                        |
+| `error.type`                   | `string` | The error class when the CLI's request failed.                                                                                                                  |
+| `http.request.method`          | `string` | The HTTP method of the CLI's request to a daemon.                                                                                                               |
+| `http.response.status_code`    | `int`    | The status the daemon answered the CLI's request with.                                                                                                          |
+| `process.exit.code`            | `int`    | The exit code of the CLI command.                                                                                                                               |
+| `server.address`               | `string` | The host the CLI's request went to.                                                                                                                             |
+| `server.port`                  | `int`    | The port the CLI's request went to.                                                                                                                             |
+| `url.full`                     | `string` | The CLI request's URL, without query string or fragment.                                                                                                        |
 
 ## Checking on tracing
 

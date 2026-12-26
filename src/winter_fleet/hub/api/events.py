@@ -80,9 +80,9 @@ async def events_stream(
     request: Request,
     streaming: Annotated[StreamReads, Depends(_streaming)],
     shutdown: Annotated[asyncio.Event, Depends(shutdown_event)],
-    project: QueryProject = None,
     viewer: Annotated[ResolvedIdentity | None, _VIEW] = None,
     access: Annotated[Access | None, Depends(request_access)] = None,
+    project: QueryProject = None,
 ) -> StreamingResponse:
     """Subscribe to the live event stream of the request's tenant, resuming from ``Last-Event-ID`` if
     present. The stream ends when the tenant's broker is dropped, when the viewer's membership in the

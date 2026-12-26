@@ -178,11 +178,13 @@ def _ingest_project(
     return chosen
 
 
-def _mismatch_detail(exc: IngestItemProjectMismatch, access: Access) -> str:
-    """The refusal's detail, naming the project the hub item records only when the caller sees it."""
+def _mismatch_refusal(exc: IngestItemProjectMismatch, access: Access) -> ProblemHTTPException:
+    """The refusal of a hub item recording another project, named only when the caller sees it; an item they do not see
+    is recorded as hidden from them."""
     if access.sees(exc.recorded):
-        return str(exc)
-    return f"hub item {exc.pointer.source}:{exc.pointer.ref} records another project than the ingest's"
+        return ProblemHTTPException(partial(problems_chunks.ingest_item_project_mismatch_problem, str(exc)))
+    detail = f"hub item {exc.pointer.source}:{exc.pointer.ref} records another project than the ingest's"
+    return access.refusing(ProblemHTTPException(partial(problems_chunks.ingest_item_project_mismatch_problem, detail)))
 
 
 def ingest_project_refusal(
@@ -269,9 +271,7 @@ def ingest_chunk(
     except (IngestProjectAmbiguous, IngestSourceNotLinked) as exc:
         return ingest_project_refusal(http_request, projects, sources, exc, access)
     except IngestItemProjectMismatch as exc:
-        raise ProblemHTTPException(
-            partial(problems_chunks.ingest_item_project_mismatch_problem, _mismatch_detail(exc, access))
-        ) from exc
+        raise _mismatch_refusal(exc, access) from exc
     access.require(Permission.CHUNK_INGEST, Project(project))
     try:
         graph = default_graph.ensure()
@@ -286,9 +286,7 @@ def ingest_chunk(
     except IngestConflict as exc:
         raise ingest_conflict_refusal(sources, exc) from exc
     except IngestItemProjectMismatch as exc:  # a hub item of a project the choice could not see
-        raise ProblemHTTPException(
-            partial(problems_chunks.ingest_item_project_mismatch_problem, _mismatch_detail(exc, access))
-        ) from exc
+        raise _mismatch_refusal(exc, access) from exc
     chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=None).publish(cause="minted", key=f"chunks:{chunk_id}")
     events.publish_queue_changed()  # mint adds the chunk to the backlog list
     return ChunkIngestResponse(chunk_id=chunk_id, **project_label_fields(project, projects.get(project)))
