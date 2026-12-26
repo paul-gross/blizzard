@@ -521,10 +521,11 @@ metrics, logs and traces at the runner; [tracing.md](./tracing.md#harness-teleme
 
 While the hub's `agent-access` flag is on, everything a step launches — worker, judge and resumed sessions, inline
 checks and shell steps — carries `WR_FLEET=1` and none of `WH_TOKEN`, `WH_URL`, `WH_TENANT`, `BZ_HUB_URL` and
-`BZ_HUB_TENANT`, even one named in `env_passthrough` or stated in `env` or `env_file`: a step never inherits your
+`BZ_HUB_TENANT`, even one named in `env_passthrough` or stated in `env` or `env_file`: a step does not inherit your
 sign-in or the hub it points at. On OpenCode 2 a turn gives the same environment to every subagent, those of earlier
-turns included. With the flag off, nothing is marked or removed, and an OpenCode 2 subagent's tools run without the
-step's environment.
+turns included, but only once the driver reaches it: until then a new subagent's tools run without the mark, so a hub
+command among its first ones uses the machine's own sign-in. With the flag off, nothing is marked or removed, and an
+OpenCode 2 subagent's tools run without the step's environment.
 
 `[runner.worker]` `env` and `env_file` add values to a worker, judge, or resumed session's environment alone: the
 runner's own `git` and `winter` calls, version probes, and checks never see them. Use them for a value only a worker's
