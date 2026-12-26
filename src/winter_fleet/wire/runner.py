@@ -446,8 +446,8 @@ class RunnerRegistryView(WireModel):
 
 
 class RunnerRegistryListResponse(WireModel):
-    """The fleet registry as operators list it — every added runner, oldest first, each with its
-    connection condition. Two runners may share a name; each is listed under its own id."""
+    """Runners in host order, oldest first within each host and unhosted last, with their connection condition.
+    Two runners may share a name; each is listed under its own id."""
 
     runners: list[RunnerRegistryView] = []
 

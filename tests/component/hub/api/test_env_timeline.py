@@ -89,6 +89,39 @@ def _since(hub: HubHarness) -> str:
     return iso_utc(hub.clock.now() - timedelta(hours=1))
 
 
+def test_tracks_follow_host_moves_and_registration_order_in_window_and_latest(tmp_path: Path) -> None:
+    hub = _routed_hub(tmp_path)
+    t0 = hub.clock.now() - timedelta(minutes=10)
+    _insert(hub, s.hosts, host_id="hs_2", name="second", added_at=t0)
+    _insert(hub, s.runner_registrations, runner_id="rn_2", name="zeta", added_at=t0, host_id="hs_2")
+    _insert(
+        hub, s.runner_registrations, runner_id="rn_3", name="beta", added_at=t0 + timedelta(minutes=1), host_id="hs_2"
+    )
+    with hub.engine.begin() as conn:
+        seed_chunk(conn, "ch_2", graph_id="gr_1", at=t0)
+    _insert(
+        hub,
+        s.route_created,
+        route_id="rt_2",
+        chunk_id="ch_2",
+        runner_id="rn_2",
+        workspace_id="w1",
+        created_at=t0,
+        seq=1,
+    )
+    _insert(hub, s.route_environments, route_id="rt_2", environment_id="env_b")
+
+    def read(latest: str) -> list[dict[str, Any]]:
+        return hub.client.get("/api/env-timeline", params={"since": _since(hub), "latest": latest}).json()["hosts"]
+
+    assert [h["host_id"] for h in read("false")] == ["hs_1", "hs_2"]
+    assert hub.client.post("/api/hosts/hs_2/move", json={"front": True}).status_code == 200
+    for latest in ("false", "true"):
+        hosts = read(latest)
+        assert [h["host_id"] for h in hosts] == ["hs_2", "hs_1"]
+        assert hosts[0]["runner_names"] == ["zeta", "beta"]
+
+
 def test_the_timeline_lays_a_routed_chunk_on_host_workspace_and_environment(tmp_path: Path) -> None:
     hub = _routed_hub(tmp_path)
 

@@ -110,8 +110,7 @@ export function finishedWord(status: string): string {
   return status === 'stopped' ? 'Stopped' : 'Completed';
 }
 
-/** A card's step: the current node's name, or `stopped` for a stopped chunk, whose last
- * node is noise once it has stopped. */
+/** A card's step names the stop for a stopped chunk and the current node otherwise. */
 export function stepLabel(status: string, node: string): string {
   return status === 'stopped' ? 'stopped' : node;
 }

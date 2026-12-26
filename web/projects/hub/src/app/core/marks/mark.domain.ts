@@ -19,6 +19,8 @@ export interface MarkedHost extends MarkedOwner {
 
 /** The marked graphs and nodes, superseded and retired mints among them. */
 export interface GraphMarks {
+  readonly done: readonly MarkedOwner[];
+  readonly stopped: readonly MarkedOwner[];
   readonly graphs: readonly MarkedOwner[];
   readonly nodes: readonly MarkedOwner[];
 }

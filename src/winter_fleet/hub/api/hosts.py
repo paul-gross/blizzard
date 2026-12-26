@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
-from winter_fleet.hub.api import chunk_events, problems, problems_runners
+from winter_fleet.hub.api import chunk_events, problems, problems_admin, problems_runners
 from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
@@ -62,14 +62,17 @@ from winter_fleet.hub.domain.runners.host import (
     HostLifecycleConflict,
     HostNameTaken,
     HostNotEnrolled,
+    HostOrderUnavailable,
     HostRetired,
     HostRetirementUnfinished,
     HostUsage,
+    InvalidHostPlacement,
     IReadHostRegistry,
     RunnerAlreadyHosted,
     RunnerNotUnderHost,
     UnknownRunner,
 )
+from winter_fleet.hub.domain.runners.host_enrollment import HostOrderService
 from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     LiveOfflineCutoff,
@@ -84,6 +87,7 @@ from winter_fleet.wire.host import (
     HostAddResponse,
     HostEnrollmentResponse,
     HostLifecycleRequest,
+    HostMoveRequest,
     HostRegistryListResponse,
     HostRegistryView,
     HostRetireRequest,
@@ -284,7 +288,7 @@ def list_hosts(
     users: Users,
     include_retired: Annotated[bool, Query()] = False,
 ) -> HostRegistryListResponse:
-    """The host registry — every added host, oldest first; a retired host excluded by default, included and marked when
+    """The host registry — hosts in tenant display order; a retired host excluded by default, included and marked when
     ``include_retired``. Not paged: a tenant has a handful of hosts, and callers read the whole roster."""
     reads = HostReads(hosts, registry, clock, cutoff.threshold(), usage_stale.threshold(), users)
     listed = hosts.list_hosts(include_retired=include_retired)
@@ -308,6 +312,35 @@ def get_host(
     users: Users,
 ) -> HostRegistryView:
     """One host's connection condition and the runners under it — the operator's detail read. 404 on unknown."""
+    return HostReads(hosts, registry, clock, cutoff.threshold(), usage_stale.threshold(), users).reread(host_id)
+
+
+@router.post("/hosts/{host_id}/move", response_model=HostRegistryView)
+@inject_sync
+def move_host(
+    host_id: str,
+    request: HostMoveRequest,
+    hosts: Hosts,
+    registry: Runners,
+    clock: Clock,
+    cutoff: Cutoff,
+    usage_stale: UsageStale,
+    users: Users,
+    host_order: FromDishka[HostOrderService],
+    events: Events,
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_ADD))],
+) -> HostRegistryView:
+    """Move a host in the tenant's display order. A missing or retired host or anchor is not a live target (404)."""
+    try:
+        host = host_order.move(host_id, before=request.before, after=request.after)
+    except InvalidHostPlacement as exc:
+        field = "before" if request.before else "after"
+        raise ProblemHTTPException(
+            partial(problems_admin.config_field_invalid_problem, "body", field, str(exc), "value_error")
+        ) from exc
+    except HostOrderUnavailable as exc:
+        raise ProblemHTTPException(partial(problems_runners.host_not_found_problem, exc.host_id)) from exc
+    events.publish_host_changed(host_id, kind="moved", host_name=host.name, by=identity.username)
     return HostReads(hosts, registry, clock, cutoff.threshold(), usage_stale.threshold(), users).reread(host_id)
 
 

@@ -2096,6 +2096,7 @@ def build_hub(
     with_settings: bool = False,
     sweeps: SweepModes | None = None,
     overrides: Callable[[RecordingRegistry, OverrideSet], None] | None = None,
+    platform_tracing: IPlatformTracing | None = None,
 ) -> HubHarness:
     """A migrated, fully-wired hub over ``tmp_path`` with fake external seams; ``hub.client`` is a
     :class:`RunnerFleetClient`. ``work_sources=None`` seeds one fake source and ``{}`` none; ``link=False`` leaves
@@ -2195,7 +2196,7 @@ def build_hub(
         system_artifacts=system_artifacts or SYSTEM_ARTIFACTS_PACKAGED,
         graphs=graphs,
         config=config,
-        platform_tracing=DisabledPlatformTracing(),
+        platform_tracing=platform_tracing or DisabledPlatformTracing(),
         actions=actions,
         settings=settings,
         versions=HubVersionWindow(hub_version or __version__, version_window),
@@ -2217,7 +2218,7 @@ def build_hub(
     work_source_registry = WorkSourceRegistry(built_sources, closers=closers, editors=editors)
 
     process.resolver.get(OpenTenants).refresh()
-    app = create_hub_app(config, process=process)
+    app = create_hub_app(config, process=process, platform_tracing=platform_tracing)
     client = RunnerFleetClient(app, process=process, tenant=default.tenant, register_claimants=auto_register_claimants)
     # Warm FastAPI's per-router route-resolution cache: it lazily caches routes on first
     # use, which is thread-unsafe under the component tier's OS-thread races.

@@ -1,3 +1,4 @@
+import { injectHostOrder } from './host-order';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -82,6 +83,7 @@ export class RunnersPage {
   /** The page's last pause/resume failure, or `null` ("report, don't swallow") — reset at the
    * start of every new attempt. */
   protected readonly actionError = signal<string | null>(null);
+  protected readonly order = injectHostOrder((message) => this.actionError.set(message));
 
   protected toggle(row: RunnerRow): void {
     this.actionError.set(null);

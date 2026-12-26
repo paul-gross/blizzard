@@ -181,6 +181,7 @@ class GraphView(WireModel):
     definition_yaml: str
     #: The mark shown for the graph; ``None`` where the graph authored none.
     mark: MarkView | None = None
+    ends: dict[str, MarkView] = {}
 
 
 class GraphSyncEntry(WireModel):
@@ -221,6 +222,7 @@ class GraphSummaryView(WireModel):
     lifecycle: Annotated[GraphLifecycle | Unrecognized, OPEN] = GraphLifecycle.EFFECTIVE
     #: The mark shown for the graph; ``None`` where the graph authored none.
     mark: MarkView | None = None
+    ends: dict[str, MarkView] = {}
 
 
 GRAPH_DEFINITION_INVALID: Final = "urn:blizzard:problem:graph-definition-invalid"

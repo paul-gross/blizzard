@@ -88,9 +88,11 @@ def _leaves(node: dict[str, Any]) -> dict[str, bool]:
 
 @pytest.mark.parametrize("name,root", ROOTS, ids=[name for name, _ in ROOTS])
 def test_exactly_the_commands_winter_implements_are_deprecated(name: str, root: click.Group) -> None:
-    """The parity ledger says which commands the native client carries; each is deprecated here and no local one is."""
+    """Only Python commands shared with the native client are deprecated. Native-only commands have no Python leaf."""
     ledger = json.loads((repo_root() / "tests" / "fleet-cli" / f"{name}.json").read_text())
-    assert _leaves(build(name, root)) == {path: row["state"] == "implemented" for path, row in ledger.items()}
+    assert _leaves(build(name, root)) == {
+        path: row["state"] == "implemented" for path, row in ledger.items() if not row.get("native_only")
+    }
 
 
 @pytest.mark.parametrize("name,root", ROOTS, ids=[name for name, _ in ROOTS])

@@ -81,6 +81,7 @@ HostChangeKind = Literal[
     "added",
     "reported",
     "adopted",
+    "moved",
     "released",
     "token-enrolled",
     "token-revoked",

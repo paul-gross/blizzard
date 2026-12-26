@@ -52,6 +52,7 @@ export function graphEdgeView(overrides: Partial<GraphEdgeView> = {}): GraphEdge
 /** An enabled two-node graph, `build` then `review`, entered at `build`. */
 export function graphView(overrides: Partial<GraphView> = {}): GraphView {
   return {
+    ends: {},
     graph_id: 'gr_build',
     name: 'build',
     entry_node_id: 'nd_build',

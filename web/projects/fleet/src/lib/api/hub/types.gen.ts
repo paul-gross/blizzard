@@ -2470,6 +2470,10 @@ export type ChunkDetail = {
      */
     open_prs: Array<PrView>;
     /**
+     * Operator Completed At
+     */
+    operator_completed_at: string | null;
+    /**
      * Pausable
      */
     pausable: boolean;
@@ -2518,6 +2522,10 @@ export type ChunkDetail = {
     runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
+    /**
+     * Stopped At
+     */
+    stopped_at: string | null;
     /**
      * Terminal
      */
@@ -6447,6 +6455,21 @@ export type EgressStatusResponse = {
 };
 
 /**
+ * EndMarkView
+ */
+export type EndMarkView = {
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Graph Id
+     */
+    graph_id: string;
+    mark: MarkView;
+};
+
+/**
  * EnvTimelineBlockView
  *
  * One node step on an environment's track, its chunk, runner and node named by id into the view's tables.
@@ -9890,9 +9913,13 @@ export type GraphMarkView = {
 /**
  * GraphMarksView
  *
- * Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.
+ * Marked graphs, nodes and ends of the tenant, superseded and retired graphs included.
  */
 export type GraphMarksView = {
+    /**
+     * Ends
+     */
+    ends: Array<EndMarkView>;
     /**
      * Graphs
      */
@@ -10161,6 +10188,12 @@ export type GraphSummaryView = {
      */
     effective: boolean;
     /**
+     * Ends
+     */
+    ends: {
+        [key: string]: MarkView;
+    };
+    /**
      * Entry Node Id
      */
     entry_node_id: string;
@@ -10292,6 +10325,12 @@ export type GraphView = {
      * Enabled
      */
     enabled: boolean;
+    /**
+     * Ends
+     */
+    ends: {
+        [key: string]: MarkView;
+    };
     /**
      * Entry Node Id
      */
@@ -10428,7 +10467,7 @@ export type HostChangedPayload = {
     /**
      * Kind
      */
-    kind: 'added' | 'reported' | 'adopted' | 'released' | 'token-enrolled' | 'token-revoked' | 'retired';
+    kind: 'added' | 'reported' | 'adopted' | 'moved' | 'released' | 'token-enrolled' | 'token-revoked' | 'retired';
 };
 
 /**
@@ -10562,6 +10601,26 @@ export type HostLifecycleRequest = {
 };
 
 /**
+ * HostMoveRequest
+ *
+ * Choose exactly one placement in the tenant's display order. Anchors are live host ids.
+ */
+export type HostMoveRequest = {
+    /**
+     * After
+     */
+    after?: string | null;
+    /**
+     * Before
+     */
+    before?: string | null;
+    /**
+     * Front
+     */
+    front?: boolean;
+};
+
+/**
  * HostNameTakenProblem
  *
  * A live host already holds the requested name.
@@ -10687,7 +10746,7 @@ export type HostRecordResponse = {
 /**
  * HostRegistryListResponse
  *
- * The host registry as operators list it — every added host, oldest first.
+ * The host registry as operators list it — hosts in tenant display order.
  */
 export type HostRegistryListResponse = {
     /**
@@ -17792,8 +17851,8 @@ export type RunnerRegistrationResponse = {
 /**
  * RunnerRegistryListResponse
  *
- * The fleet registry as operators list it — every added runner, oldest first, each with its
- * connection condition. Two runners may share a name; each is listed under its own id.
+ * Runners in host order, oldest first within each host and unhosted last, with their connection condition.
+ * Two runners may share a name; each is listed under its own id.
  */
 export type RunnerRegistryListResponse = {
     /**
@@ -33561,6 +33620,60 @@ export type EnrollHostApiHostsHostIdEnrollmentsPostResponses = {
 };
 
 export type EnrollHostApiHostsHostIdEnrollmentsPostResponse = EnrollHostApiHostsHostIdEnrollmentsPostResponses[keyof EnrollHostApiHostsHostIdEnrollmentsPostResponses];
+
+export type MoveHostApiHostsHostIdMovePostData = {
+    body: HostMoveRequest;
+    path: {
+        /**
+         * Host Id
+         */
+        host_id: string;
+    };
+    query?: never;
+    url: '/api/hosts/{host_id}/move';
+};
+
+export type MoveHostApiHostsHostIdMovePostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | HostNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type MoveHostApiHostsHostIdMovePostError = MoveHostApiHostsHostIdMovePostErrors[keyof MoveHostApiHostsHostIdMovePostErrors];
+
+export type MoveHostApiHostsHostIdMovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: HostRegistryView;
+};
+
+export type MoveHostApiHostsHostIdMovePostResponse = MoveHostApiHostsHostIdMovePostResponses[keyof MoveHostApiHostsHostIdMovePostResponses];
 
 export type ReleaseRunnersApiHostsHostIdReleasesPostData = {
     body: HostRunnersRequest;

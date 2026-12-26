@@ -1587,7 +1587,7 @@ class SubmissionTermsStanding(HubQueryCheck):
 
 
 class MarkIconHeld(HubQueryCheck):
-    """``hub:mark-icon-held`` — every ``icon_digest`` a graph, graph node, host or runner registration carries names an
+    """``hub:mark-icon-held`` — every icon digest a graph, node, end, host or runner registration carries names an
     icon its own tenant holds. An icon is held on the unit that names it and never removed, and no foreign key says
     so."""
 
@@ -1595,13 +1595,16 @@ class MarkIconHeld(HubQueryCheck):
         icons = hub.mark_icons
         held = {(row.tenant_id, row.digest) for row in self.rows(select(icons.c.tenant_id, icons.c.digest))}
         violations: list[Violation] = []
-        for table, key in (
-            (hub.graphs, hub.graphs.c.graph_id),
-            (hub.graph_nodes, hub.graph_nodes.c.node_id),
-            (hub.hosts, hub.hosts.c.host_id),
-            (hub.runner_registrations, hub.runner_registrations.c.runner_id),
+        for key, digest in (
+            (hub.graphs.c.graph_id, hub.graphs.c.icon_digest),
+            (hub.graphs.c.graph_id, hub.graphs.c.done_icon_digest),
+            (hub.graphs.c.graph_id, hub.graphs.c.stopped_icon_digest),
+            (hub.graph_nodes.c.node_id, hub.graph_nodes.c.icon_digest),
+            (hub.hosts.c.host_id, hub.hosts.c.icon_digest),
+            (hub.runner_registrations.c.runner_id, hub.runner_registrations.c.icon_digest),
         ):
-            marked = select(key, table.c.tenant_id, table.c.icon_digest).where(table.c.icon_digest.is_not(None))
+            table = key.table
+            marked = select(key, table.c.tenant_id, digest.label("icon_digest")).where(digest.is_not(None))
             violations.extend(
                 Violation(
                     "hub:mark-icon-held",

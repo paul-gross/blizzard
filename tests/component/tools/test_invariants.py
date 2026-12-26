@@ -3510,11 +3510,15 @@ def test_a_mark_naming_an_icon_its_own_tenant_does_not_hold_is_a_violation(tmp_p
                     definition_yaml="",
                     created_at=NOW,
                     icon_digest=digest,
+                    done_icon_digest="theirs" if graph_id == "gr_held" else "held",
+                    stopped_icon_digest="missing" if graph_id == "gr_plain" else None,
                 )
             )
 
     assert _project_breaches(engine, "hub:mark-icon-held") == [
-        f"graphs row gr_theirs of tenant {tenant} names icon theirs, which its tenant does not hold"
+        f"graphs row gr_theirs of tenant {tenant} names icon theirs, which its tenant does not hold",
+        f"graphs row gr_held of tenant {tenant} names icon theirs, which its tenant does not hold",
+        f"graphs row gr_plain of tenant {tenant} names icon missing, which its tenant does not hold",
     ]
 
 

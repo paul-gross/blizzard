@@ -144,7 +144,12 @@
               [attr.r]="done.r"
               data-testid="graph-diagram-done"
             />
-            <text class="done-label" [attr.x]="done.x" [attr.y]="done.y + 4" text-anchor="middle">DONE</text>
+            @if (doneMark(); as mark) {
+              <foreignObject [attr.x]="done.x - 10" [attr.y]="done.y - 17" width="20" height="20">
+                <fleet-kit-mark [emoji]="mark.emoji" [iconUrl]="mark.iconUrl" />
+              </foreignObject>
+            }
+            <text class="done-label" [attr.x]="done.x" [attr.y]="done.y + (doneMark() ? 13 : 4)" text-anchor="middle">DONE</text>
           }
 
           @for (migration of o.graph.migrations; track migration.targetGraph) {

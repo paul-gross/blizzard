@@ -29,6 +29,11 @@ describe('eventRunnerIds', () => {
     expect(eventRunnerIds(events, null)).toEqual(['r1', 'r2']);
   });
 
+  it('follows registry order and keeps historical runners last', () => {
+    const events = [{ runnerId: 'r1' }, { runnerId: 'old' }, { runnerId: 'r2' }];
+    expect(eventRunnerIds(events, null, ['r2', 'unused', 'r1'])).toEqual(['r2', 'r1', 'old']);
+  });
+
   it('keeps the selected runner', () => {
     expect(eventRunnerIds([{ runnerId: 'r1' }], 'r9')).toEqual(['r1', 'r9']);
   });

@@ -25,9 +25,17 @@
         [value]="selectedId()"
         (valueChange)="pick.emit($event)"
       >
-      @for (card of list().hosts; track card.id) {
-        <ng-container *ngTemplateOutlet="listCard; context: { $implicit: card, owner: 'host' }" />
-      }
+        <div cdkDropList [cdkDropListDisabled]="!draggable()" (cdkDropListDropped)="dropped($event)">
+          @for (card of list().hosts; track card.id) {
+            <div cdkDrag [cdkDragData]="card.id" [cdkDragDisabled]="!draggable()" class="host-card" [class.armed]="draggable()">
+              <ng-container *ngTemplateOutlet="listCard; context: { $implicit: card, owner: 'host' }" />
+              @if (canMove()) {
+                <app-host-move-buttons [ids]="hostIds()" [index]="$index" [name]="card.name" [moving]="moving()"
+                  (keydown)="$event.stopPropagation()" (move)="moveHost.emit($event)" />
+              }
+            </div>
+          }
+        </div>
       @if (list().hostless.length > 0) {
         <div role="group" aria-labelledby="fleet-hostless-heading">
         <fleet-kit-section-head class="hostless" label="No host" [level]="3" labelId="fleet-hostless-heading" data-testid="fleet-hostless-heading" />
@@ -46,6 +54,7 @@
             [testid]="'fleet-card-' + card.id"
           >
             <span class="line1">
+              @if (owner === 'host' && draggable()) { <app-reorder-grip /> }
               <app-status-light class="dot" [light]="card.light" />
               <span class="name" data-testid="fleet-card-name"><fleet-marked-name [owner]="owner" [ownerId]="card.id" [name]="card.name" /></span>
               <span class="agents" data-testid="fleet-card-agents">
