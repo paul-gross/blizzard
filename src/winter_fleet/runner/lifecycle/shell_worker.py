@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event, Thread
@@ -15,6 +16,7 @@ from winter_fleet.runner.environments.repository import IdentifiedBinding
 from winter_fleet.runner.hub.check_plan import Candidate, Plan, PlanRequest
 from winter_fleet.runner.hub.client import CheckPlanDeferred, CheckPlanRefused, ICheckPlanner
 from winter_fleet.runner.process.check_supervisor import CheckSupervisor, CleanupUnproven, ICheckSupervision
+from winter_fleet.runner.process.child_env import StepToolProfile
 from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs, ScratchOwnershipMismatchError
 
 
@@ -47,6 +49,8 @@ class ShellWorker:
     scratch: IWorkerScratchDirs
     route_id: str
     supervision: ICheckSupervision
+    #: Whether a command launched now is marked as a fleet session's.
+    marked: Callable[[], bool]
     incarnation: str = field(default_factory=lambda: uuid4().hex, init=False)
     cancel: Event = field(default_factory=Event)
     ready: Event = field(default_factory=Event)
@@ -122,7 +126,9 @@ class ShellWorker:
                 self.failure = "workspace checks unavailable"
                 return
             receipt = Path(scratch) / f"shell-clean-{self.incarnation}"
-            with CheckSupervisor(self.supervision.channel(receipt, profile)) as supervisor:
+            with CheckSupervisor(
+                self.supervision.channel(receipt, StepToolProfile(profile, self.marked))
+            ) as supervisor:
                 self.supervisor = supervisor
                 self._run(supervisor, selected, plan.timeout_seconds)
         except CheckPlanDeferred:

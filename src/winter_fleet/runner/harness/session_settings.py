@@ -21,6 +21,8 @@ class SessionEnvironment:
     shell: str
     #: The worker-only layer, read once at capture, which :meth:`worker` applies and :meth:`tool` does not.
     overlay: tuple[tuple[str, str], ...] = ()
+    #: Whether :meth:`worker` marks what it builds as a fleet session's.
+    fleet_session: bool = False
 
     @classmethod
     def capture(cls, env: AllowlistedEnv, env_file_text: IEnvFileText) -> "SessionEnvironment":
@@ -35,7 +37,9 @@ class SessionEnvironment:
         return ChildEnv(self.pairs)
 
     def worker(self, identity: Mapping[str, str]) -> ChildEnv:
-        return worker_profile(self.tool(), dict(self.overlay), self.shell, identity)
+        env = worker_profile(self.tool(), dict(self.overlay), self.shell, identity)
+        # Last, so neither the identity nor the overlay can put a hub credential or address back.
+        return env.for_fleet_session() if self.fleet_session else env
 
 
 @domain_model
@@ -67,6 +71,10 @@ class SessionSettings:
     prompt_prefix: str = ""
     #: The binding's own environment keys that, beside the shared ones, locate its session/config home.
     home_environment_keys: tuple[str, ...] = ()
+
+    def for_step(self, *, marked: bool) -> "SessionSettings":
+        """These settings for a session a step launches, ``marked`` as a fleet session's or not."""
+        return replace(self, environment=replace(self.environment, fleet_session=marked))
 
     def resumed(self, origin: "SessionSettings | None", recorded_root: str | None) -> "SessionSettings":
         """The settings to resume a session with: this launch's values, the session's original locating

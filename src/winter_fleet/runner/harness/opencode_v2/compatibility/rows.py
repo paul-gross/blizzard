@@ -61,7 +61,8 @@ DECLARED_DEGRADATIONS: tuple[Degradation, ...] = (
     ),
     Degradation(
         ProofRow.SESSION_ENVIRONMENT,
-        "a subagent's tools run without the lease's environment or identity, which the driver never applies to a child",
+        "a subagent's tools run without the step's environment until the driver applies it, and throughout while the"
+        " agent-access flag is off",
     ),
 )
 

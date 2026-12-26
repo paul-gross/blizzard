@@ -74,7 +74,7 @@ def opencode_attend(
     except BIND_FAULTS as exc:
         raise click.ClickException(f"no OpenCode service holds the session: {exc}") from exc
     try:
-        SessionHandover(core, warn=partial(click.echo, err=True), monotonic_clock=monotonic_clock).prepare(
+        SessionHandover(core, os.environ, warn=partial(click.echo, err=True), monotonic_clock=monotonic_clock).prepare(
             session_id, model
         )
     except AttendError as exc:

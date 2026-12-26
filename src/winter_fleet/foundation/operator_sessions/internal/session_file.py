@@ -9,6 +9,7 @@ from pathlib import Path
 
 import platformdirs
 
+from winter_fleet.foundation.fleet_session import is_fleet_session
 from winter_fleet.foundation.operator_sessions import IReadSessionStore, IWriteSessionStore, SessionStoreClosed
 from winter_fleet.foundation.roles import collaborator
 from winter_fleet.foundation.untyped import as_table
@@ -18,9 +19,6 @@ from winter_fleet.foundation.untyped import as_table
 _DIRECTORY = ("winter", "fleet")
 _LEGACY_DIRECTORY = ("blizzard",)
 _FILENAME = "sessions.json"
-
-#: Set, to any value, in every session the fleet launches.
-_FLEET_MARK = "WR_FLEET"
 
 
 def _state_home() -> Path:
@@ -51,7 +49,7 @@ class SessionFile:
         path = _state_home().joinpath(*_DIRECTORY, _FILENAME)
         config = Path(platformdirs.user_config_dir())
         olds = (config.joinpath(*_DIRECTORY, _FILENAME), config.joinpath(*_LEGACY_DIRECTORY, _FILENAME))
-        return cls(path, tuple(old for old in olds if old != path), fleet_session=bool(os.environ.get(_FLEET_MARK)))
+        return cls(path, tuple(old for old in olds if old != path), fleet_session=is_fleet_session(os.environ))
 
     def load(self, hub_url: str) -> str | None:
         return self._all().get(_key(hub_url))

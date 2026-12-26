@@ -138,7 +138,15 @@ def advance_shell(ctx: ShellContext, lease: Lease, journal: ShellAttempt) -> Non
         return
     if worker is None:
         request = PlanRequest(token, lease.lease_id, lease.epoch, lease.node_id)
-        worker = ShellWorker(primary, provider, request, ctx.worker_scratch, view.route_id, ctx.shell_runs.supervision)
+        worker = ShellWorker(
+            primary,
+            provider,
+            request,
+            ctx.worker_scratch,
+            view.route_id,
+            ctx.shell_runs.supervision,
+            ctx.flags.marks_sessions,
+        )
         ctx.shell_runs.active[lease.lease_id] = worker
         worker.start(ctx.hub)
         return

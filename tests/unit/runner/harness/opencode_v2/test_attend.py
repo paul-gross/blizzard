@@ -1,5 +1,5 @@
 """Handing an OpenCode 2 session to the operator against an in-memory service: the tree stopped before the rules are
-replaced, the stamped model reasserted, a failed stop only warned, a failed rule swap or a missing or foreign session
+replaced, a marked tree given the operator's environment, the stamped model reasserted, a failed stop only warned, a failed rule swap or a missing or foreign session
 refused, and the argv and model option that open it."""
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import pytest
 
 from tests.support.opencode_v2_session_service import MODEL, REGISTRATION, SessionService, SessionTransport
 from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.harness.json_value import JsonObject
 from winter_fleet.runner.harness.opencode_v2.attend import (
     AttendError,
     SessionHandover,
@@ -20,14 +21,16 @@ from winter_fleet.runner.harness.opencode_v2.attend import (
 )
 from winter_fleet.runner.harness.opencode_v2.client import ModelReference
 from winter_fleet.runner.harness.opencode_v2.driver import DriverCore
-from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES
+from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES, recording_mark
 from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
 
 ROOT = "ses_01JROOT0000000000000000000"
 CHILD = "ses_01JCHILD000000000000000000"
 _DENIES = [rule.payload() for rule in FIXED_DENIES]
-_FLEET = {"blizzard": {"runner": "run_1", "lease": "lease_1"}}
+_FLEET: JsonObject = {"blizzard": {"runner": "run_1", "lease": "lease_1"}}
 LUNA = ModelReference("openai", "gpt-6-luna", "high")
+#: The operator's own shell, opened from inside a fleet session.
+_SHELL = {"PATH": "/usr/bin", "WH_URL": "https://hub.example", "WR_FLEET": "1", "WH_TOKEN": "fleet"}
 
 
 @dataclass
@@ -62,7 +65,12 @@ def _handover(
     clock = clock or ManualMonotonicClock()
     core = DriverCore(lambda: REGISTRATION, transport, monotonic_clock=clock, poll_seconds=0.0)
     return SessionHandover(
-        core, warn=warnings.append, monotonic_clock=clock, stop_seconds=stop_seconds, poll_seconds=poll_seconds
+        core,
+        _SHELL,
+        warn=warnings.append,
+        monotonic_clock=clock,
+        stop_seconds=stop_seconds,
+        poll_seconds=poll_seconds,
     )
 
 
@@ -79,6 +87,34 @@ def test_the_tree_is_stopped_and_the_rules_replaced_with_the_attended_set() -> N
     order = [r.method for r in transport.requests if r.url.endswith(("/interrupt", ROOT)) and r.method != "GET"]
     assert order == ["POST", "POST", "PATCH"]
     assert service.switched == [] and warnings == []
+
+
+def _marked_service() -> SessionService:
+    service = _service()
+    service.sessions[ROOT]["metadata"] = recording_mark(_FLEET)
+    service.environments = {ROOT: {"WR_FLEET": "1", "WH_TOKEN": "t"}, CHILD: {"WR_FLEET": "1", "WH_TOKEN": "t"}}
+    return service
+
+
+def test_a_marked_tree_takes_the_operators_environment_without_the_mark_or_a_token() -> None:
+    service = _marked_service()
+    _handover(SessionTransport(service), []).prepare(ROOT)
+    operators = {"PATH": "/usr/bin", "WH_URL": "https://hub.example"}
+    assert service.environments == {ROOT: operators, CHILD: operators}
+
+
+def test_an_unmarked_tree_keeps_its_environment() -> None:
+    service = _service()
+    service.environments = {ROOT: {"WH_TOKEN": "t"}}
+    _handover(SessionTransport(service), []).prepare(ROOT)
+    assert service.environments == {ROOT: {"WH_TOKEN": "t"}}
+
+
+def test_an_environment_that_cannot_be_replaced_refuses_the_handover() -> None:
+    service = _marked_service()
+    service.failing["/environment"] = 500
+    with pytest.raises(AttendError, match="cannot replace the environment"):
+        _handover(SessionTransport(service), []).prepare(ROOT)
 
 
 def test_a_session_on_another_model_is_switched_back_to_the_stamped_one() -> None:

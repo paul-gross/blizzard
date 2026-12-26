@@ -23,6 +23,7 @@ from tests.support.runner_fakes import (
     FakeProvider,
     FakeWorktreeGit,
     fixed_hub_token,
+    fleet_flags,
     make_host_stores,
     make_session_resolver,
     make_store,
@@ -148,6 +149,7 @@ class _RealRunner:
             self.store, [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
         )
         self.ctx = LoopContext(
+            flags=fleet_flags(),
             shell_runs=ShellRuns(CHECKS),
             marks=mark_reports(),
             stores=make_stores(self.store),

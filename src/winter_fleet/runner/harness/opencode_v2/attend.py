@@ -1,16 +1,18 @@
 """Handing a fleet session to the operator: its tree is stopped, best effort, its rules replaced with the attended set,
-and its model reasserted before the operator's own OpenCode opens it. A session whose rules cannot be replaced, or one
-no Winter Fleet runner minted, is never opened."""
+a marked tree's environment replaced with the operator's own, and its model reasserted before the operator's own
+OpenCode opens it. A session whose rules or environment cannot be replaced, or one no Winter Fleet runner minted, is
+never opened."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from winter_fleet.foundation.clock import IMonotonicClock
+from winter_fleet.foundation.fleet_session import person_session
 from winter_fleet.runner.harness.opencode_v2.client import ModelReference, ServiceRequestError, ServiceShapeError
 from winter_fleet.runner.harness.opencode_v2.driver import DriverCore
-from winter_fleet.runner.harness.opencode_v2.request import ATTENDED_RULES, METADATA_KEY
+from winter_fleet.runner.harness.opencode_v2.request import ATTENDED_RULES, METADATA_KEY, holds_mark
 from winter_fleet.runner.harness.opencode_v2.shapes import OpenCodeTwoShapeError, SessionRecord, parse_session
 from winter_fleet.runner.harness.opencode_v2.transport import ServiceUnreachableError
 
@@ -22,8 +24,8 @@ _SERVICE_FAULTS = (ServiceRequestError, ServiceShapeError, ServiceUnreachableErr
 
 
 class AttendError(RuntimeError):
-    """The session cannot be handed over: it does not exist, is not a fleet session, or its rules could not be
-    replaced."""
+    """The session cannot be handed over: it does not exist, is not a fleet session, or its rules or
+    environment could not be replaced."""
 
 
 def attended_argv(binary: str, session_id: str) -> list[str]:
@@ -44,9 +46,12 @@ def parse_model_option(text: str) -> ModelReference:
 
 
 class SessionHandover:
+    """Hands a session to the operator whose shell holds ``environment``."""
+
     def __init__(
         self,
         core: DriverCore,
+        environment: Mapping[str, str],
         *,
         warn: Callable[[str], None],
         monotonic_clock: IMonotonicClock,
@@ -54,14 +59,15 @@ class SessionHandover:
         poll_seconds: float = 0.2,
     ) -> None:
         self._core = core
+        self._environment = person_session(environment)
         self._warn = warn
         self._stop_seconds = stop_seconds
         self._poll_seconds = poll_seconds
         self._clock = monotonic_clock
 
     def prepare(self, session_id: str, model: ModelReference | None = None) -> None:
-        """Make ``session_id`` the operator's: stop its tree, replace its rules, and switch it to ``model`` when it
-        runs another; raises :class:`AttendError`."""
+        """Make ``session_id`` the operator's: stop its tree, replace its rules and a marked tree's environment, and
+        switch it to ``model`` when it runs another; raises :class:`AttendError`."""
         client = self._core.client
         session = self._fleet_session(session_id)
         try:
@@ -72,12 +78,21 @@ class SessionHandover:
             client.update_session(session_id, rules=ATTENDED_RULES)
         except _SERVICE_FAULTS as exc:
             raise AttendError(f"cannot replace session {session_id}'s rules with the attended set: {exc}") from exc
+        if holds_mark(session.metadata):
+            self._replace_environment(session_id)
         if model is None or session.model == model:
             return
         try:
             client.switch_model(session_id, model)
         except _SERVICE_FAULTS as exc:
             self._warn(f"could not switch session {session_id} to {model_option(model)}, opening it anyway: {exc}")
+
+    def _replace_environment(self, session_id: str) -> None:
+        try:
+            for member in self._core.tree(session_id):
+                self._core.client.set_environment(member, self._environment)
+        except _SERVICE_FAULTS as exc:
+            raise AttendError(f"cannot replace the environment of session {session_id}'s tree: {exc}") from exc
 
     def _fleet_session(self, session_id: str) -> SessionRecord:
         try:

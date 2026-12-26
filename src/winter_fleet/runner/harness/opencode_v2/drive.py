@@ -1,6 +1,7 @@
 """One OpenCode 2 turn, driven to its end: the session minted or reopened, prompted, watched by polling until its
-whole tree settles — answering what it asks, covering each child with the session's rules, heartbeating on tool
-completions, compacting at the lease's window — and its result written. The event stream only wakes a poll early."""
+whole tree settles — answering what it asks, covering each child with the session's rules and, in a marked fleet
+session, its environment, heartbeating on tool completions, compacting at the lease's window — and its result written.
+The event stream only wakes a poll early."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from typing import TextIO
 
 from winter_fleet.foundation.clock import IMonotonicClock
 from winter_fleet.foundation.crash import crashpoint
+from winter_fleet.foundation.fleet_session import is_fleet_session
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.runner.harness.autonomy import Autonomy
 from winter_fleet.runner.harness.opencode_v2.client import (
@@ -27,7 +29,7 @@ from winter_fleet.runner.harness.opencode_v2.driver import (
     ServiceRestartedError,
 )
 from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind, TurnError, classify_error
-from winter_fleet.runner.harness.opencode_v2.request import DriveRequest
+from winter_fleet.runner.harness.opencode_v2.request import DriveRequest, holds_mark, recording_mark
 from winter_fleet.runner.harness.opencode_v2.result import Decision, DriverResult, Outcome, ResultWriter, Step
 from winter_fleet.runner.harness.opencode_v2.shapes import (
     STEP_TYPES,
@@ -107,6 +109,9 @@ class TurnDriver:
         self._core = core
         self._request = request
         self._environment = dict(environment)
+        self._marked = is_fleet_session(environment)
+        #: Whether each child takes the turn's environment: a marked turn's, or one replacing an earlier turn's mark.
+        self._covers_environment = self._marked
         self._writer = ResultWriter(out, request.session_id)
         self._heartbeat = heartbeat
         self._stop = stop
@@ -172,7 +177,7 @@ class TurnDriver:
             spec = SessionCreate(
                 id=request.session_id,
                 directory=request.directory,
-                metadata=request.metadata(),
+                metadata=recording_mark(request.metadata()) if self._marked else request.metadata(),
                 rules=request.rules,
                 model=request.model,
                 agent=request.agent,
@@ -189,6 +194,11 @@ class TurnDriver:
         if not request.minted_here(session.metadata):
             raise _Refused(self._missing())
         client.update_session(request.session_id, rules=request.rules)
+        if holds_mark(session.metadata):
+            self._covers_environment = True
+        elif self._marked:
+            # Recorded first, so a takeover after a crash here still knows to replace the environment.
+            client.update_session(request.session_id, metadata=recording_mark(session.metadata))
         client.set_environment(request.session_id, self._environment)
         if request.model is not None and session.model != request.model:
             client.switch_model(request.session_id, request.model)
@@ -232,7 +242,12 @@ class TurnDriver:
         return poll
 
     def _seed(self, poll: _Poll) -> None:
-        """What the tree held before this turn's prompt: its messages are earlier turns', never this one's."""
+        """What the tree held before this turn's prompt: its messages are earlier turns', never this one's, and its
+        children take this turn's environment where the turn covers it."""
+        if self._covers_environment:
+            for session_id in poll.parents:
+                if session_id != self._request.session_id:
+                    self._core.client.set_environment(session_id, self._environment)
         for messages in poll.messages.values():
             for message in messages:
                 self._baseline.add(message.id)
@@ -281,10 +296,12 @@ class TurnDriver:
             raise ServiceUnreachableError(f"every poll failed for {self._failing_bound_seconds:.0f}s")
 
     def _cover_children(self, poll: _Poll) -> None:
-        """Apply the session's rules to each child as it appears; a child never inherits them, nor the environment,
-        which the driver does not apply to it."""
+        """Apply the session's rules, and the turn's environment where the turn covers it, to each child as it
+        appears; a child inherits neither."""
         for session_id in poll.parents:
             if session_id not in self._covered:
+                if self._covers_environment:
+                    self._core.client.set_environment(session_id, self._environment)
                 self._core.client.update_session(session_id, rules=self._request.rules)
                 self._covered.add(session_id)
 

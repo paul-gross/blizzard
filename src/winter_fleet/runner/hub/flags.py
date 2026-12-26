@@ -25,6 +25,10 @@ class FlagsHolder:
         """Read the ``fleet`` flags as ``answer`` says from now on, over the boot resolution."""
         self._flags = self._boot.with_fleet_answer(answer)
 
+    def marks_sessions(self) -> bool:
+        """Whether what is launched for a step now is marked as a fleet session."""
+        return self.current().on("agent-access")
+
 
 def borrowed_runner_flags(flags: Flags) -> FlagsHolder:
     """A host-free runner child's flags: the app's own, which no hub answer moves."""

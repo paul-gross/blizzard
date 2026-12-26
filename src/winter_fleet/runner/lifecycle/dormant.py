@@ -828,6 +828,7 @@ class DormantSession:
             # `generation` is the one this wake launches; the session being resumed ran under the one before.
             stamp = self.ctx.stores.liveness.spawn_settings(lease.lease_id, generation - 1)
             settings = settings.resumed(origin, stamp.transcripts_root if stamp is not None else None)
+            settings = settings.for_step(marked=self.ctx.flags.marks_sessions())
             resumed, version = spawner.launching(
                 session.harness_id,
                 harness.observe_version,

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.runner.lifecycle.judgement.check_runner import CheckOutcome, ICheckRunner
-from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_env import IToolProfile
 from winter_fleet.runner.process.child_processes import IChildProcesses, ShellCommand
 
 _log = get_logger("winter_fleet.runner.checks")
@@ -40,14 +40,14 @@ class CheckOutput:
 class SubprocessCheckRunner:
     """Run a node's ``checks:`` command in a leased worktree, via the shell."""
 
-    def __init__(self, *, children: IChildProcesses, env: ChildEnv, tail_chars: int) -> None:
+    def __init__(self, *, children: IChildProcesses, env: IToolProfile, tail_chars: int) -> None:
         self._children = children
         self._env = env
         self._tail_chars = tail_chars
 
     def run(self, command: str, cwd: str, timeout: int) -> CheckOutcome:
         # A check is an authored shell string (`mise run lint`), not an argv.
-        result = self._children.run(ShellCommand(command), cwd=cwd, env=self._env, timeout=timeout)
+        result = self._children.run(ShellCommand(command), cwd=cwd, env=self._env.current(), timeout=timeout)
         if result.timed_out:
             # A timeout is a red check, never a raise — a hung check cannot wedge the tick.
             captured = CheckOutput.of(result.stdout, result.stderr, note=f"\n[timed out after {timeout}s]")

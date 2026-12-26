@@ -27,9 +27,11 @@ from tests.support.loop_roots import loop_context_of
 from tests.support.marks import mark_reports
 from tests.support.runner_process import StandaloneRunner, build_runner_process
 from tests.support.runner_units import pause_service_over, record_served_answer, transactions_over
+from winter_fleet.cli.config_inputs import packaged_flag_registry
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock
 from winter_fleet.foundation.credential_renewal import RenewalResult
+from winter_fleet.foundation.flags import resolve_flags
 from winter_fleet.foundation.invariants import Violation
 from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
@@ -100,6 +102,7 @@ from winter_fleet.runner.hub.client import (
     UnenforceableGate,
     VersionRefusal,
 )
+from winter_fleet.runner.hub.flags import FlagsHolder
 from winter_fleet.runner.hub.held_token import HubTokenHolder
 from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
 from winter_fleet.runner.hub.mark_reports import MarkReports
@@ -1471,6 +1474,8 @@ class FakeHarness:
         # Scriptable, not the null source; defaults to an empty
         # `FakeTranscriptSource` (every session `not_found`, no lines, no size).
         self._transcript_source: IHarnessTranscriptSource = transcript_source or FakeTranscriptSource()
+        #: Whether each spawn, judge and resume was launched marked as a fleet session, in order.
+        self.launched_marked: list[bool] = []
         # Scripted `classify_usage_limit` reply — `None` (the default)
         # classifies every invocation as not usage-limited, unchanged from before this slice.
         # `usage_limit_from_call` (1-indexed) lets a test script a worker-generation exit as
@@ -1502,6 +1507,7 @@ class FakeHarness:
                 session_settings.effort,
                 session_settings.compaction_window,
             )
+            self.launched_marked.append(session_settings.environment.fleet_session)
         self.spawns.append((envelope, preamble))
         self.resume_froms.append(resume_from)
         self.spawn_model_effort.append((model, effort))
@@ -1548,6 +1554,7 @@ class FakeHarness:
                 session_settings.effort,
                 session_settings.compaction_window,
             )
+            self.launched_marked.append(session_settings.environment.fleet_session)
         self.judged.append((session_cwd, session_id, judgement_prompt))
         self.judge_preambles.append(preamble)
         self.judge_model_effort.append((model, effort))
@@ -1587,6 +1594,7 @@ class FakeHarness:
                 session_settings.effort,
                 session_settings.compaction_window,
             )
+            self.launched_marked.append(session_settings.environment.fleet_session)
         self.resumed.append((session_cwd, session_id, message))
         self.resume_models.append(model)
         self.resume_efforts.append(effort)
@@ -2062,6 +2070,7 @@ def make_context(
             )
     publisher = RunnerEventPublisher(events, FIXTURE_RUNNER_ID) if events is not None else None
     context = LoopContext(
+        flags=fleet_flags(),
         marks=marks if marks is not None else mark_reports(),
         shell_runs=ShellRuns(CHECKS),
         stores=_stores,
@@ -2110,6 +2119,13 @@ def make_context(
         harness_health=harness_health,
     )
     return context
+
+
+def fleet_flags(*, agent_access: bool = False) -> FlagsHolder:
+    """A runner's flags under the packaged registry, as its hub's answer leaves them."""
+    holder = FlagsHolder(resolve_flags(packaged_flag_registry(), "runner", {}).flags)
+    holder.apply_fleet_answer({"agent-access": agent_access})
+    return holder
 
 
 def with_harness_sets(ctx: LoopContext, sets: HarnessSets) -> LoopContext:
@@ -2193,6 +2209,7 @@ def make_envelope(
     retries_max: int | None = 2,
     graph_name: str | None = None,
     work_refs: list[dict[str, str]] | None = None,
+    acts_on_hub: bool = False,
 ) -> Envelope:
     """A minimal runner-node envelope for a step test.
 
@@ -2209,7 +2226,6 @@ def make_envelope(
         executor=Executor.RUNNER,
         session=session if session is not None else SessionMode.FRESH,
         session_source=session_source,
-    acts_on_hub: bool = False,
         session_name=session_name,
         session_model=session_model or [],
         session_harnesses=session_harnesses or [],
@@ -2223,6 +2239,7 @@ def make_envelope(
         checks_timeout=checks_timeout,
         time_limit_seconds=time_limit_seconds,
         nudges=nudges,
+        acts_on_hub=acts_on_hub,
         produces=[p if isinstance(p, ProducesSpec) else ProducesSpec(name=p) for p in produces or []],
         choices=[Choice(name=n, description=d, requires_checks=n in gated) for n, d in choices],
     )
@@ -2239,7 +2256,6 @@ def make_envelope(
     )
 
 
-        acts_on_hub=acts_on_hub,
 def claimed_outcome(
     chunk_id: str, envelope: Envelope, *, runner_id: str = "r1", route_token: str = "rtok_test"
 ) -> RouteClaimOutcome:

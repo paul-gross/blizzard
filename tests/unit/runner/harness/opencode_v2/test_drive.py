@@ -1,5 +1,5 @@
-"""The OpenCode 2 turn driver against an in-memory service: minting and reopening a session, the environment applied
-to the root alone and the rules to every child, permission and form replies, heartbeat from tool completions,
+"""The OpenCode 2 turn driver against an in-memory service: minting and reopening a session, the rules applied
+to every child and the environment to the root, and to its children once marked, permission and form replies, heartbeat from tool completions,
 compaction at the lease's window, completion only once the whole tree settles, signal-to-interrupt, a service
 restart, polling with the event stream lost, and the result it writes."""
 
@@ -27,18 +27,20 @@ from tests.support.opencode_v2_session_service import (
 )
 from winter_fleet.foundation.clock import IMonotonicClock, ManualMonotonicClock, SystemMonotonicClock
 from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.json_value import JsonObject
 from winter_fleet.runner.harness.opencode_v2.client import ModelReference
 from winter_fleet.runner.harness.opencode_v2.drive import REFUSAL_MESSAGE, TurnDriver
 from winter_fleet.runner.harness.opencode_v2.driver import DriverCore
 from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind
 from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
-from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES, DriveKind, DriveRequest
+from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES, DriveKind, DriveRequest, recording_mark
 from winter_fleet.runner.harness.opencode_v2.result import DriverResult, Outcome, parse_result
 
 ROOT = "ses_01JROOT0000000000000000000"
 CHILD = "ses_01JCHILD000000000000000000"
 LUNA = ModelReference("openai", "gpt-6-luna", "high")
 ENVIRONMENT = {"BLIZZARD_LEASE_ID": "lease_1", "PATH": "/usr/bin"}
+MARKED = {**ENVIRONMENT, "WR_FLEET": "1"}
 
 
 def _request(kind: DriveKind = DriveKind.SPAWN, **changes: Any) -> DriveRequest:
@@ -61,6 +63,7 @@ class Harness:
         service: SessionService,
         request: DriveRequest,
         *,
+        environment: dict[str, str] = ENVIRONMENT,
         listen: bool = False,
         clock: IMonotonicClock | None = None,
         grace_seconds: float = 0.5,
@@ -78,7 +81,7 @@ class Harness:
         self.driver = TurnDriver(
             core,
             request,
-            ENVIRONMENT,
+            environment,
             self.out,
             heartbeat=self._beat,
             stop=self.stop,
@@ -221,7 +224,7 @@ def test_a_form_is_cancelled_and_recorded() -> None:
     assert [(d.surface, d.reply, d.request_id) for d in result.decisions] == [("form", "cancel", "frm_1")]
 
 
-def test_a_child_gets_the_rules_never_the_environment_and_its_steps_count() -> None:
+def test_an_unmarked_turns_child_gets_the_rules_never_the_environment_and_its_steps_count() -> None:
     def prompt(service: SessionService, session_id: str, body: Record) -> None:
         service.add_session(CHILD, parent=session_id, permissions=[])
         service.messages[CHILD] = [assistant("msg_c", "child", tools=(tool("call_c"),)), idle("msg_ci")]
@@ -234,6 +237,66 @@ def test_a_child_gets_the_rules_never_the_environment_and_its_steps_count() -> N
     assert CHILD not in service.environments
     assert {(s.session_id, s.parent_id) for s in result.steps} == {(ROOT, None), (CHILD, ROOT)}
     assert result.text == "root" and harness.heartbeats == 1
+
+
+def _runs_a_child(service: SessionService, session_id: str, body: Record) -> None:
+    service.add_session(CHILD, parent=session_id, permissions=[])
+    service.messages[CHILD] = [assistant("msg_c", "child"), idle("msg_ci")]
+    service.messages[session_id] += [assistant("msg_a", "root"), idle("msg_i")]
+
+
+def test_a_marked_turn_gives_a_new_child_its_environment_and_records_the_mark() -> None:
+    service = SessionService(on_prompt=_runs_a_child)
+    Harness(service, _request(), environment=MARKED).run()
+    assert service.environments == {ROOT: MARKED, CHILD: MARKED}
+    assert service.sessions[ROOT]["metadata"] == {
+        "blizzard": {"runner": "run_1", "lease": "lease_1", "fleet_session": True}
+    }
+
+
+EARLIER = "ses_01JEARLIER0000000000000000"
+
+
+def _resumable(*, marked: bool) -> tuple[SessionService, list[dict[str, dict[str, str]]]]:
+    """A session an earlier turn ran with a child of its own, and what each session held as the prompt arrived."""
+    at_prompt: list[dict[str, dict[str, str]]] = []
+
+    def prompt(service: SessionService, session_id: str, body: Record) -> None:
+        at_prompt.append(dict(service.environments))
+        _runs_a_child(service, session_id, body)
+
+    service = SessionService(on_prompt=prompt)
+    metadata: JsonObject = {"blizzard": {"runner": "run_1", "lease": "lease_0"}, "other": 1}
+    service.add_session(ROOT, metadata=recording_mark(metadata) if marked else metadata, model=MODEL)
+    service.add_session(EARLIER, parent=ROOT)
+    earlier = {"WR_FLEET": "1", "BLIZZARD_LEASE_ID": "lease_0"} if marked else {"BLIZZARD_LEASE_ID": "lease_0"}
+    service.environments = {ROOT: earlier, EARLIER: earlier}
+    return service, at_prompt
+
+
+@pytest.mark.parametrize("marked_before", [False, True])
+def test_a_marked_resume_covers_an_earlier_turns_child_before_it_prompts(marked_before: bool) -> None:
+    service, at_prompt = _resumable(marked=marked_before)
+    Harness(service, _request(DriveKind.RESUME), environment=MARKED).run()
+    assert at_prompt == [{ROOT: MARKED, EARLIER: MARKED}]
+    assert service.environments == {ROOT: MARKED, EARLIER: MARKED, CHILD: MARKED}
+    assert service.sessions[ROOT]["metadata"] == {
+        "blizzard": {"runner": "run_1", "lease": "lease_0", "fleet_session": True},
+        "other": 1,
+    }
+
+
+def test_an_unmarked_resume_of_a_marked_tree_replaces_the_mark_on_every_child() -> None:
+    service, at_prompt = _resumable(marked=True)
+    Harness(service, _request(DriveKind.RESUME)).run()
+    assert at_prompt == [{ROOT: ENVIRONMENT, EARLIER: ENVIRONMENT}]
+    assert service.environments[CHILD] == ENVIRONMENT
+
+
+def test_an_unmarked_resume_of_an_unmarked_tree_leaves_its_children_alone() -> None:
+    service, _ = _resumable(marked=False)
+    Harness(service, _request(DriveKind.RESUME)).run()
+    assert service.environments == {ROOT: ENVIRONMENT, EARLIER: {"BLIZZARD_LEASE_ID": "lease_0"}}
 
 
 def test_a_root_idle_before_its_background_child_settles_is_not_done() -> None:

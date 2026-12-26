@@ -60,7 +60,10 @@ def test_the_env_file_is_read_at_capture_so_a_captured_environment_keeps_its_val
     assert captured_environment(allowlisted).worker({}).variables["PROBE"] == "second"
 
 
-@pytest.mark.parametrize("name", ["ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "OPENCODE_CONFIG", "PATH"])
+@pytest.mark.parametrize(
+    "name",
+    ["ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "OPENCODE_CONFIG", "PATH", "WR_FLEET", "WH_TOKEN"],
+)
 def test_a_name_the_runner_writes_or_a_model_override_in_worker_env_is_a_refused_write(
     tmp_path: Path, name: str
 ) -> None:
@@ -108,12 +111,15 @@ def test_an_unreadable_env_file_fails_the_launch_naming_the_path(tmp_path: Path)
         captured_environment(config.worker_env(_TRACING_OFF))
 
 
-def test_an_env_file_stating_path_fails_the_launch_naming_the_path_and_line(tmp_path: Path) -> None:
+@pytest.mark.parametrize("name", ["PATH", "WR_FLEET", "WH_TOKEN"])
+def test_an_env_file_stating_a_refused_name_fails_the_launch_naming_the_path_and_line(
+    tmp_path: Path, name: str
+) -> None:
     env_file = tmp_path / "worker.env"
-    env_file.write_text("FINE=1\n# comment\nPATH=/evil\n")
+    env_file.write_text(f"FINE=1\n# comment\n{name}=/evil\n")
     config = _config(tmp_path, worker_env_file=str(env_file))
 
-    with pytest.raises(HarnessSpawnError, match=rf"{env_file} line 3: PATH"):
+    with pytest.raises(HarnessSpawnError, match=rf"{env_file} line 3: {name}"):
         captured_environment(config.worker_env(_TRACING_OFF))
 
 

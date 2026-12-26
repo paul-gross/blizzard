@@ -36,6 +36,7 @@ from winter_fleet.runner.harness.spawn_cwd import SpawnCwd
 from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource
 from winter_fleet.runner.hub.chunk_status_cache import IChunkViews
 from winter_fleet.runner.hub.client import HubClientError, IHubClient
+from winter_fleet.runner.hub.flags import FlagsHolder
 from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity
 from winter_fleet.runner.hub.outbound import OutboundFacts
 from winter_fleet.runner.leases.asks import IWriteAskRepository
@@ -242,6 +243,8 @@ class SpawnContext(TranscriptPumpContext, GateContext, OrphanContext, ShellRunCo
     def harness_selector(self) -> HarnessSelector: ...
     @property
     def harness_sets(self) -> IInvocationHarnesses | None: ...
+    @property
+    def flags(self) -> FlagsHolder: ...
     def lease_transcript_source(self, lease_id: str, session: SessionReference) -> IHarnessTranscriptSource: ...
     @property
     def harnesses(self) -> SpawnHarnesses: ...
@@ -503,6 +506,7 @@ class Spawner:
                 liveness = self.ctx.stores.liveness
                 stamp = liveness.spawn_settings(prior_id, liveness.lease_generation(prior_id))
                 settings = settings.resumed(origin, stamp.transcripts_root if stamp is not None else None)
+            settings = settings.for_step(marked=self.ctx.flags.marks_sessions())
             pending, version = self.launching(
                 owner,
                 harness.observe_version,
@@ -956,11 +960,11 @@ class Spawner:
                             for w in envelope.work_refs
                         ),
                         created_at=at,
+                        acts_on_hub=node.acts_on_hub,
                     ),
                     harness_id=harness_id,
                     fact_kind=fact_kind,
                     fact_payload=fact_payload,
-                        acts_on_hub=node.acts_on_hub,
                     shell=node.mode == "shell",
                     shell_route_id=shell_route_id,
                 ),

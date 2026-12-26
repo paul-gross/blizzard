@@ -21,6 +21,8 @@ FIXED_DENIES: tuple[PermissionRule, ...] = (PermissionRule("question", "*", Perm
 ATTENDED_RULES: tuple[PermissionRule, ...] = ()
 
 METADATA_KEY = "blizzard"
+#: Beside the minter, true once a session of its tree was given a marked fleet session's environment.
+_MARKED_KEY = "fleet_session"
 
 
 class DriveKind(StrEnum):
@@ -41,6 +43,18 @@ def minted_by(metadata: JsonObject, runner_id: str) -> bool:
     """Whether a session's metadata names ``runner_id`` as its minter."""
     mine = metadata.get(METADATA_KEY)
     return isinstance(mine, dict) and mine.get("runner") == runner_id
+
+
+def holds_mark(metadata: JsonObject) -> bool:
+    """Whether a session's tree was ever given a marked fleet session's environment."""
+    mine = metadata.get(METADATA_KEY)
+    return isinstance(mine, dict) and mine.get(_MARKED_KEY) is True
+
+
+def recording_mark(metadata: JsonObject) -> JsonObject:
+    """A fleet session's ``metadata``, recording that its tree is given a marked environment."""
+    mine = metadata.get(METADATA_KEY)
+    return {**metadata, METADATA_KEY: {**(mine if isinstance(mine, dict) else {}), _MARKED_KEY: True}}
 
 
 @domain_model
@@ -158,7 +172,9 @@ __all__ = [
     "DriveKind",
     "DriveRequest",
     "DriveRequestError",
+    "holds_mark",
     "minted_by",
+    "recording_mark",
     "take_request",
     "write_request",
 ]

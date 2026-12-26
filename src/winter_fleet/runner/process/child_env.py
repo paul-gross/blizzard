@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from winter_fleet.foundation.fleet_session import FLEET_MARK, HUB_TOKEN, fleet_session
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.worker_identity import IDENTITY_VARIABLES
@@ -31,6 +32,8 @@ LOCALE_PREFIX = "LC_"
 DEFAULT_WORKER_SHELL = "/bin/bash"
 #: Claude Code's supported shell override; preferred over ``SHELL``, which may be the daemon's own zsh.
 CLAUDE_CODE_SHELL_VARIABLE = "CLAUDE_CODE_SHELL"
+#: The names only the runner may give a fleet session: its mark, and the hub credential it may be handed.
+FLEET_SESSION_NAMES = frozenset({FLEET_MARK, HUB_TOKEN})
 #: The prefix of the exporter names a worker never takes from the worker-only layer while runner tracing is on.
 OTEL_PREFIX = "OTEL_"
 _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -90,6 +93,10 @@ class ChildEnv:
             )
         )
 
+    def for_fleet_session(self) -> ChildEnv:
+        """This environment marked as a fleet session's, without any hub credential or address."""
+        return ChildEnv(tuple(fleet_session(self.variables).items()))
+
     def current(self) -> ChildEnv:
         """A fixed profile is its own profile in force."""
         return self
@@ -120,6 +127,19 @@ class ToolProfileHolder:
     def hold(self, env: ChildEnv) -> None:
         with self._lock:
             self._env = env
+
+
+class StepToolProfile:
+    """The profile a step's checks and shell commands launch under: ``profile``'s own, marked as a fleet session's
+    while ``marked`` answers true, asked at each launch."""
+
+    def __init__(self, profile: IToolProfile, marked: Callable[[], bool]) -> None:
+        self._profile = profile
+        self._marked = marked
+
+    def current(self) -> ChildEnv:
+        env = self._profile.current()
+        return env.for_fleet_session() if self._marked() else env
 
 
 @domain_model

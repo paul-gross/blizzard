@@ -519,6 +519,13 @@ of the runner whose lease token it carries; an open takeover keeps the address i
 With `[tracing] harness_telemetry` on, a Claude Code worker's environment also carries the variables that point its
 metrics, logs and traces at the runner; [tracing.md](./tracing.md#harness-telemetry) owns them.
 
+While the hub's `agent-access` flag is on, everything a step launches — worker, judge and resumed sessions, inline
+checks and shell steps — carries `WR_FLEET=1` and none of `WH_TOKEN`, `WH_URL`, `WH_TENANT`, `BZ_HUB_URL` and
+`BZ_HUB_TENANT`, even one named in `env_passthrough` or stated in `env` or `env_file`: a step never inherits your
+sign-in or the hub it points at. On OpenCode 2 a turn gives the same environment to every subagent, those of earlier
+turns included. With the flag off, nothing is marked or removed, and an OpenCode 2 subagent's tools run without the
+step's environment.
+
 `[runner.worker]` `env` and `env_file` add values to a worker, judge, or resumed session's environment alone: the
 runner's own `git` and `winter` calls, version probes, and checks never see them. Use them for a value only a worker's
 own commands read, such as the test parallelism its checks run under:
@@ -539,8 +546,9 @@ daemon-spawned children only — a shell exporting `ANTHROPIC_MODEL` can overrid
 before taking over.
 
 An operator takeover session inverts this: your shell is the base with only a bounded daemon-side set on top — the
-lease's `BLIZZARD_*` identity vars plus the daemon's `PATH` and `HOME`; `env_passthrough` is not forwarded and no
-allowlist filters your shell ([chunk-operations/takeover.md](./chunk-operations/takeover.md) owns the verb).
+lease's `BLIZZARD_*` identity vars plus the daemon's `PATH` and `HOME`; `env_passthrough` is not forwarded, neither is
+`WR_FLEET` nor a hub token or address, and no allowlist filters your shell
+([chunk-operations/takeover.md](./chunk-operations/takeover.md) owns the verb).
 
 `[runner.worker]` `path_prepend` leads every one of those same child environments' `PATH` with the listed absolute
 directories — a mise shims directory, say — ahead of the daemon's own, so a spawned worker resolves the same

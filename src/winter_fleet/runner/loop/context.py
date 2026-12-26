@@ -12,7 +12,6 @@ from datetime import UTC, tzinfo
 from typing import TYPE_CHECKING
 
 from winter_fleet.foundation.clock import IClock
-from winter_fleet.foundation.flags import FlagRegistry, resolve_flags
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.platform_tracing.tracer import IPlatformTracer, NoopPlatformTracer
 from winter_fleet.foundation.roles import domain_model
@@ -244,6 +243,8 @@ class LoopContext:
     identity_verdict: IdentityVerdictHolder
     #: The token ``hub`` and ``token_identity`` present; the identity check re-reads it while refusing.
     hub_token: HubTokenHolder
+    #: This runner's flags as they stand: its own answer with its hub's applied, which the identity check refreshes.
+    flags: FlagsHolder
     #: This tick's (or, standalone, this step's own) chunk-status read seam —
     #: see :mod:`winter_fleet.runner.hub.chunk_status_cache`.
     chunk_views: IChunkViews
@@ -284,9 +285,6 @@ class LoopContext:
     subscriptions: tuple[ResolvedSubscription, ...] = ()
     #: Opens the tick's root and step spans — the no-op on a standalone ``winter-fleet runner tick``.
     tracer: IPlatformTracer = field(default_factory=NoopPlatformTracer)
-    #: This runner's flags as they stand — its own resolved answer with its hub's ``fleet`` answer applied, which the
-    #: tick's identity check refreshes. The default holds an empty registry's answer.
-    flags: FlagsHolder = field(default_factory=lambda: FlagsHolder(resolve_flags(FlagRegistry(), "runner", {}).flags))
     #: The seed registration runs once the identity is recorded; ``None`` on a runner composed over no file entry.
     settings_seed: ISeedRunnerSettings | None = None
     #: The hub's version and window, as the latest registration reply answered them.

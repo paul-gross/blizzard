@@ -83,6 +83,8 @@ class Engine:
     runner_url: str
     beats: list[str]
     requests: Path = field(init=False)
+    #: The variables a marked turn's driver, or an operator's shell, holds beyond the turn's own.
+    extra: dict[str, str] = field(default_factory=dict[str, str])
 
     def __post_init__(self) -> None:
         self.requests = self.home / "requests"
@@ -95,6 +97,7 @@ class Engine:
             "BLIZZARD_RUNNER_URL": self.runner_url,
             "BLIZZARD_LEASE_ID": "lease_1",
             "BLIZZARD_LEASE_TOKEN": "tok",
+            **self.extra,
         }
 
     def request(self, script: str, kind: DriveKind = DriveKind.SPAWN, **changes: Any) -> DriveRequest:
@@ -214,6 +217,39 @@ def test_a_child_is_covered_by_the_rules_runs_without_the_environment_and_its_us
     assert result.outcome is Outcome.SUCCEEDED
     assert "CHILD=none" in result.text
     assert {step.parent_id is None for step in result.steps} == {True, False}
+
+
+def test_a_marked_turn_gives_a_new_and_an_earlier_turns_child_its_environment(engine: Engine) -> None:
+    """The engine fixes a turn's environment as the turn starts, so each child shows what it was given at its next."""
+    show = "r = shell('echo SEEN=${WR_FLEET:-none}/${TURN:-none}')\ntext(r.output.strip())"
+    child = "shell('sleep 2')\ntext('child done')"
+    engine.extra = {"WR_FLEET": "1", "TURN": "first"}
+    request = engine.request(f"subagent({child!r})\ntext('done')")
+    assert engine.drive(request).text == "done"
+    client = engine.client()
+    (earlier,) = [str(found["id"]) for found in client.children(request.session_id)]
+    client.prompt(earlier, show)
+    _wait_for_message(client, earlier, "SEEN=1/first")
+
+    engine.extra = {"WR_FLEET": "1", "TURN": "second"}
+    assert engine.drive(replace(request, kind=DriveKind.RESUME)).text == "done"
+    children = [str(found["id"]) for found in client.children(request.session_id)]
+    assert len(children) == 2 and earlier in children
+    for session_id in children:
+        client.prompt(session_id, show)
+        _wait_for_message(client, session_id, "SEEN=1/second")
+    assert client.session(request.session_id)["metadata"] == {
+        "blizzard": {"runner": "run_1", "lease": "lease_1", "fleet_session": True}
+    }
+
+
+def _wait_for_message(client: OpenCodeServiceClient, session_id: str, text: str, timeout: float = 30) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if any(text in (parse_message(m).final_text() or "") for m in client.messages(session_id)):
+            return
+        time.sleep(0.2)
+    raise AssertionError(f"session {session_id} never answered {text!r}")
 
 
 def test_a_background_child_that_outlives_the_roots_idle_wakes_it_before_the_turn_ends(engine: Engine) -> None:

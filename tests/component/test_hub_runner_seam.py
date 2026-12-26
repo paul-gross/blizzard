@@ -26,6 +26,7 @@ from tests.support.runner_fakes import (
     FakeWorktreeGit,
     SqlAlchemyRunnerStore,
     fixed_hub_token,
+    fleet_flags,
     make_host_stores,
     make_store,
     make_stores,
@@ -121,6 +122,7 @@ def _ctx(
     registry = harnesses if harnesses is not None else _claude_code_registry()
     hub_client = HttpHubClient(hub.client)
     return LoopContext(
+        flags=fleet_flags(),
         shell_runs=ShellRuns(CHECKS),
         marks=mark_reports(),
         stores=make_stores(store),

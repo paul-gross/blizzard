@@ -310,6 +310,71 @@ def test_attend_measures_its_stop_grace_on_the_carriers_clock(tmp_path: Path, mo
     assert service.sessions["ses_1"]["permissions"] == [] and len(opened) == 1
 
 
+def _runs_a_new_child(service: SessionService, session_id: str, body: Record) -> None:
+    service.add_session("ses_new", parent=session_id)
+    service.messages["ses_new"] = [assistant("msg_c", "child"), idle("msg_ci")]
+    service.messages[session_id] += [assistant("msg_a", "root"), idle("msg_i")]
+
+
+@pytest.mark.parametrize("marked", [False, True])
+def test_a_turn_covers_its_children_and_a_takeover_clears_them_only_with_the_mark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, marked: bool
+) -> None:
+    _register_service(tmp_path, monkeypatch)
+    monkeypatch.setenv("WR_LEASE_ID", "lease_2")
+    monkeypatch.delenv("WR_FLEET", raising=False)
+    if marked:
+        monkeypatch.setenv("WR_FLEET", "1")
+    service = SessionService(on_prompt=_runs_a_new_child)
+    service.add_session("ses_1", metadata={METADATA_KEY: {"runner": "run_1", "lease": "lease_1"}})
+    service.add_session("ses_old", parent="ses_1")
+    service.environments = {"ses_1": {"WR_LEASE_ID": "lease_1"}, "ses_old": {"WR_LEASE_ID": "lease_1"}}
+    carrier = _carrier(SessionTransport(service), monotonic_clock=ManualMonotonicClock())
+    request = DriveRequest(
+        kind=DriveKind.RESUME,
+        session_id="ses_1",
+        directory=str(tmp_path),
+        prompt="p",
+        runner_id="run_1",
+        lease_id="lease_2",
+        autonomy=Autonomy.Normal,
+    )
+    path = write_request(tmp_path / "requests", request)
+
+    drive = CliRunner().invoke(runner_group, ["opencode", "drive", "--request", str(path)], obj=carrier)
+
+    assert drive.exit_code == 0, drive.output
+    turn = service.environments["ses_1"]
+    assert (turn["WR_LEASE_ID"], turn.get("WR_FLEET")) == ("lease_2", "1" if marked else None)
+    children = (turn, turn) if marked else ({"WR_LEASE_ID": "lease_1"}, None)
+    assert (service.environments["ses_old"], service.environments.get("ses_new")) == children
+
+    left = dict(service.environments)
+    opened: list[str] = []
+
+    def execvp(file: str, argv: list[str]) -> None:
+        del argv
+        opened.append(file)
+
+    monkeypatch.setattr("os.execvp", execvp)
+    monkeypatch.delenv("WR_LEASE_ID")
+    monkeypatch.setenv("WR_FLEET", "1")
+    monkeypatch.setenv("WH_TOKEN", "fleet")
+    monkeypatch.setenv("WH_URL", "https://hub.example")
+
+    attend = CliRunner().invoke(runner_group, ["opencode", "attend", "ses_1"], obj=carrier)
+
+    assert attend.exit_code == 0, attend.output
+    assert len(opened) == 1
+    if not marked:
+        assert service.environments == left
+        return
+    for session_id in ("ses_1", "ses_old", "ses_new"):
+        held = service.environments[session_id]
+        assert not {"WR_FLEET", "WH_TOKEN", "WR_LEASE_ID"} & set(held)
+        assert held["WH_URL"] == "https://hub.example"
+
+
 def test_the_opencode_two_compatibility_proofs_core_reads_the_carriers_clock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

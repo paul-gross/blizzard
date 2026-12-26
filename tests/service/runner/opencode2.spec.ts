@@ -9,7 +9,7 @@ const STALL_PASSES = 600;
 const POOL = 'opencode2-pool';
 const DEGRADATIONS = [
   "a subagent takes its agent's configured permissions until the driver applies the session's rules to it",
-  "a subagent's tools run without the lease's environment or identity, which the driver never applies to a child",
+  "a subagent's tools run without the step's environment until the driver applies it, and throughout while the agent-access flag is off",
 ];
 
 test.setTimeout(120_000);

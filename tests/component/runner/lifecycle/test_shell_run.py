@@ -13,7 +13,8 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
-from tests.support.child_launch import inspection, workspace_launch
+from tests.support.child_launch import inspection as default_inspection
+from tests.support.child_launch import workspace_launch
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -34,7 +35,8 @@ from winter_fleet.foundation.clock import FixedClock, ManualMonotonicClock
 from winter_fleet.foundation.fact_kinds import LEASE_MINTED
 from winter_fleet.runner import host_records_live
 from winter_fleet.runner.config import HostWorkspace, RunnerConfig
-from winter_fleet.runner.environments.checks import CheckTarget
+from winter_fleet.runner.environments.checks import CheckTarget, ICheckInspection
+from winter_fleet.runner.environments.factory import check_inspection
 from winter_fleet.runner.environments.provider import WorktreeTarget
 from winter_fleet.runner.environments.workspaces import HostWorkspaces
 from winter_fleet.runner.harness.adapter import WorkerHandle
@@ -55,6 +57,7 @@ from winter_fleet.runner.loop.context import LoopContext
 from winter_fleet.runner.node_steps.chunk_state import ChunkState
 from winter_fleet.runner.process.check_supervisor import CheckSupervisor
 from winter_fleet.runner.process.check_tail import CapturedExit
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 
@@ -84,12 +87,12 @@ class _Hub(FakeHub):
 
 
 class _Provider(FakeProvider):
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, inspection: ICheckInspection | None = None) -> None:
         super().__init__(
             {"other": str(root / "other"), "primary": str(root)},
             repos={"primary": [(name, _origin(name)) for name in ("clean", "dirty", "always")]},
             spawn_root=str(root / "other"),
-            inspection=inspection(),
+            inspection=inspection or default_inspection(),
         )
         self.inspections: list[str] = []
         self.deadlines: list[int] = []
@@ -206,6 +209,24 @@ def test_snapshot_precedes_all_commands_and_uses_route_primary(tmp_path: Path) -
     assert [r.stdout.text for r in report.results] == ["override", "preserved", "workspace", "later"]
     assert [r.repository_name for r in report.results] == ["always", "dirty", None, "dirty"]
     assert report.summary == "3/4 checks passed" and report.outcome == "fail"
+
+
+@pytest.mark.parametrize("marked", [False, True])
+def test_a_command_sees_the_fleet_mark_and_no_hub_address_only_with_the_flag_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, marked: bool
+) -> None:
+    for name in ("WH_URL", "WH_TENANT", "KEPT"):
+        monkeypatch.setenv(name, "stated")
+    show = "printf '%s ' ${WR_FLEET:-none} ${WH_URL:-none} ${WH_TENANT:-none} ${WH_TOKEN:-none} ${KEPT:-none}"
+    launch = replace(workspace_launch(), env=AllowlistedEnv.of(("WH_URL", "WH_TENANT", "KEPT")).tool())
+    provider = _Provider(tmp_path, inspection=check_inspection(launch))
+    ctx, lease = _attempt(tmp_path, _Hub(Plan("project", (_check("show", show),), 60)), provider)
+    ctx.flags.apply_fleet_answer({"agent-access": marked})
+
+    (shown,) = _report(ctx, lease).results
+
+    seen = ["1", "none", "none", "none", "stated"] if marked else ["none", "stated", "stated", "none", "stated"]
+    assert shown.stdout.text.split() == seen
 
 
 @pytest.mark.parametrize("filtered", [False, True])

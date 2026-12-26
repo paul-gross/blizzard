@@ -19,6 +19,7 @@ from tests.support.runner_fakes import (
     FakeProvider,
     FakeWorktreeGit,
     fixed_hub_token,
+    fleet_flags,
     make_host_stores,
     make_session_resolver,
     make_store,
@@ -147,6 +148,7 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
         store, [ServedProject(DEFAULT_PROJECT_SLUG, project_id=default_project(hub.engine))], at=REGISTERED_AT
     )
     ctx = LoopContext(
+        flags=fleet_flags(),
         shell_runs=ShellRuns(CHECKS),
         marks=mark_reports(),
         stores=make_stores(store),

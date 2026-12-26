@@ -53,6 +53,7 @@ def test_workspace_tools_reach_standalone_and_attempt_checks(tmp_path: Path, mon
         WorkerScratchDirs(str(tmp_path / "scratch")),
         "route",
         CHECKS,
+        lambda: False,
     )
     worker.start(hub)
     try:

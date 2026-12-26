@@ -566,6 +566,7 @@ class Judgement:
                 raise
         stamp = self.ctx.stores.liveness.spawn_settings(lease.lease_id, generation)
         settings = settings.resumed(origin, stamp.transcripts_root if stamp is not None else None)
+        settings = settings.for_step(marked=self.ctx.flags.marks_sessions())
         try:
             handle, _ = Spawner(self.ctx).launching(
                 session.harness_id,

@@ -616,10 +616,10 @@ family name is dropped from every child, and the runner's start warns once.
 Default: unset. A table of names to string values set in every worker, judge, and resumed session's environment, and in
 no runner tool or check. A value here wins a name [`worker.env_file`](#runnerworkerenv_file) also states. A name the
 runner writes itself is refused: `PATH`, `CLAUDE_CODE_SHELL`, `TRACEPARENT`, the `OPENCODE_CONFIG` family, the telemetry
-names that point a worker at the runner, and every `BLIZZARD_*` and `WINTER_OTEL_*` name. So is the `ANTHROPIC_MODEL`
-family, which would override the model a resumed session restores. While runner tracing is on, an `OTEL_*` name is
-dropped at each launch with a warning. A change reaches the next launch; a running session keeps its own.
-[Worker spawn](./worker-spawn.md#the-worker-environment) shows an example.
+names that point a worker at the runner, `WR_FLEET`, `WH_TOKEN`, and every `BLIZZARD_*` and `WINTER_OTEL_*` name. So is
+the `ANTHROPIC_MODEL` family, which would override the model a resumed session restores. While runner tracing is on, an
+`OTEL_*` name is dropped at each launch with a warning. A change reaches the next launch; a running session keeps its
+own. [Worker spawn](./worker-spawn.md#the-worker-environment) shows an example.
 
 ### `runner[].worker.env_file`
 

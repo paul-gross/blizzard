@@ -69,7 +69,13 @@ from winter_fleet.runner.harness.workspace_prompts import (
     IReadWorkspacePromptRepository,
     IWriteWorkspacePromptRepository,
 )
-from winter_fleet.runner.process.child_env import CLAUDE_CODE_SHELL_VARIABLE, PATH_VARIABLE, AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_env import (
+    CLAUDE_CODE_SHELL_VARIABLE,
+    FLEET_SESSION_NAMES,
+    PATH_VARIABLE,
+    AllowlistedEnv,
+    ChildEnv,
+)
 from winter_fleet.runner.process.child_processes import IChildProcesses
 from winter_fleet.runner.process.probe import IProcessProbe
 
@@ -396,8 +402,9 @@ def published_harness_snapshot(runtime_root: Path) -> Path | None:
 # from the module that writes them, so a name the runner starts writing is refused without a second edit.
 
 #: The exact names the runner writes: ``PATH`` from ``path_prepend``, the worker shell, OpenCode's config, the trace
-#: carrier, the names that point a worker's telemetry at the runner's receiver, and every per-spawn identity name in
-#: both spellings — enumerated, since the runner's own settings share the ``WR_`` prefix.
+#: carrier, the names that point a worker's telemetry at the runner's receiver, every per-spawn identity name in both
+#: spellings — enumerated, since the runner's own settings share the ``WR_`` prefix — and a fleet session's mark and
+#: hub credential.
 REFUSED_NAMES = frozenset(
     {
         PATH_VARIABLE,
@@ -406,6 +413,7 @@ REFUSED_NAMES = frozenset(
         *OPENCODE_CONFIG_VARIABLES,
         *RUNNER_OWNED_NAMES,
         *IDENTITY_VARIABLES,
+        *FLEET_SESSION_NAMES,
     }
 )
 #: The families the runner writes: the deprecated ``BLIZZARD_`` names, and winter's own exporter.

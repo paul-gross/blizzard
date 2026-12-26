@@ -93,6 +93,7 @@ from winter_fleet.runner.loop.tick import tick
 from winter_fleet.runner.loop.wake import IntervalWait, Wait, WakeSignal
 from winter_fleet.runner.marks.model import MarkSetting
 from winter_fleet.runner.process.check_supervisor import ICheckSupervision
+from winter_fleet.runner.process.child_env import StepToolProfile
 from winter_fleet.runner.process.child_processes import IChildProcesses
 from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
@@ -297,7 +298,9 @@ class LoopContextFactory:
             ),
             # The check-runner seam — see `src/winter_fleet/runner/lifecycle/judgement/check_runner.py`.
             check_runner=SubprocessCheckRunner(
-                children=self.children, env=tool_env, tail_chars=config.judgement_check_output_chars
+                children=self.children,
+                env=StepToolProfile(tool_env, self.flags.marks_sessions),
+                tail_chars=config.judgement_check_output_chars,
             ),
             config=loop_config,
             worker_files=_worker_files,
