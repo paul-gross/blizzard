@@ -99,7 +99,9 @@ class _World:
         return seed_member_with(self.hub, name, {area: seed_role(self.hub, verbs) for area, verbs in areas.items()})
 
     def export(self) -> dict[str, Any]:
-        export = self.hub.client.get("/api/config/export/full", headers={**self.admin, "Accept": "application/json"})
+        export = self.hub.client.get(
+            "/api/config/export/complete", headers={**self.admin, "Accept": "application/json"}
+        )
         assert export.status_code == 200, export.text
         return export.json()
 
@@ -327,6 +329,36 @@ def test_sections_closed_to_the_applier_are_refused_beside_the_verbs_the_rest_la
     # What refuses the rest goes unsaid while a section is closed.
     unplannable = {"secrets": ["acme-secret"], "scopes": [{**scope, "project": "nowhere"}]}
     assert world.refused(winter_only, unplannable) == [secret]
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"default_graph": "default"},
+        {"default_graph": "another"},
+        {"default_graph": None},
+        {"default_urgency": "standard"},
+        {"default_urgency": "standard", "default_graph": "default"},
+    ],
+    ids=["graph held", "graph other", "graph reset", "urgency held", "both held"],
+)
+def test_the_tenant_settings_are_refused_whatever_they_name_to_an_applier_who_may_not_read_them(
+    world: _World, winter_only: dict[str, str], settings: dict[str, Any]
+) -> None:
+    held = world.export()["settings"]
+    assert held == {"default_urgency": "standard", "default_graph": "default"}
+
+    assert world.refused(winter_only, {"settings": settings}) == [("settings", "settings", "config:edit", "tenant")]
+
+
+def test_a_changed_default_graph_needs_config_edit_from_the_tenants_viewer(world: _World) -> None:
+    viewer = world.member("viewer", {None: [Permission.FLEET_VIEW]})
+
+    assert world.refused(viewer, {"settings": {"default_graph": "another"}}) == [
+        ("settings", "settings", "config:edit", "tenant")
+    ]
+    unchanged = world.apply(viewer, {"settings": {"default_graph": "default"}})
+    assert [o["op"] for o in unchanged.json()["outcomes"]] == ["unchanged"]
 
 
 def test_the_verb_that_changes_a_section_opens_it_to_an_applier_who_may_not_view_the_tenant(world: _World) -> None:
