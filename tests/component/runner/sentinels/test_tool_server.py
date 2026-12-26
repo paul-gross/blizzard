@@ -9,8 +9,8 @@ from mcp import Client, StdioServerParameters
 
 from tests.support.child_launch import CHILDREN
 from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.sentinels.internal.wake_socket import Wake, WakeSocket
 from winter_fleet.runner.sentinels.tool_server import ToolServer
-from winter_fleet.runner.sentinels.wake_socket import Wake, WakeSocket
 
 _WAKE = Wake("wake-credential", "https://hub.example", "tenant", "trace", "http://worker")
 

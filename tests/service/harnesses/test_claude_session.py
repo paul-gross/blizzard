@@ -14,7 +14,7 @@ import pytest
 
 from tests.support.child_launch import CHILDREN
 from tests.support.fleet_launchers import MOCK_HARNESS_FENCE_VAR
-from tests.support.mock_fleet import require_mock_fleet
+from tests.support.mock_fleet import require_mock_fleet, service_gate
 from winter_fleet.runner.harness.adapter import HarnessSpawnError
 from winter_fleet.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
 from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
@@ -24,7 +24,9 @@ from winter_fleet.runner.process.child_env import AllowlistedEnv
 from winter_fleet.runner.process.child_processes import Stream
 from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from winter_fleet.runner.sentinels.internal.conversation_directory import conversation_directory
-from winter_fleet.runner.sentinels.wake_socket import Wake, WakeSocket
+from winter_fleet.runner.sentinels.internal.wake_socket import Wake, WakeSocket
+
+pytestmark = [pytest.mark.service, service_gate]
 
 
 async def _turn(

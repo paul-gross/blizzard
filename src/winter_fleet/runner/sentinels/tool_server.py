@@ -8,13 +8,15 @@ from mcp.server.mcpserver.tools import Tool
 
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.ids import Id
+from winter_fleet.foundation.roles import adapter_model
 from winter_fleet.runner.process.child_env import ChildEnv
 from winter_fleet.runner.process.child_processes import ChildLaunchError, IChildProcesses
-from winter_fleet.runner.sentinels.wake_socket import Grant, request_grant
+from winter_fleet.runner.sentinels.internal.wake_socket import WakeGrant, request_grant
 
 _LIMIT = 64 * 1024
 
 
+@adapter_model
 @dataclass(frozen=True)
 class Answer:
     call_id: str
@@ -25,7 +27,7 @@ class Answer:
 
 
 def _run(
-    children: IChildProcesses, grant: Grant, secret: str, call_id: str, args: list[str], stdin: str, timeout: float
+    children: IChildProcesses, grant: WakeGrant, secret: str, call_id: str, args: list[str], stdin: str, timeout: float
 ) -> Answer:
     wake = grant.wake
     env = {

@@ -26,6 +26,7 @@ files:
   - src/winter_fleet/runner/process/**
   - src/winter_fleet/runner/route_paths.py
   - src/winter_fleet/runner/selftest/**
+  - src/winter_fleet/runner/sentinels/**
   - src/winter_fleet/runner/settings/**
   - src/winter_fleet/runner/status/**
   - src/winter_fleet/runner/stores.py

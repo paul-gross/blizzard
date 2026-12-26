@@ -11,7 +11,10 @@ from typing import Self
 
 from pydantic import TypeAdapter
 
+from winter_fleet.foundation.roles import adapter_model, domain_model
 
+
+@domain_model
 @dataclass(frozen=True)
 class Wake:
     token: str = field(repr=False)
@@ -21,13 +24,14 @@ class Wake:
     worker_url: str
 
 
+@adapter_model
 @dataclass(frozen=True)
-class Grant:
+class WakeGrant:
     client: Path
     wake: Wake
 
 
-_WIRE = TypeAdapter(Grant)
+_WIRE = TypeAdapter(WakeGrant)
 
 
 class WakeSocket:
@@ -84,7 +88,7 @@ class WakeSocket:
                     ready = self._ready
                     await ready.wait()
                     if ready is self._ready and self._wake is not None:
-                        writer.write(_WIRE.dump_json(Grant(self._client, self._wake)))
+                        writer.write(_WIRE.dump_json(WakeGrant(self._client, self._wake)))
                         await writer.drain()
             except (OSError, ValueError):
                 return
@@ -92,7 +96,7 @@ class WakeSocket:
                 self._connections.discard(writer)
 
 
-async def request_grant(path: str, secret: str) -> Grant | None:
+async def request_grant(path: str, secret: str) -> WakeGrant | None:
     reader, writer = await asyncio.open_unix_connection(path)
     with closing(writer):
         writer.write(secret.encode() + b"\n")
