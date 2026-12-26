@@ -52,6 +52,6 @@ def test_the_second_pass_runs_after_a_failed_first_and_records_the_timings() -> 
 def test_the_timing_evidence_is_uploaded_on_success_only() -> None:
     upload = next(s for s in _JOB["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@"))
     assert upload["if"] == "${{ success() }}"
-    assert upload["with"]["path"].splitlines() == [
-        step["env"]["BLIZZARD_TEST_TIMINGS"] for step in (_CENSUS, _BACKENDS)
-    ]
+    path = upload["with"]["path"]
+    assert isinstance(path, str)
+    assert path.splitlines() == [step["env"]["BLIZZARD_TEST_TIMINGS"] for step in (_CENSUS, _BACKENDS)]
