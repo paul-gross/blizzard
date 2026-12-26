@@ -58,6 +58,7 @@ for role in "${roles[@]}"; do
     .venv/bin/python tests/fleet-cli/admin_commands.py
     .venv/bin/python tests/fleet-cli/admin_commands.py --reference
     .venv/bin/python tests/fleet-cli/secret_refusals.py
+    .venv/bin/python tests/fleet-cli/fleet_session.py
     .venv/bin/python tests/fleet-cli/automation_commands.py --reference
     .venv/bin/python tests/fleet-cli/work_commands.py --reference
   else

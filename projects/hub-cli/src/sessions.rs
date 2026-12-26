@@ -30,6 +30,11 @@ impl<'a> Sessions<'a> {
         Self::load(path, legacy, base)
     }
 
+    /// No sessions, and no file to look for any in.
+    pub(crate) fn closed(base: &'a str) -> Self {
+        Self::load(None, vec![], base)
+    }
+
     fn load(path: Option<PathBuf>, legacy: Vec<PathBuf>, base: &'a str) -> Self {
         let key = base.trim_end_matches('/');
         let legacy = legacy
