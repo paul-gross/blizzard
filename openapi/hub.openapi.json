@@ -1584,7 +1584,8 @@
           "blocked_elsewhere": {
             "default": false,
             "title": "Blocked Elsewhere",
-            "type": "boolean"
+            "type": "boolean",
+            "x-blizzard-added": true
           },
           "chunk_id": {
             "title": "Chunk Id",
@@ -3684,7 +3685,8 @@
           "blocked_elsewhere": {
             "default": false,
             "title": "Blocked Elsewhere",
-            "type": "boolean"
+            "type": "boolean",
+            "x-blizzard-added": true
           },
           "bounces": {
             "default": [],
@@ -5578,7 +5580,8 @@
           "blocked_elsewhere": {
             "default": false,
             "title": "Blocked Elsewhere",
-            "type": "boolean"
+            "type": "boolean",
+            "x-blizzard-added": true
           },
           "bounce_count": {
             "default": 0,
@@ -23222,7 +23225,8 @@
           "blocked_elsewhere": {
             "default": false,
             "title": "Blocked Elsewhere",
-            "type": "boolean"
+            "type": "boolean",
+            "x-blizzard-added": true
           },
           "chunk_id": {
             "title": "Chunk Id",

@@ -942,7 +942,8 @@
           "blocked_elsewhere": {
             "default": false,
             "title": "Blocked Elsewhere",
-            "type": "boolean"
+            "type": "boolean",
+            "x-blizzard-added": true
           },
           "bounces": {
             "default": [],
@@ -1777,7 +1778,8 @@
           "blocked_elsewhere": {
             "default": false,
             "title": "Blocked Elsewhere",
-            "type": "boolean"
+            "type": "boolean",
+            "x-blizzard-added": true
           },
           "bounce_count": {
             "default": 0,

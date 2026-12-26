@@ -11,7 +11,7 @@ from winter_fleet.foundation.claim_pass_reason import ClaimPassReason
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.unrecognized import Unrecognized
-from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.base import ADDED, WireModel
 from winter_fleet.wire.chunk import BlockedView, WorkRefModel
 from winter_fleet.wire.problem import ProblemDetails
 from winter_fleet.wire.runner import RunnerCapability
@@ -43,7 +43,7 @@ class QueuePeekEntry(WireModel):
     # The chunk's blocked marking — see BlockedView.
     blocked: BlockedView | None = None
     #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
-    blocked_elsewhere: bool = False
+    blocked_elsewhere: Annotated[bool, ADDED] = False
     #: The id of the project this belongs to; ``None`` where the hub reports none.
     project_id: str | None = None
     #: The project's current slug; ``None`` where the hub reports none.
@@ -247,7 +247,7 @@ class BacklogPeekEntry(WireModel):
     # The chunk's blocked marking — see BlockedView.
     blocked: BlockedView | None = None
     #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
-    blocked_elsewhere: bool = False
+    blocked_elsewhere: Annotated[bool, ADDED] = False
     #: The id of the project this belongs to; ``None`` where the hub reports none.
     project_id: str | None = None
     #: The project's current slug; ``None`` where the hub reports none.

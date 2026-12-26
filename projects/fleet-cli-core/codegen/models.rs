@@ -71,6 +71,7 @@ pub(super) fn generate(doc: &Value, models: &BTreeMap<String, Value>) -> String 
             continue;
         }
         let rust_name = id.replace('-', "");
+        let mut defaults = String::new();
         writeln!(
             code,
             "#[derive(Clone,Debug,serde::Deserialize,serde::Serialize)] pub struct {rust_name} {{"
@@ -83,9 +84,21 @@ pub(super) fn generate(doc: &Value, models: &BTreeMap<String, Value>) -> String 
             {
                 ty = format!("Option<{ty}>");
             }
+            // An older daemon omits a field added since: read its schema default.
+            if field["x-blizzard-added"] == true {
+                let function = format!("default_{rust_name}_{key}");
+                writeln!(code, "#[serde(default=\"{function}\")]").unwrap();
+                writeln!(
+                    defaults,
+                    "#[allow(non_snake_case)] fn {function}()->{ty} {{ serde_json::from_str({:?}).expect(\"schema default\") }}",
+                    field["default"].to_string()
+                )
+                .unwrap();
+            }
             writeln!(code, "pub r#{key}:{ty},").unwrap();
         }
         code.push_str("}\n");
+        code.push_str(&defaults);
     }
     code.push_str("}\n");
     code

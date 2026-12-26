@@ -149,10 +149,12 @@ pub(crate) fn errors(g: &Value, s: &Value, v: &Value) -> usize {
                     .map(|(key, child)| {
                         v.get(key).map_or_else(
                             || {
+                                // An older daemon omits a field added since.
                                 usize::from(
-                                    s["required"]
-                                        .as_array()
-                                        .is_some_and(|a| a.contains(&Value::String(key.clone()))),
+                                    child["x-blizzard-added"] != true
+                                        && s["required"].as_array().is_some_and(|a| {
+                                            a.contains(&Value::String(key.clone()))
+                                        }),
                                 )
                             },
                             |x| errors(g, child, x),
@@ -174,4 +176,25 @@ pub(crate) fn errors(g: &Value, s: &Value, v: &Value) -> usize {
         None => 0,
         _ => 1,
     }
+}
+
+#[test]
+fn a_missing_field_is_an_error_unless_an_older_daemon_omits_it() {
+    let schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "id": {"type": "string"},
+            "items": {"type": "array", "items": {"type": "string"}, "default": []},
+            "flag": {"type": "boolean", "default": false, "x-blizzard-added": true}
+        },
+        "required": ["id", "items", "flag"]
+    });
+    let count = |value: Value| errors(&schema, &schema, &value);
+
+    assert_eq!(count(serde_json::json!({"id": "a", "items": []})), 0);
+    assert_eq!(count(serde_json::json!({"id": "a", "flag": true})), 1);
+    assert_eq!(
+        count(serde_json::json!({"id": "a", "items": [], "flag": null})),
+        1
+    );
 }

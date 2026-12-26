@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
 from tests.support.flow_driver_world import World
+from tests.support.hub_node_artifacts import record_landing
 from tests.support.reach_seeds import builtin_role, seed_member_with, seed_role
 from tests.support.scaffolding import (
     chunk_stores,
@@ -37,7 +38,13 @@ from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.escalation_causes import EscalationCause
 from winter_fleet.hub.config import AUTH_MODE_OAUTH
 from winter_fleet.hub.domain.actions.effects import Pass
-from winter_fleet.hub.domain.chunk.model import DecisionChoice, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.model import (
+    CloseEnqueueDecision,
+    DecisionChoice,
+    WorkItemCloseOutcome,
+    WorkRef,
+    decide_close_enqueue,
+)
 from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal.flow_store import FlowStore
@@ -183,6 +190,8 @@ def test_a_wait_on_a_hidden_chunk_shows_only_as_blocked_elsewhere(shared: _Share
     assert set(_marks(shared, waiting, shared.member).values()) == {(None, True)}
     detail = shared.get(f"chunks/{waiting}", shared.member)
     assert detail["neighborhood"] == {"prerequisites": [], "dependents": []}
+    # Its one dependent is hidden, and still refuses the delete.
+    assert detail["delete_refusal"] == shared.get(f"chunks/{waiting}", shared.guest)["delete_refusal"] == "dependents"
     answers = [detail, *(shared.get(path, shared.member) for path in ("chunks", "queue"))]
     assert not [each for each in (hidden, behind) if each in str(answers)]
     blocked = {"prerequisite_chunk_id": hidden, "unmet_count": 1}
@@ -246,6 +255,83 @@ def test_a_flow_tells_a_member_nothing_of_a_hidden_chunks_turns(shared: _Shared)
     assert {fact["chunk_id"] for fact in record} == {own}
     assert [fact["id"] for fact in record] == list(range(len(record), 0, -1))
     assert hidden not in str(flow) + str(pages)
+
+
+def test_a_flow_fact_has_one_id_wherever_a_member_reads_it(shared: _Shared) -> None:
+    _, *own = shared.in_line(shared.blizzard, shared.winter, shared.winter)
+    shared.world.poll_due()
+    shared.world.action.answer = Pass(choice="landed")
+    while any(shared.get(f"chunks/{chunk}", shared.guest)["status"] != "done" for chunk in own):
+        shared.world.tick()
+    [submission] = shared.world.submissions(own[0])
+    with shared.hub.engine.begin() as conn:
+        landed = {"flow_id": submission.flows[0].flow_id, "submission_id": submission.submission_id}
+        landed |= {"chunk_id": own[0], "kind": "landed", "revision": "sha", "at": shared.hub.clock.now()}
+        conn.execute(sa.insert(s.flow_facts).values(stamp(s.flow_facts, **landed)))
+
+    flow = shared.flow(shared.member)
+    record = shared.get(f"flows/{flow['flow_id']}/record", shared.member)["facts"]
+
+    assert [fact["id"] for fact in record] == list(range(len(record), 0, -1))
+    for chunk in own:
+        detail = shared.get(f"chunks/{chunk}", shared.member)["flow_record"]
+        assert detail == [fact for fact in reversed(record) if fact["chunk_id"] == chunk]
+    assert flow["last_landing"] == next(fact for fact in record if fact["kind"] == "landed")
+    assert flow["last_verdict"] == next(fact for fact in record if fact["verdict"] is not None)
+
+
+def test_a_member_pages_a_chunks_landings_and_close_evidence_numbered_from_one(shared: _Shared) -> None:
+    pointers = {project: [str(next(shared.refs)) for _ in "ab"] for project in (shared.blizzard, shared.winter)}
+    refs = {
+        ingest(shared.hub, [{"source": "default", "ref": ref} for ref in named], project=project): [
+            WorkRef(source="default", ref=ref) for ref in named
+        ]
+        for project, named in pointers.items()
+    }
+    _, own = refs
+    stores = chunk_stores(shared.hub.engine, shared.hub.clock)
+    at = shared.hub.clock.now()
+    # The hidden chunk's rows come first, so none of the other's own sequences is its place.
+    for chunk, closable in refs.items():
+        closing = CloseEnqueueDecision(closable=frozenset(closable), skipped=frozenset())
+        for repo in ("a", "b"):
+            with chunk_unit(hub_store_connections(shared.hub.engine), chunk) as unit:
+                record_landing(
+                    stores.artifacts,
+                    chunk,
+                    repo=repo,
+                    commit_hash=repo,
+                    at=at,
+                    close_decision=closing,
+                    repository_id=f"rp_{repo}",
+                    transaction=unit,
+                )
+        for intent in [each for each in stores.delivery.pending_close_intents() if each.chunk_id == chunk]:
+            for _ in range(2):
+                stores.delivery.record_close_attempt_deferred(intent.intent_id, at=at, resume_at=at)
+        for ref in closable:
+            stores.delivery.record_work_item_closure(
+                chunk, pointer=ref, outcome=WorkItemCloseOutcome.FAILED, reason="no", at=at
+            )
+
+    landings = _pages(shared, f"chunks/{own}/landing-facts", shared.member, "items")
+    assert [(row["sequence"], row["repo"]) for page in landings for row in page["items"]] == [(1, "a"), (2, "b")]
+    path = f"chunks/{own}/close-diagnostic"
+    whole = shared.get(path, shared.guest)
+    for kind, cursor in (("intents", "intent_cursor"), ("closures", "closure_cursor")):
+        pages = [shared.get(path, shared.member, limit=1, **{cursor: after}) for after in (0, 1)]
+        assert [page[f"next_{cursor}"] for page in pages] == [1, None]
+        rows = [page[kind][0] for page in pages]
+        assert [row["sequence"] for row in rows] == [1, 2]
+        assert [{**row, "sequence": 0} for row in rows] == [{**row, "sequence": 0} for row in whole[kind]]
+        assert whole[kind][0]["sequence"] > 1
+    for intent in (1, 2):
+        attempts = [
+            shared.get(path, shared.member, limit=1, attempt_intent_id=intent, attempt_cursor=after)["attempts"][0]
+            for after in (0, 1)
+        ]
+        assert [(row["sequence"], row["intent_id"]) for row in attempts] == [(1, intent), (2, intent)]
+    assert shared.get(path, shared.member, attempt_intent_id=3)["attempts"] == []
 
 
 def _run(shared: _Shared) -> str:

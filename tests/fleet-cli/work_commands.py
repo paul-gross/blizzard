@@ -147,6 +147,14 @@ def queue() -> None:
         Call("GET", "/api/queue?project=alpha&limit=1000&cursor=a%2B", 200, {"entries": [b], "next_cursor": None}),
         stdout=json.dumps(order) + "\n",
     )
+    # A hub of the release before omits the field added since.
+    older = [{key: value for key, value in entry.items() if key != "blocked_elsewhere"} for entry in (a, b)]
+    for command, path in (("queue read", "queue"), ("backlog read", "backlog")):
+        check(
+            f"{command} --json",
+            Call("GET", f"/api/{path}?limit=1000", 200, {"entries": older, "next_cursor": None}),
+            stdout=json.dumps({"entries": older}) + "\n",
+        )
     # Opaque cursors must survive form encoding. Reject a non-adjacent cycle
     # without emitting a partial merged result, even after valid rows.
     cursor = "雪 ~*+/%"
