@@ -119,6 +119,15 @@ class FleetSession(unittest.TestCase):
             self.assertEqual(headers["X-Winter-Call"], "call_test")
             self.assertEqual(headers["Authorization"], f"Bearer {TOKEN}")
 
+    def test_sentinel_applies_yaml_from_stdin_without_opening_a_file_named_dash(self):
+        self.peer.env.update(WH_SENTINEL="1", WH_CALL_ID="call_test", WH_TOKEN=TOKEN)
+        (self.peer.home / "-").write_text("private")
+        reply: Reply = (200, {"dry_run": True, "outcomes": [], "apply_id": None})
+        for command, expected in (("config apply", b"a: 1\n"), ("admin settings apply", {"a": 1})):
+            self.peer.invoke(f"{command} - --dry-run", reply, stdin="a: 1\n")
+            self.assertEqual(self.peer.calls[0][2], expected)
+            self.assertEqual(self.peer.calls[0][3]["X-Winter-Call"], "call_test")
+
     def test_sentinel_diagnostic_request_keeps_the_call_id(self):
         self.peer.env.update(WH_SENTINEL="1", WH_TOKEN=TOKEN)
         self.assertIn("WH_CALL_ID", self.peer.invoke("project list", code=1).stderr)

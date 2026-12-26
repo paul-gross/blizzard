@@ -964,7 +964,9 @@ fn check_sentinel(i: &Input, cmd: &Command) -> Result<(), Failure> {
     }
     for p in cmd.params.iter().filter(|p| p.kind == "file") {
         let key = p.dest.as_ref().unwrap_or(&p.key);
-        let stdin = key == "body-file" || (i.command() == "graph mint" && key == "path");
+        let stdin = key == "body-file"
+            || (i.command() == "graph mint" && key == "path")
+            || (matches!(i.command(), "config apply" | "admin settings apply") && key == "file");
         if let Some(values) = i.values.get(key)
             && values.iter().any(|v| !stdin || v != "-")
         {
