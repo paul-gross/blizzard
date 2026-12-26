@@ -23,6 +23,7 @@ class LockNamespace(StrEnum):
     FORGE = "forge"
     GARDEN_PROPOSAL = "garden_proposal"
     GRAPH_NAME = "graph_name"
+    NAMED_LEASE = "named_lease"
     PROJECT_SOURCE_LINKS = "project-source-links"
     QUEUE_RANKING = "queue_ranking"
     SECRET = "secret"
