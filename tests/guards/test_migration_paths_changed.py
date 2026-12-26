@@ -1,6 +1,5 @@
 """``scripts/migration-paths-changed.sh`` — which diffs call for the two-backend migration proof, and that its path
-list still holds the support modules the migration trees and fixtures import directly, and the tests outside the trees
-that take a fixture."""
+list still holds the support modules the migration trees and fixtures import directly, and that fixture tests outside the trees trigger it."""
 
 from __future__ import annotations
 
@@ -79,7 +78,6 @@ def _changed(repo: Path, base: str = "base") -> str:
         "tests/support/migrations/census.py",
         "tests/support/scaffolding.py",
         "tests/support/revision_age.py",
-        "tests/component/test_store_backend_fixtures.py",
         ".github/workflows/pr.yml",
         ".github/workflows/migration-backends.yml",
         "scripts/postgres-migration-fixtures.sh",
@@ -135,13 +133,22 @@ def test_every_support_module_the_trees_and_the_fixtures_import_is_listed() -> N
     assert sorted(module for module in imported if not _covered(module)) == []
 
 
-def test_every_test_outside_the_trees_that_takes_a_backend_fixture_is_listed() -> None:
-    taking: set[str] = set()
-    for path in (repo_root() / "tests").rglob("test_*.py"):
-        for node in ast.walk(_parse(path)):
-            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) or not node.name.startswith("test_"):
-                continue
-            if _FIXTURES & {arg.arg for arg in (*node.args.args, *node.args.kwonlyargs)}:
-                taking.add(path.relative_to(repo_root()).as_posix())
-    assert taking
-    assert sorted(path for path in taking if not _covered(path)) == []
+@pytest.mark.parametrize("fixture", sorted(_FIXTURES))
+def test_an_unlisted_fixture_test_triggers_on_add_edit_and_removal(pull_request: Path, fixture: str) -> None:
+    path = "tests/component/test_new.py"
+    file = pull_request / path
+    file.parent.mkdir(parents=True)
+    file.write_text(f"def test_new({fixture}):\n    pass\n")
+    _git(pull_request, "add", path)
+    _git(pull_request, "commit", "-m", "add")
+    assert _changed(pull_request) == "true"
+    _commit(pull_request, path)
+    assert _changed(pull_request, "HEAD^") == "true"
+    file.unlink()
+    _git(pull_request, "commit", "-am", "remove")
+    assert _changed(pull_request, "HEAD^") == "true"
+
+
+def test_an_unrelated_test_does_not_trigger_the_proof(pull_request: Path) -> None:
+    _commit(pull_request, "tests/test_other.py")
+    assert _changed(pull_request) == "false"

@@ -87,7 +87,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/store-baseline.yml
 
-  # The migration tests need a Postgres service, so they run only on a path the script lists.
+  # The migration tests need a Postgres service, so they run only on a path the script identifies.
   migrations-changed:
     name: migration paths changed
     runs-on: ubuntu-latest
