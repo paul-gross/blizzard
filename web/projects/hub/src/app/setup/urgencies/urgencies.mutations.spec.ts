@@ -19,7 +19,7 @@ describe('urgency mutations', () => {
       'POST /api/urgencies/{key}/retire': () => ({ ...urgency, moved_chunks: 1 }),
       'POST /api/urgencies/{key}/enable': () => urgency,
       'POST /api/urgencies/order/position': () => ({ urgencies: [urgency] }),
-      'PATCH /api/settings': () => ({ default_urgency: { urgency_id: 'u', slug: 'soon' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'PATCH /api/settings': () => ({ default_urgency: { urgency_id: 'u', slug: 'soon' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
     });
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client)] });

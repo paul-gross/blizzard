@@ -314,14 +314,14 @@ describe('UrgencyDetail make default', () => {
   let stub: RequestClientStub;
   afterEach(() => { stub?.restore(); localStorage.clear(); });
   const other = { ...urgency, urgency_id: 'd', slug: 'now', name: 'Now', default: true };
-  const saved = { default_urgency: { urgency_id: 'u', slug: 'soon' }, revision: 9, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' };
+  const saved = { default_urgency: { urgency_id: 'u', slug: 'soon' }, default_graph: 'default', revision: 9, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' };
   async function open(record: typeof urgency, refuse = false, held?: Promise<typeof saved>) {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [other, record] }),
       'GET /api/urgencies/{key}': () => record,
       'GET /api/config/changes': () => configChangesPage(),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'd', slug: 'now' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'd', slug: 'now' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'PATCH /api/settings': () => held ?? (refuse ? stubError(409, { detail: 'default refused' }) : saved),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies/:key', component: UrgencyDetail }])] });

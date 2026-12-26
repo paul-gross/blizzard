@@ -201,7 +201,7 @@ describe('Setup → Urgencies shell sweep', () => {
       'GET /api/secrets': () => [],
       'GET /api/urgencies': () => ({ urgencies: [urgency, defaultUrgency] }),
       'GET /api/urgencies/{key}': (_request, { key }) => key === 'urg_retired' ? { ...urgency, urgency_id: 'urg_retired', retired: true } : urgency,
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'urg_default', slug: 'normal' }, revision: 1, updated_at: '2026-01-01T00:00:00Z', updated_by: 'operator' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'urg_default', slug: 'normal' }, default_graph: 'default', revision: 1, updated_at: '2026-01-01T00:00:00Z', updated_by: 'operator' }),
       'GET /api/config/changes': () => configChangesPage({ total: 0 }),
     });
     TestBed.configureTestingModule({
