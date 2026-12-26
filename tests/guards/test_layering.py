@@ -3225,6 +3225,7 @@ _HUB_DOMAIN_DIR = _HUB_DIR / "domain"
 #: Each hub domain package -> the packages it may import besides itself and ``kernel`` (``bzh:domain-package-layers``).
 _DOMAIN_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "kernel": frozenset(),
+    "leases": frozenset(),
     "artifact": frozenset(),
     "config": frozenset(),
     "projects": frozenset({"config"}),

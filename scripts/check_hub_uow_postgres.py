@@ -1356,6 +1356,15 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
     _expect(len(world.rows(s.questions, chunk_id=chunk.chunk_id)) == int(ask_first), "a question only if it landed")
 
 
+def _case_named_lease(hub: _Hub, *, key_alone: bool) -> None:
+    from tests.support.named_leases import race_takes
+
+    tenant = "lease_key" if key_alone else "lease_guard"
+    hub.create_tenant(tenant)
+    store = _CompatibleGuard(hub.engine, hub.errors, StoreScope(TenantId(tenant))) if key_alone else hub.scoped(tenant)
+    race_takes(store)
+
+
 def _write_races() -> dict[str, Callable[[_Hub], None]]:
     """The races of two production verbs, by name. A pair a narrower lock also orders runs a second time on that lock
     alone, the tenant row left unlocked."""
@@ -1370,6 +1379,7 @@ def _write_races() -> dict[str, Callable[[_Hub], None]]:
         cases[f"{name}, on {lock} alone"] = partial(case, **fixed, **{flag: True})
 
     chunk_row = ("row_lock_alone", "the chunk row")
+    add("two takes of one named lease", _case_named_lease, ("key_alone", "the name key"))
     add("claim, then submission capture", _case_claim_against_submission, chunk_row, claim_first=True)
     add("submission capture, then claim", _case_claim_against_submission, chunk_row, claim_first=False)
     add("two claims of one chunk", _case_two_claims_of_one_chunk, chunk_row)
