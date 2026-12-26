@@ -20,19 +20,19 @@ from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
-from winter_fleet.hub.api.locators import in_projects, listed_projects, of_decision, store_project
+from winter_fleet.hub.api.locators import listed_project, of_decision
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.runner_withheld import decision_without_runner
 from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.model import DecisionClosed, GateDecision, NotADecisionChoice
 from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from winter_fleet.hub.domain.execution.decisions import DecisionService
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository
-from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.completion import CheckResult
 from winter_fleet.wire.decision import (
@@ -92,26 +92,21 @@ def to_decision_view(
 @inject_sync
 def list_decisions(
     project: QueryProject,
-    decision_reads: FromDishka[IReadChunkDecisionsRepository],
-    runners: FromDishka[IReadRunnerRegistry],
-    projects: FromDishka[IReadProjectRepository],
+    reads: Viewed,
     users: FromDishka[IReadUserRepository],
     access: RequestAccess,
 ) -> OpenDecisionsResponse:
     """The fleet's open decisions, or only ``?project=``'s. Return the whole pending
     attention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``
-    counts in are listed."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    rows = [
-        d
-        for d in decision_reads.list_open_decisions(project=store_project(listed))
-        if in_projects(listed, d.project_id)
-    ]
-    runner_names = runners.names_for(d.imposed_by_runner_id for d in rows if d.imposed_by_runner_id is not None)
-    labels = ProjectLabels.read(projects, (d.project_id for d in rows))
+    counts in are listed; a caller without it across the tenant is not told which runner imposed a gate."""
+    ports = reads.chunk_views
+    rows = ports.decisions.list_open_decisions(project=listed_project(access, Permission.FLEET_VIEW, project))
+    runner_names = ports.runners.names_for(d.imposed_by_runner_id for d in rows if d.imposed_by_runner_id is not None)
+    labels = ProjectLabels.read(ports.projects, (d.project_id for d in rows))
     names = usernames(users, (d.resolved_by for d in rows))
+    views = [to_decision_view(d, runner_names, names, labels.fields(d.project_id)) for d in rows]
     return OpenDecisionsResponse(
-        decisions=[to_decision_view(d, runner_names, names, labels.fields(d.project_id)) for d in rows]
+        decisions=views if reads.tenant_view else [decision_without_runner(view) for view in views]
     )
 
 

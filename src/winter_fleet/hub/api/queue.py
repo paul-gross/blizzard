@@ -25,9 +25,12 @@ from winter_fleet.hub.api import chunk_events, problems, problems_chunks
 from winter_fleet.hub.api.access import Access, Located, RequestAccess, anywhere, each_of, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.chunk_audience import ChunkAudience
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import blocked_view
-from winter_fleet.hub.api.locators import chunk_located, in_projects, listed_projects, of_chunk, store_project
+from winter_fleet.hub.api.locators import chunk_located, listed_project, of_chunk
+from winter_fleet.hub.api.narrowed import Viewed
+from winter_fleet.hub.api.narrowed_wiring import audience_of
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.project_params import QueryProject
@@ -66,6 +69,7 @@ from winter_fleet.hub.domain.operations.queue import (
     PlacementIntent,
     QueueEntry,
     QueueOrder,
+    QueuePage,
     QueueService,
     RankedOrder,
     SelfAnchoredMove,
@@ -197,13 +201,6 @@ def _require_reorder(
     )
 
 
-def _visible[Response: (QueuePeekResponse, BacklogPeekResponse)](response: Response, access: Access) -> Response:
-    """``response`` with only the rows of the projects ``fleet:view`` counts in, each at its whole-order position."""
-    where = access.where(Permission.FLEET_VIEW)
-    entries = [entry for entry in response.entries if in_projects(where, entry.project_id)]
-    return response.model_copy(update={"entries": entries})
-
-
 _POSITION_SELF_ANCHOR = "after_chunk_id must not equal chunk_id"
 """The self-anchor refusal a ``/position`` body reads, naming the one anchor field it has."""
 
@@ -265,14 +262,24 @@ def _place(
     return ranked
 
 
+@dto
+@dataclass(frozen=True)
+class Waits:
+    """What a list's rows wait on: each one's unmet prerequisites its reader sees, by chunk id, and the rows waiting on
+    one they do not."""
+
+    markings: Mapping[str, list[str]]
+    elsewhere: frozenset[str] = frozenset()
+
+
 def _entry_view[Entry: (QueuePeekEntry, BacklogPeekEntry)](
     model: type[Entry],
     entry: QueueEntry,
-    markings: Mapping[str, list[str]],
+    waits: Waits,
     projects: Mapping[ProjectId, Project],
     urgencies: Mapping[UrgencyId, Urgency],
 ) -> Entry:
-    """One queue or backlog row at its whole-order position, labelled with its chunk's project and urgency."""
+    """One queue or backlog row, labelled with its chunk's project and urgency."""
     chunk = entry.chunk
     project = projects.get(chunk.project_id) if chunk.project_id is not None else None
     return model(
@@ -281,7 +288,8 @@ def _entry_view[Entry: (QueuePeekEntry, BacklogPeekEntry)](
         position=entry.position,
         environments_wanted=chunk.environments_wanted,
         work_refs=[WorkRefModel(source=p.source, ref=p.ref) for p in chunk.work_refs],
-        blocked=blocked_view(markings.get(chunk.chunk_id)),
+        blocked=blocked_view(waits.markings.get(chunk.chunk_id)),
+        blocked_elsewhere=chunk.chunk_id in waits.elsewhere,
         **project_label_fields(chunk.project_id, project),
         urgency=urgency_ref(chunk.urgency_id, urgencies),
     )
@@ -290,13 +298,13 @@ def _entry_view[Entry: (QueuePeekEntry, BacklogPeekEntry)](
 @dto
 @dataclass(frozen=True)
 class ReadyQueue:
-    """The ready queue as a peek or a queue write renders it, in the order given. Position is the whole order's
-    own index, kept when a project narrows the entries. ``markings`` and ``projects`` are
+    """The ready queue as a peek or a queue write renders it, in the order given. Position is the index in the order
+    its reader sees, kept when a project filters the entries. ``waits`` and ``projects`` are
     resolved by :class:`QueueViewAssembler`, alongside ``entries``, so :attr:`view` stays a pure
     projection over already-fetched state rather than an I/O-performing property."""
 
     entries: list[QueueEntry]
-    markings: dict[str, list[str]]
+    waits: Waits
     projects: dict[ProjectId, Project]
     urgencies: dict[UrgencyId, Urgency]
 
@@ -304,8 +312,7 @@ class ReadyQueue:
     def view(self) -> QueuePeekResponse:
         return QueuePeekResponse(
             entries=[
-                _entry_view(QueuePeekEntry, entry, self.markings, self.projects, self.urgencies)
-                for entry in self.entries
+                _entry_view(QueuePeekEntry, entry, self.waits, self.projects, self.urgencies) for entry in self.entries
             ]
         )
 
@@ -465,7 +472,8 @@ def _next_claim_scenario(
 class QueueViewAssembler:
     """Builds every queue and backlog view, owning the ports they render from — the chunks' facts and standing edges,
     the per-list order, the projects, urgencies and graphs rows are labelled and judged by, and the repository targets
-    an offered chunk names. Callers hand it the live statuses they already read; no caller reaches a port."""
+    an offered chunk names. Callers hand it the live statuses they already read; no caller reaches a port. A list
+    counts and pages only the chunks ``audience`` sees."""
 
     def __init__(
         self,
@@ -477,6 +485,7 @@ class QueueViewAssembler:
         graphs: IReadGraphRepository,
         targets: ChunkTargets,
         repositories: IReadRepositoryRecordRepository,
+        audience: ChunkAudience,
     ) -> None:
         self._facts = facts
         self._dependencies = dependencies
@@ -486,6 +495,7 @@ class QueueViewAssembler:
         self._graphs = graphs
         self._targets = targets
         self._repositories = repositories
+        self._audience = audience
 
     def legacy_peek(self, statuses: Mapping[str, ChunkStatus], *, project: ProjectId | None) -> QueuePeekResponse:
         """GET carries no capability opt-in. Preserve the visible entries' original ranks."""
@@ -512,10 +522,10 @@ class QueueViewAssembler:
     ) -> ReadyQueue:
         """The queue as ``ordered`` ranks it — a write's own decided order — decorated with
         ``statuses``' blocked markings."""
-        entries = entries_of(ordered, None if project is None else {project})
+        entries = entries_of(self._seen(ordered), None if project is None else {project})
         return ReadyQueue(
             entries,
-            self._blocked_markings(statuses, [entry.chunk.chunk_id for entry in entries]),
+            self._waits(statuses, [entry.chunk.chunk_id for entry in entries]),
             self._projects_of(entries),
             self._urgencies.by_id(),
         )
@@ -523,10 +533,10 @@ class QueueViewAssembler:
     def backlog_ranked(self, ordered: Sequence[Chunk], statuses: Mapping[str, ChunkStatus]) -> Backlog:
         """The backlog as ``ordered`` ranks it — a write's own decided order — decorated with
         ``statuses``' blocked markings."""
-        entries = entries_of(ordered)
+        entries = entries_of(self._seen(ordered))
         return Backlog(
             entries,
-            self._blocked_markings(statuses, [entry.chunk.chunk_id for entry in entries]),
+            self._waits(statuses, [entry.chunk.chunk_id for entry in entries]),
             self._projects_of(entries),
             self._urgencies.by_id(),
         )
@@ -535,11 +545,11 @@ class QueueViewAssembler:
         self, statuses: Mapping[str, ChunkStatus], *, cursor: str | None, limit: int, project: ProjectId | None
     ) -> QueuePageView:
         """One keyset page of the ready queue; :class:`MalformedCursor` on an unreadable ``cursor``."""
-        page = self._order.page(QueueList.READY, statuses=statuses, cursor=cursor, limit=limit, project=project)
-        markings = self._blocked_markings(statuses, [entry.chunk.chunk_id for entry in page.entries])
+        page = self._page(QueueList.READY, statuses, cursor=cursor, limit=limit, project=project)
+        waits = self._waits(statuses, [entry.chunk.chunk_id for entry in page.entries])
         projects, urgencies = self._projects_of(page.entries), self._urgencies.by_id()
         return QueuePageView(
-            entries=[_entry_view(QueuePeekEntry, entry, markings, projects, urgencies) for entry in page.entries],
+            entries=[_entry_view(QueuePeekEntry, entry, waits, projects, urgencies) for entry in page.entries],
             next_cursor=page.next_cursor,
         )
 
@@ -547,11 +557,11 @@ class QueueViewAssembler:
         self, statuses: Mapping[str, ChunkStatus], *, cursor: str | None, limit: int, project: ProjectId | None
     ) -> BacklogPageView:
         """One keyset page of the backlog; :class:`MalformedCursor` on an unreadable ``cursor``."""
-        page = self._order.page(QueueList.NOT_READY, statuses=statuses, cursor=cursor, limit=limit, project=project)
-        markings = self._blocked_markings(statuses, [entry.chunk.chunk_id for entry in page.entries])
+        page = self._page(QueueList.NOT_READY, statuses, cursor=cursor, limit=limit, project=project)
+        waits = self._waits(statuses, [entry.chunk.chunk_id for entry in page.entries])
         projects, urgencies = self._projects_of(page.entries), self._urgencies.by_id()
         return BacklogPageView(
-            entries=[_entry_view(BacklogPeekEntry, entry, markings, projects, urgencies) for entry in page.entries],
+            entries=[_entry_view(BacklogPeekEntry, entry, waits, projects, urgencies) for entry in page.entries],
             next_cursor=page.next_cursor,
         )
 
@@ -641,6 +651,33 @@ class QueueViewAssembler:
         project_ids = sorted({chunk.project_id for chunk in shown if chunk.project_id is not None})
         return NextClaim(explanation, without_targets, self._projects.get_many(project_ids), self._urgencies.by_id())
 
+    def _seen(self, ordered: Sequence[Chunk]) -> list[Chunk]:
+        return [chunk for chunk in ordered if self._audience.sees(chunk)]
+
+    def _page(
+        self,
+        list_: QueueList,
+        statuses: Mapping[str, ChunkStatus],
+        *,
+        cursor: str | None,
+        limit: int,
+        project: ProjectId | None,
+    ) -> QueuePage:
+        """One page of ``list_``. A reader kept to some projects pages by chunk id: a rank tells how many chunks they do
+        not see were placed ahead."""
+        by_chunk = self._audience.confined is not None
+        return self._order.page(
+            list_, statuses=statuses, cursor=cursor, limit=limit, project=project, cursor_is_chunk=by_chunk
+        )
+
+    def _waits(self, statuses: Mapping[str, ChunkStatus], dependent_ids: Sequence[str]) -> Waits:
+        markings = self._blocked_markings(statuses, dependent_ids)
+        confined = self._audience.confined
+        if confined is None:
+            return Waits(markings)
+        shown = self._dependencies.standing_edges_for_dependents(dependent_ids)
+        return Waits(markings, confined.hidden.waiting({each: statuses[each] for each in dependent_ids}, shown))
+
     def _blocked_markings(
         self, statuses: Mapping[str, ChunkStatus], dependent_ids: Sequence[str]
     ) -> dict[str, list[str]]:
@@ -691,28 +728,45 @@ class QueueViewAssembler:
         ]
 
 
+def viewed_queues(reads: Viewed) -> QueueViewAssembler:
+    """The queue and the backlog as the request's viewer reads them."""
+    ports = reads.chunk_views
+    return QueueViewAssembler(
+        facts=ports.facts,
+        dependencies=ports.dependencies,
+        order=ports.order,
+        projects=ports.projects,
+        urgencies=ports.urgencies,
+        graphs=ports.graphs,
+        targets=ports.targets,
+        repositories=ports.repositories,
+        audience=audience_of(reads),
+    )
+
+
+ViewedQueues = Annotated[QueueViewAssembler, Depends(viewed_queues)]
+
+
 @router.get("/queue", response_model=QueuePageView, dependencies=[_VIEW])
 @inject_sync
 def get_queue(
-    queues: FromDishka[QueueViewAssembler],
-    facts: FromDishka[IReadChunkFactsRepository],
+    queues: ViewedQueues,
+    reads: Viewed,
     project: QueryProject,
     access: RequestAccess,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> QueuePageView:
     """The hub-ordered ready queue, read-only and keyset-paginated
-    — honours reorder/replace + grouping. ``?project=`` narrows it to that project's
-    chunks at their whole-queue positions, never reranked; without it, the whole tenant's. Rows
-    are kept only of the projects ``fleet:view`` counts in."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    statuses = facts.load_live_statuses()
+    — honours reorder/replace + grouping. It holds, numbers and pages only the chunks of the projects
+    ``fleet:view`` counts in. ``?project=`` narrows it to that project's chunks, each at its position in the queue
+    without the filter."""
+    named = listed_project(access, Permission.FLEET_VIEW, project)
+    statuses = reads.chunk_views.facts.load_live_statuses()
     try:
-        page = queues.ready_page(statuses, cursor=cursor, limit=limit, project=store_project(listed))
+        return queues.ready_page(statuses, cursor=cursor, limit=limit, project=named)
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
-    entries = [entry for entry in page.entries if in_projects(listed, entry.project_id)]
-    return page.model_copy(update={"entries": entries})
 
 
 @router.put(
@@ -723,7 +777,7 @@ def get_queue(
 @inject_sync
 def replace_queue(
     request: QueueReplaceRequest,
-    queues: FromDishka[QueueViewAssembler],
+    queues: ViewedQueues,
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
@@ -738,7 +792,7 @@ def replace_queue(
     ranked = _replace(QueueList.READY, request.chunk_ids, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
-    return _visible(queues.ready_ranked(ranked.ordered, ranked.statuses).view, access)
+    return queues.ready_ranked(ranked.ordered, ranked.statuses).view
 
 
 @router.post(
@@ -749,7 +803,7 @@ def replace_queue(
 @inject_sync
 def reposition_queue(
     request: QueuePositionRequest,
-    queues: FromDishka[QueueViewAssembler],
+    queues: ViewedQueues,
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
@@ -772,7 +826,7 @@ def reposition_queue(
     )
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
-    return _visible(queues.ready_ranked(ranked.ordered, ranked.statuses).view, access)
+    return queues.ready_ranked(ranked.ordered, ranked.statuses).view
 
 
 @router.post(
@@ -783,7 +837,7 @@ def reposition_queue(
 @inject_sync
 def place_in_queue(
     request: PlacementRequest,
-    queues: FromDishka[QueueViewAssembler],
+    queues: ViewedQueues,
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
@@ -798,19 +852,19 @@ def place_in_queue(
     ranked = _place(QueueList.READY, request.chunk_id, request.placement, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
-    return _visible(queues.ready_ranked(ranked.ordered, ranked.statuses).view, access)
+    return queues.ready_ranked(ranked.ordered, ranked.statuses).view
 
 
 @dto
 @dataclass(frozen=True)
 class Backlog:
     """The hub-ordered ``not_ready`` list as every peek renders it — position is the
-    order itself. ``markings`` and ``projects`` are resolved by :class:`QueueViewAssembler`, alongside
+    order itself. ``waits`` and ``projects`` are resolved by :class:`QueueViewAssembler`, alongside
     ``entries``, so :attr:`view` stays a pure projection over already-fetched state rather
     than an I/O-performing property."""
 
     entries: list[QueueEntry]
-    markings: dict[str, list[str]]
+    waits: Waits
     projects: dict[ProjectId, Project]
     urgencies: dict[UrgencyId, Urgency]
 
@@ -818,7 +872,7 @@ class Backlog:
     def view(self) -> BacklogPeekResponse:
         return BacklogPeekResponse(
             entries=[
-                _entry_view(BacklogPeekEntry, entry, self.markings, self.projects, self.urgencies)
+                _entry_view(BacklogPeekEntry, entry, self.waits, self.projects, self.urgencies)
                 for entry in self.entries
             ]
         )
@@ -827,26 +881,23 @@ class Backlog:
 @router.get("/backlog", response_model=BacklogPageView, dependencies=[_VIEW])
 @inject_sync
 def get_backlog(
-    queues: FromDishka[QueueViewAssembler],
-    facts: FromDishka[IReadChunkFactsRepository],
+    queues: ViewedQueues,
+    reads: Viewed,
     project: QueryProject,
     access: RequestAccess,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> BacklogPageView:
     """The hub-ordered ``not_ready`` list, read-only and keyset-paginated
-    — anyone who can see the fleet reads it in its order.
-    ``?project=`` narrows it to that project's chunks at their whole-list positions, never
-    reranked; without it, the whole tenant's. Rows are kept only of the projects ``fleet:view``
-    counts in."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    statuses = facts.load_live_statuses()
+    — anyone who can see the fleet reads it in its order. It holds, numbers and pages only the chunks of the projects
+    ``fleet:view`` counts in. ``?project=`` narrows it to that project's chunks, each at its position in the list
+    without the filter."""
+    named = listed_project(access, Permission.FLEET_VIEW, project)
+    statuses = reads.chunk_views.facts.load_live_statuses()
     try:
-        page = queues.backlog_page(statuses, cursor=cursor, limit=limit, project=store_project(listed))
+        return queues.backlog_page(statuses, cursor=cursor, limit=limit, project=named)
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
-    entries = [entry for entry in page.entries if in_projects(listed, entry.project_id)]
-    return page.model_copy(update={"entries": entries})
 
 
 @router.put(
@@ -857,7 +908,7 @@ def get_backlog(
 @inject_sync
 def replace_backlog(
     request: BacklogReplaceRequest,
-    queues: FromDishka[QueueViewAssembler],
+    queues: ViewedQueues,
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
@@ -872,7 +923,7 @@ def replace_backlog(
     ranked = _replace(QueueList.NOT_READY, request.chunk_ids, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
-    return _visible(queues.backlog_ranked(ranked.ordered, ranked.statuses).view, access)
+    return queues.backlog_ranked(ranked.ordered, ranked.statuses).view
 
 
 @router.post(
@@ -883,7 +934,7 @@ def replace_backlog(
 @inject_sync
 def reposition_backlog(
     request: BacklogPositionRequest,
-    queues: FromDishka[QueueViewAssembler],
+    queues: ViewedQueues,
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
@@ -906,7 +957,7 @@ def reposition_backlog(
     )
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
-    return _visible(queues.backlog_ranked(ranked.ordered, ranked.statuses).view, access)
+    return queues.backlog_ranked(ranked.ordered, ranked.statuses).view
 
 
 @router.post(
@@ -917,7 +968,7 @@ def reposition_backlog(
 @inject_sync
 def place_in_backlog(
     request: PlacementRequest,
-    queues: FromDishka[QueueViewAssembler],
+    queues: ViewedQueues,
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
@@ -929,7 +980,7 @@ def place_in_backlog(
     ranked = _place(QueueList.NOT_READY, request.chunk_id, request.placement, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
-    return _visible(queues.backlog_ranked(ranked.ordered, ranked.statuses).view, access)
+    return queues.backlog_ranked(ranked.ordered, ranked.statuses).view
 
 
 @router.post(

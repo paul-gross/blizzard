@@ -4,13 +4,14 @@ own (:meth:`FlowLine.places_of`); nothing here judges a state."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.flow_outcomes import FlowOutcome
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.roles import collaborator, dto
+from winter_fleet.hub.api.chunk_audience import ChunkAudience
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts
 from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
@@ -51,7 +52,8 @@ def fact_view(fact: FlowFact) -> FlowFactView:
 @dataclass(frozen=True)
 class FlowLineRead:
     """One read of a set of submissions' line — the submissions, the open turns among them, the line judged over
-    them, and the records of the repositories their flows land on — at one instant."""
+    them, and the records of the repositories their flows land on — at one instant. A reader kept to some projects is
+    shown their chunks' places alone, numbered from one."""
 
     line: FlowLine
     turns: Mapping[str, Turn]
@@ -85,13 +87,14 @@ class FlowLineRead:
         )
 
     def in_line(self, flow_id: str) -> bool:
-        return any(flow.flow_id == flow_id for sub in self.line.submissions for flow in sub.flows)
+        return any(flow.flow_id == flow_id for sub in self.line.shown_submissions() for flow in sub.flows)
 
     def flow_view(self, overview: FlowOverview) -> FlowView:
         """``overview``'s flow with its open turn and its line in arrival order."""
         flow = overview.flow
         record = self._repository(flow)
-        holding = [sub for sub in self.line.submissions if any(f.flow_id == flow.flow_id for f in sub.flows)]
+        holding = [sub for sub in self.line.shown_submissions() if any(f.flow_id == flow.flow_id for f in sub.flows)]
+        numbered = self.line.shown is not None
         turning = next(
             (
                 FlowTurnView(chunk_id=sub.chunk_id, started_at=iso_utc(turn.started_at))
@@ -104,13 +107,13 @@ class FlowLineRead:
             FlowPlaceView(
                 chunk_id=place.submission.chunk_id,
                 submission_id=place.submission.submission_id,
-                arrival=place.submission.arrival,
+                arrival=nth if numbered else place.submission.arrival,
                 state=place.state,
                 in_line=place.in_line,
                 position=place.position,
                 next_poll_at=iso_utc(place.due_at) if place.due_at is not None else None,
             )
-            for sub in holding
+            for nth, sub in enumerate(holding, start=1)
             for place in self.line.places_of(sub, now=self.now)
             if place.flow.flow_id == flow.flow_id
         ]
@@ -139,7 +142,8 @@ class LineKnown:
 
 class FlowLineReads:
     """Reads flow lines — the open submissions and turns, the line builder, the records of the repositories its flows
-    land on, and the clock its places are judged at."""
+    land on, and the clock its places are judged at. The submissions and the line are the tenant's, whoever the
+    ``audience``; what they do not see is kept from the answer."""
 
     def __init__(
         self,
@@ -148,12 +152,14 @@ class FlowLineReads:
         lines: FlowLineFactory,
         repositories: IReadRepositoryRecordRepository,
         clock: IClock,
+        audience: ChunkAudience,
     ) -> None:
         self._flows = flows
         self._flow_views = flow_views
         self._lines = lines
         self._repositories = repositories
         self._clock = clock
+        self._audience = audience
 
     def read(
         self,
@@ -174,8 +180,9 @@ class FlowLineReads:
         repository_ids = sorted({RepositoryId(flow.repository_id) for sub in submissions for flow in sub.flows})
         missing = [repository_id for repository_id in repository_ids if repository_id not in known.repositories]
         read = self._repositories.get_many(missing, transaction=transaction) if missing else {}
+        line = self._lines.line(submissions, turning=frozenset(turns), transaction=transaction, known=known.chunks)
         return FlowLineRead(
-            line=self._lines.line(submissions, turning=frozenset(turns), transaction=transaction, known=known.chunks),
+            line=replace(line, shown=self._audience.shown({s.chunk_id for s in submissions}, transaction=transaction)),
             turns=turns,
             repositories={
                 repository_id: record
@@ -186,7 +193,10 @@ class FlowLineReads:
         )
 
     def on(self, flow_ids: Sequence[str]) -> FlowLineRead:
-        """The line of every open submission on ``flow_ids``."""
+        """The line of every open submission on ``flow_ids``, which are every flow of the tenant with one — or those a
+        reader kept to some projects sees, whose submissions may also hold a flow not among them."""
+        if self._audience.confined is not None:
+            return self.around(flow_ids)
         return self.read(self._flow_views.open_submissions_on(flow_ids))
 
     def around(self, flow_ids: Sequence[str]) -> FlowLineRead:

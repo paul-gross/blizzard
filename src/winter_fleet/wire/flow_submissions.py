@@ -37,6 +37,7 @@ class FlowSubmissionView(WireModel):
     node_id: str
     epoch: int
     generation: int
+    #: Its place in the tenant's arrivals, or in the chunk's own for a caller who does not view the whole tenant.
     arrival: int
     submitted_at: str
     closure: FlowSubmissionClosureView | None

@@ -1082,6 +1082,10 @@ export type BacklogPageView = {
 export type BacklogPeekEntry = {
     blocked: BlockedView | null;
     /**
+     * Blocked Elsewhere
+     */
+    blocked_elsewhere: boolean;
+    /**
      * Chunk Id
      */
     chunk_id: string;
@@ -2364,6 +2368,10 @@ export type ChunkDetail = {
     awaiting_external_merge: boolean;
     blocked: BlockedView | null;
     /**
+     * Blocked Elsewhere
+     */
+    blocked_elsewhere: boolean;
+    /**
      * Bounces
      */
     bounces: Array<BounceView>;
@@ -3438,6 +3446,10 @@ export type ChunkSummary = {
      */
     awaiting_external_merge: boolean;
     blocked: BlockedView | null;
+    /**
+     * Blocked Elsewhere
+     */
+    blocked_elsewhere: boolean;
     /**
      * Bounce Count
      */
@@ -14694,6 +14706,10 @@ export type QueuePageView = {
  */
 export type QueuePeekEntry = {
     blocked: BlockedView | null;
+    /**
+     * Blocked Elsewhere
+     */
+    blocked_elsewhere: boolean;
     /**
      * Chunk Id
      */

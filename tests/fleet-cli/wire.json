@@ -2,6 +2,7 @@
   "ChunkSummary": {
     "awaiting_external_merge": false,
     "blocked": null,
+    "blocked_elsewhere": false,
     "bounce_count": 0,
     "chunk_id": "sample",
     "closed_prs": [],

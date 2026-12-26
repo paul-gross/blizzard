@@ -220,6 +220,15 @@ def test_the_turning_submission_is_landing_and_the_next_eligible_one_is_next() -
     assert _places(line, third) == [("flw_main", "waiting", 2)]
 
 
+def test_a_position_counts_only_shown_chunks_while_the_state_is_judged_over_every_one() -> None:
+    hidden, second, third = (_submission(f"ch_{i}", i, _MAIN) for i in (1, 2, 3))
+    line = replace(_line(*((sub, _at_node()) for sub in (hidden, second, third))), shown=frozenset({"ch_2", "ch_3"}))
+
+    assert line.shown_submissions() == (second, third)
+    assert _places(line, second) == [("flw_main", "waiting", 1)]
+    assert _places(line, third) == [("flw_main", "waiting", 2)]
+
+
 def test_a_submission_next_on_one_flow_but_not_another_is_waiting_on_both() -> None:
     ahead, both = _submission("ch_1", 1, _OTHER), _submission("ch_2", 2, _MAIN, _OTHER)
     line = _line((ahead, _at_node()), (both, _at_node()))

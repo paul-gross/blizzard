@@ -121,6 +121,18 @@ def test_a_narrowed_page_keeps_whole_order_positions() -> None:
     assert [(e.key.chunk_id, e.position) for e in page.entries] == [("chk_a", 0), ("chk_c", 2)]
 
 
+def test_a_page_read_by_chunk_id_resumes_at_the_chunks_rank_now() -> None:
+    ranking = QueueRanking(positions={"chk_a": 1.0, "chk_b": 2.0, "chk_c": 3.0}, promoted_ats={})
+    first = ranking.page([_KA, _KB, _KC], cursor=None, limit=1, cursor_is_chunk=True)
+    assert first.next_cursor == "chk_a"
+
+    moved = QueueRanking(positions={"chk_a": 2.5, "chk_b": 2.0, "chk_c": 3.0}, promoted_ats={})
+    page = moved.page([_KA, _KB, _KC], cursor="chk_a", limit=2, cursor_is_chunk=True)
+    assert ([e.key.chunk_id for e in page.entries], page.next_cursor) == (["chk_c"], None)
+    left = ranking.page([_KB, _KC], cursor="chk_a", limit=2, cursor_is_chunk=True)
+    assert [e.key.chunk_id for e in left.entries] == ["chk_b", "chk_c"]
+
+
 def test_a_page_joined_onto_records_drops_an_unresolved_member_and_keeps_positions_and_cursor() -> None:
     ranking = QueueRanking(positions={"chk_a": 1.0, "chk_b": 2.0, "chk_c": 3.0}, promoted_ats={})
     keys = ranking.page([_KA, _KB, _KC], cursor=None, limit=2)

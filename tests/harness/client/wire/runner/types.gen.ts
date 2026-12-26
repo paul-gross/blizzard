@@ -623,6 +623,10 @@ export type ChunkDetail = {
     awaiting_external_merge: boolean;
     blocked: BlockedView | null;
     /**
+     * Blocked Elsewhere
+     */
+    blocked_elsewhere: boolean;
+    /**
      * Bounces
      */
     bounces: Array<BounceView>;
@@ -1004,6 +1008,10 @@ export type ChunkSummary = {
      */
     awaiting_external_merge: boolean;
     blocked: BlockedView | null;
+    /**
+     * Blocked Elsewhere
+     */
+    blocked_elsewhere: boolean;
     /**
      * Bounce Count
      */

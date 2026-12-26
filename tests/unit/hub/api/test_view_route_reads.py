@@ -27,6 +27,7 @@ from winter_fleet.foundation.registry.internal.recording import Kind, RecordingR
 from winter_fleet.hub.api.access import anywhere, gate, gate_of, request_access
 from winter_fleet.hub.api.auth_session import tenant_bound, tenant_request
 from winter_fleet.hub.api.narrowed import Viewed, narrowed, narrows
+from winter_fleet.hub.api.project_params import query_project
 from winter_fleet.hub.auth.reach import TENANT
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository
@@ -39,10 +40,13 @@ _SHARED = frozenset({INarrowedReadsOpener, IReadUserRepository})
 
 def _reads(dependant: Dependant) -> Iterator[Dependant]:
     """Every dependency beneath ``dependant`` that reads what the route answers: all but the ones admitting the
-    request — its tenant, its caller's access, and its gate."""
+    request — its tenant, its caller's access, its gate, and the project ``?project=`` names, given as an id alone."""
     yield dependant
     for child in dependant.dependencies:
-        if child.call in (tenant_bound, tenant_request, request_access) or gate_of(child.call) is not None:
+        if (
+            child.call in (tenant_bound, tenant_request, request_access, query_project)
+            or gate_of(child.call) is not None
+        ):
             continue
         yield from _reads(child)
 

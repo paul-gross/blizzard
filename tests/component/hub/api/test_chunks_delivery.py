@@ -22,11 +22,13 @@ from tests.support.scaffolding import (
     stamp,
 )
 from winter_fleet.hub.domain.chunk.no_code import no_code_marker
-from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeId
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
-from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
+from winter_fleet.hub.domain.projects.links import RepositoryLink
 from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -161,24 +163,25 @@ def test_a_landing_with_no_pr_links_its_commit_through_the_repository_records_fo
 
     assert urls() == [{"acme/unknown": None}, {"acme/widget": "http://forge.fixture/acme/widget/commit/widget-sha"}]
 
-    forges = hub.default_adapter(IReadForgeRepository)
-    get_many = forges.get_many
+    get_many = ForgeRecordStore.get_many
 
-    def moved(ids: list[ForgeId], *, transaction: ReadTransaction | None = None) -> dict[ForgeId, ConfiguredForge]:
+    def moved(
+        self: ForgeRecordStore, ids: list[ForgeId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ForgeId, ConfiguredForge]:
         return {
             key: replace(forge, fields=replace(forge.fields, web_base="https://code.acme.example"))
-            for key, forge in get_many(ids, transaction=transaction).items()
+            for key, forge in get_many(self, ids, transaction=transaction).items()
         }
 
-    monkeypatch.setattr(forges, "get_many", moved)
+    monkeypatch.setattr(ForgeRecordStore, "get_many", moved)
     assert urls()[1] == {"acme/widget": "https://code.acme.example/acme/widget/commit/widget-sha"}
 
     def _other_kind(
-        ids: list[ForgeId], *, transaction: ReadTransaction | None = None
+        self: ForgeRecordStore, ids: list[ForgeId], *, transaction: ReadTransaction | None = None
     ) -> dict[ForgeId, ConfiguredForge]:
-        return {k: replace(f, kind="other") for k, f in get_many(ids, transaction=transaction).items()}
+        return {k: replace(f, kind="other") for k, f in get_many(self, ids, transaction=transaction).items()}
 
-    monkeypatch.setattr(forges, "get_many", _other_kind)
+    monkeypatch.setattr(ForgeRecordStore, "get_many", _other_kind)
     assert urls()[1] == {"acme/widget": None}
 
 
@@ -369,17 +372,16 @@ def test_no_code_declarations_resolve_a_page_in_one_batch(tmp_path: Path, monkey
                     )
                 )
             )
-    links = hub.default_adapter(IReadProjectLinks)
     calls: list[Sequence[ProjectId]] = []
-    original = links.repositories_of_projects
+    original = ProjectLinkStore.repositories_of_projects
 
     def read(
-        project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
+        self: ProjectLinkStore, project_ids: Sequence[ProjectId], *, transaction: ReadTransaction | None = None
     ) -> dict[ProjectId, list[RepositoryLink]]:
         calls.append(project_ids)
-        return original(project_ids, transaction=transaction)
+        return original(self, project_ids, transaction=transaction)
 
-    monkeypatch.setattr(links, "repositories_of_projects", read)
+    monkeypatch.setattr(ProjectLinkStore, "repositories_of_projects", read)
     response = hub.client.get("/api/chunks")
     assert response.status_code == 200
     chunks = response.json()["chunks"]

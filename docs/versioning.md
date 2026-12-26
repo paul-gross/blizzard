@@ -90,6 +90,9 @@ other release, `0.2.0` included. Removing a value, a request enum losing a value
 declared-closed field gaining a value, a closed response enum widened to a plain string, and a response union gaining a
 member all stay breaking against every release.
 
+A response field marked `x-blizzard-added` is one a hub of a supported release omits. It stays listed as required, since
+this release always sends it, and the native client reads its declared default from a hub that does not.
+
 Adding an optional config key, a new route, a new event type, a new trace attribute or span, a new nullable egress
 column, a new value of an enumerated egress column, a new value of a response enum every supported release reads open, a
 new event-stream frame kind or payload field, a new CLI command or optional option, or a migration that walks back

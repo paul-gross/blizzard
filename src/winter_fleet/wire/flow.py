@@ -51,6 +51,7 @@ class FlowPlaceView(WireModel):
 
     chunk_id: str
     submission_id: str
+    #: Its place in arrival order, counted over the submissions the caller sees.
     arrival: int
     state: Annotated[FlowPlaceState | Unrecognized, OPEN]
     #: Whether the place holds a position in the flow's queue: true for ``next``, ``waiting``, and ``polling``;

@@ -12,6 +12,7 @@ from typing import Any, cast
 from winter_fleet.foundation.clock import ControlledClock
 from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
 from winter_fleet.hub.api.auth import MachineCredentials, TenantHostRegistries, TenantRunnerRegistries
+from winter_fleet.hub.api.chunk_audience import ChunkAudience, whole_tenant
 from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader
 from winter_fleet.hub.api.chunk_events import AnnouncedTurns, announce_minted
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
@@ -43,7 +44,7 @@ _TENANT_SERVICES: tuple[type[Any], ...] = (
 )
 
 #: Every tenant key the edge declares, for the store-free graph to declare absent.
-_TENANT_KEYS: tuple[type[Any], ...] = (*_TENANT_SERVICES, AnnouncedTurns)
+_TENANT_KEYS: tuple[type[Any], ...] = (*_TENANT_SERVICES, ChunkAudience, AnnouncedTurns)
 
 
 def default_graph_ensurer(default_graph: DefaultGraphService, packaged: PackagedDefaultGraph) -> DefaultGraphEnsurer:
@@ -68,6 +69,7 @@ def register(registry: Registry) -> Ref[GardenFormats]:
     port aliases."""
     for service in _TENANT_SERVICES:
         registry.service(service, lifetime=Lifetime.TENANT)
+    registry.factory(whole_tenant, lifetime=Lifetime.TENANT)
     registry.factory(announced_turns, lifetime=Lifetime.TENANT)
     registry.factory(default_graph_ensurer, lifetime=Lifetime.TENANT)
     registry.factory(mint_announcement, lifetime=Lifetime.TENANT)

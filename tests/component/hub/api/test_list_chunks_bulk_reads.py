@@ -37,6 +37,7 @@ from winter_fleet.hub.domain.chunk.model import ChunkFacts, WorkRef
 from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
 from winter_fleet.hub.domain.config.changes import RecordKind
 from winter_fleet.hub.domain.config.revisions import ConfigRevisions
@@ -56,6 +57,7 @@ from winter_fleet.hub.store.internal.graph_store import GraphStore
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
 from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -149,8 +151,7 @@ def test_list_resolves_store_backed_sources_in_one_read_and_only_on_the_page(
         build=lambda record: BuiltWorkSource(record, FakeWorkSource(name=record.name)),
         built_in=built_in,
     )
-    views = rebuilt_default_service(hub, ChunkViewAssembler, work_sources=registry)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkViewAssembler: views})
+    resolve_default_tenant_with(hub, monkeypatch, {IWorkSourceRegistry: registry})
 
     def page() -> None:
         resp = hub.client.get("/api/chunks", params={"limit": 2})
@@ -210,8 +211,7 @@ def test_on_page_fallback_pointers_do_not_repeat_record_reads(tmp_path: Path, mo
         build=lambda record: BuiltWorkSource(record, FallbackSource(name=record.slug)),
         built_in=built_in,
     )
-    views = rebuilt_default_service(hub, ChunkViewAssembler, work_sources=registry)
-    resolve_default_tenant_with(hub, monkeypatch, {ChunkViewAssembler: views})
+    resolve_default_tenant_with(hub, monkeypatch, {IWorkSourceRegistry: registry})
 
     def page(limit: int) -> None:
         response = hub.client.get("/api/chunks", params={"limit": limit})
@@ -291,10 +291,8 @@ def test_list_chunks_reads_its_page_in_batches_and_never_the_whole_tenant(
     counting_facts = _CountingFactsStore(hub_store_connections(hub.engine), hub.clock)
     counting_route = _CountingRouteStore(hub_store_connections(hub.engine), hub.clock)
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting_facts, route=counting_route)
-    resolve_default_tenant_with(
-        hub, monkeypatch, {ChunkViewAssembler: views, IReadChunkFactsRepository: counting_facts}
-    )
+    doubles = {IReadChunkFactsRepository: counting_facts, IReadChunkRouteRepository: counting_route}
+    resolve_default_tenant_with(hub, monkeypatch, doubles)
 
     resp = hub.client.get("/api/chunks")
 
@@ -342,10 +340,8 @@ def test_list_chunks_renders_work_refs_with_one_batched_live_holders_call(
         work_refs=ChunkWorkRefsStore(hub_store_connections(hub.engine), hub.clock), facts=counting_facts
     )
     assert hub.app is not None
-    views = rebuilt_default_service(hub, ChunkViewAssembler, facts=counting_facts, holders=counting_work_refs)
-    resolve_default_tenant_with(
-        hub, monkeypatch, {ChunkViewAssembler: views, IReadChunkFactsRepository: counting_facts}
-    )
+    doubles = {IReadChunkFactsRepository: counting_facts, LiveHolderReads: counting_work_refs}
+    resolve_default_tenant_with(hub, monkeypatch, doubles)
 
     resp = hub.client.get("/api/chunks")
 

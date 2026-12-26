@@ -14,10 +14,12 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems
+from winter_fleet.hub.api.chunk_audience import ChunkAudience
 from winter_fleet.hub.api.flow_places import FlowLineReads
 from winter_fleet.hub.api.graph_names import GraphNames, GraphNaming
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields, project_label_fields
+from winter_fleet.hub.api.runner_withheld import summary_without_runner
 from winter_fleet.hub.api.urgency_refs import urgency_ref
 from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none
 from winter_fleet.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
@@ -165,7 +167,8 @@ class DeliveryWireFields(TypedDict):
 class ChunkViewAssembler:
     """Builds each :class:`ChunkView`, owning every port a chunk's summary row renders from — the chunk's reads and
     edges, graphs, urgencies, project and delivery records, runner names, work sources, and the flow reads its places
-    and bounces come from. A view reads lazily through these methods; no caller reaches a port."""
+    and bounces come from. A view reads lazily through these methods; no caller reaches a port. ``audience`` is who
+    the views are for: every port but the flow line's is already kept to the projects they see."""
 
     def __init__(
         self,
@@ -184,6 +187,7 @@ class ChunkViewAssembler:
         work_sources: IWorkSourceRegistry,
         flows: IReadFlows,
         lines: FlowLineReads,
+        audience: ChunkAudience,
     ) -> None:
         self._facts = facts
         self._route = route
@@ -200,6 +204,11 @@ class ChunkViewAssembler:
         self._work_sources = work_sources
         self._flows = flows
         self._lines = lines
+        self._audience = audience
+
+    @property
+    def audience(self) -> ChunkAudience:
+        return self._audience
 
     def view(
         self,
@@ -235,6 +244,13 @@ class ChunkViewAssembler:
                 for chunk_id, chunk_facts in self._facts.status_facts_for(off_page).items()
             )
         markings = derive_blocked_prerequisites(edges, statuses)
+        confined = self._audience.confined
+        elsewhere: frozenset[str] = frozenset()
+        if confined is not None:
+            page_statuses = {
+                chunk_id: statuses.get(chunk_id, ChunkFacts(minted=True).status()) for chunk_id in page_ids
+            }
+            elsewhere = confined.hidden.waiting(page_statuses, edges)
         # One priming call resolves the page's own pinned graphs' name/entry-node/node-names
         # up front — narrowed to the page, since nothing outside it is rendered.
         names.prime(chunk.graph_id for chunk in chunks)
@@ -291,6 +307,7 @@ class ChunkViewAssembler:
                 names=names,
                 live_holders=live_holders,
                 blocked=blocked_view(markings.get(chunk.chunk_id)),
+                blocked_elsewhere=chunk.chunk_id in elsewhere,
                 delivery=DeliveryRead.of(
                     facts.get(chunk.chunk_id) or ChunkFacts(minted=True),
                     delivery_sources.get(chunk.chunk_id, DeliverySources()),
@@ -479,6 +496,8 @@ class ChunkView:
     live_holders: dict[WorkRef, str] | _LiveHoldersNotInjected = _LIVE_HOLDERS_NOT_INJECTED
     #: The chunk's derived blocked marking; ``None`` when the view's builder derived none.
     blocked: BlockedView | None = None
+    #: Whether the chunk waits on one its reader cannot see; ``False`` when the view's builder derived none.
+    blocked_elsewhere: bool = False
     delivery: DeliveryRead | None = None
     #: Runner names by id — the caller's own batched read; ``None`` makes each render read the names it shows.
     runner_names: Mapping[str, str] | None = None
@@ -528,8 +547,12 @@ class ChunkView:
         return self.assembler.live_holders(self.chunk.work_refs)
 
     def summary(self) -> ChunkSummary:
-        """The derived fleet-list row — rendered both by the list read and by
-        every transition verb, from the same facts (``canon:one-owner``)."""
+        """The derived fleet-list row — rendered both by the list read and by every transition verb, from the same
+        facts (``canon:one-owner``) — naming where the chunk runs only to an audience told of runners."""
+        summary = self._summary()
+        return summary if self.assembler.audience.names_runners else summary_without_runner(summary)
+
+    def _summary(self) -> ChunkSummary:
         node_id, node_name = self.current_node()
         status = self.facts.status()
         # A terminal chunk reads unrouted regardless of injection; on the
@@ -562,6 +585,7 @@ class ChunkView:
             cost=self.usage_total(),
             completed_at=iso_utc(completed_at) if completed_at is not None else None,
             blocked=self.blocked,
+            blocked_elsewhere=self.blocked_elsewhere,
             flow_places=self._flow_places(),
             **delivery_fields(self._delivery()),
             **self._project_fields(),

@@ -41,6 +41,14 @@ def narrowed(verb: Permission) -> Callable[..., NarrowedReads]:
     return _narrowed
 
 
+@inject_sync
+def controlled(access: RequestAccess, opener: FromDishka[INarrowedReadsOpener]) -> NarrowedReads:
+    """The reads a chunk's control verb answers from: every project for a caller who views the whole tenant, wherever
+    they hold ``chunk:control``; else the projects it counts in."""
+    views_all = access.allows(Permission.FLEET_VIEW, TENANT)
+    return reads_of(access.where(Permission.FLEET_VIEW if views_all else Permission.CHUNK_CONTROL), access, opener)
+
+
 def narrows(dependency: Any) -> Permission | None:
     """The verb ``dependency`` narrows a request's reads by, or ``None`` when it opens no narrowed reads."""
     verb = getattr(dependency, "__narrows__", None)

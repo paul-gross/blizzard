@@ -16,11 +16,12 @@ from winter_fleet.hub.domain.chunk.model import PRE_CLAIM_STATUSES, Chunk, Chunk
 from winter_fleet.hub.domain.chunk.ports.dependencies import (
     DEPENDENCIES_LOCK,
     FoldMint,
+    IReadChunkDependenciesRepository,
     IWriteChunkDependenciesRepository,
 )
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
-from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction
 
 
 class DependentNotEditable(Exception):
@@ -219,6 +220,69 @@ def derive_blocked_markings(
         dependent: prerequisites[0]
         for dependent, prerequisites in derive_blocked_prerequisites(standing_edges, statuses).items()
     }
+
+
+@domain_model
+@dataclass(frozen=True)
+class HiddenNeighbors:
+    """Whether a chunk waits on an unmet prerequisite its reader cannot see, and whether one they cannot see depends on
+    it."""
+
+    waits: bool = False
+    depended_on: bool = False
+
+
+class HiddenDependencies:
+    """What a reader kept to some projects is told of the standing edges they cannot see: only that there is one. Its
+    ports read the whole tenant."""
+
+    def __init__(self, *, dependencies: IReadChunkDependenciesRepository, facts: IReadChunkFactsRepository) -> None:
+        self._dependencies = dependencies
+        self._facts = facts
+
+    def waiting(self, dependents: Mapping[str, ChunkStatus], shown: Iterable[DependencyEdge]) -> frozenset[str]:
+        """The ``dependents``, by id at their statuses, that wait on an unmet prerequisite through an edge not among
+        ``shown``, the edges the reader sees."""
+        pre_claim = [chunk_id for chunk_id, status in dependents.items() if status in PRE_CLAIM_STATUSES]
+        if not pre_claim:
+            return frozenset()
+        hidden = _less(self._dependencies.standing_edges_for_dependents(pre_claim), shown)
+        return self._unmet(hidden, dependents, transaction=None)
+
+    def around(
+        self,
+        chunk_id: str,
+        status: ChunkStatus,
+        shown: Iterable[DependencyEdge],
+        *,
+        transaction: ReadTransaction | None = None,
+    ) -> HiddenNeighbors:
+        """What stands around the chunk at ``status`` through the edges not among ``shown``."""
+        hidden = _less(self._dependencies.standing_edges_for(chunk_id, transaction=transaction), shown)
+        ahead = [edge for edge in hidden if edge.dependent_chunk_id == chunk_id]
+        return HiddenNeighbors(
+            waits=bool(self._unmet(ahead, {chunk_id: status}, transaction=transaction)),
+            depended_on=any(edge.prerequisite_chunk_id == chunk_id for edge in hidden),
+        )
+
+    def _unmet(
+        self,
+        edges: Sequence[DependencyEdge],
+        dependents: Mapping[str, ChunkStatus],
+        *,
+        transaction: ReadTransaction | None,
+    ) -> frozenset[str]:
+        prerequisites = sorted({edge.prerequisite_chunk_id for edge in edges})
+        if not prerequisites:
+            return frozenset()
+        facts = self._facts.status_facts_for(prerequisites, transaction=transaction)
+        statuses = {**dependents, **{chunk_id: each.status() for chunk_id, each in facts.items()}}
+        return frozenset(derive_blocked_prerequisites(edges, statuses))
+
+
+def _less(standing: Iterable[DependencyEdge], shown: Iterable[DependencyEdge]) -> list[DependencyEdge]:
+    seen = {edge.dependency_id for edge in shown}
+    return [edge for edge in standing if edge.dependency_id not in seen]
 
 
 @domain_model

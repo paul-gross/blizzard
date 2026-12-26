@@ -939,6 +939,12 @@
               }
             ]
           },
+          "blocked_elsewhere": {
+            "default": false,
+            "title": "Blocked Elsewhere",
+            "type": "boolean",
+            "x-blizzard-added": true
+          },
           "bounces": {
             "default": [],
             "items": {
@@ -1408,6 +1414,7 @@
           "terminal",
           "current_node_terminal",
           "blocked",
+          "blocked_elsewhere",
           "neighborhood",
           "decision",
           "history",
@@ -1768,6 +1775,12 @@
               }
             ]
           },
+          "blocked_elsewhere": {
+            "default": false,
+            "title": "Blocked Elsewhere",
+            "type": "boolean",
+            "x-blizzard-added": true
+          },
           "bounce_count": {
             "default": 0,
             "title": "Bounce Count",
@@ -2057,6 +2070,7 @@
           "cost",
           "completed_at",
           "blocked",
+          "blocked_elsewhere",
           "open_prs",
           "closed_prs",
           "awaiting_external_merge",

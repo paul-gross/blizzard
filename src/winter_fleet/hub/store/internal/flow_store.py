@@ -8,10 +8,11 @@ unique keys are the backstop, not the guard."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Connection, FromClause, Row, Select, and_, func
+from sqlalchemy import ColumnElement, Connection, FromClause, Row, Select, Subquery, and_, func, select
 
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.hub_event_types import FlowChangeKind
@@ -290,12 +291,23 @@ class FlowStore:
     def record_page(self, flow_id: str, *, before: int | None, limit: int) -> list[FlowFact]:
         with self._store.read("flow_record_page") as conn:
             query = self._facts_with_closure().where(_facts.c.flow_id == flow_id)
-            if before is not None:
+            if self._store.scope.narrowed:
+                places = self._places([flow_id])
+                query = query.add_columns(places.c.place).join(places, places.c.id == _facts.c.id)
+                if before is not None:
+                    query = query.where(places.c.place < before)
+            elif before is not None:
                 query = query.where(_facts.c.id < before)
             return [
-                fact_of(r, closure=r.closure)
+                fact_of(r, closure=r.closure, place=r.place if self._store.scope.narrowed else None)
                 for r in conn.execute(query.order_by(_facts.c.id.desc()).limit(limit)).all()
             ]
+
+    def _places(self, flow_ids: Sequence[str]) -> Subquery:
+        """Each fact this scope reads on ``flow_ids``, by ``id``, with its ``place`` in its flow's record counted from
+        one. A narrowed scope names a fact by it, since an ``id`` counts every project's facts."""
+        place = func.row_number().over(partition_by=_facts.c.flow_id, order_by=_facts.c.id).label("place")
+        return self._store.select(_facts, _facts.c.id, place).where(_facts.c.flow_id.in_(flow_ids)).subquery("places")
 
     def open_submissions_on(
         self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None
@@ -337,8 +349,11 @@ class FlowStore:
                 for batch in id_batches(submission_ids)
                 for row in conn.execute(self._facts_with_closure().where(_facts.c.submission_id.in_(batch))).all()
             ]
+            facts.sort(key=lambda f: f.id)
+            if self._store.scope.narrowed:
+                facts = self._placed(conn, facts)
             records: dict[str, list[FlowFact]] = {}
-            for fact in sorted(facts, key=lambda f: f.id):
+            for fact in facts:
                 records.setdefault(fact.chunk_id, []).append(fact)
             return records
 
@@ -609,6 +624,8 @@ class FlowStore:
                     _facts.c.outcome.not_in(sorted(NOT_VERDICTS)),
                 )
             )
+            if self._store.scope.narrowed:
+                self._number(conn, batch, landed, verdicts)
         return [
             FlowOverview(
                 flow=flow_of(r),
@@ -618,6 +635,23 @@ class FlowStore:
             )
             for r in rows
         ]
+
+    def _number(self, conn: Connection, flow_ids: Sequence[str], *newest: dict[str, FlowFact]) -> None:
+        """Name each of ``newest``'s facts on ``flow_ids`` by its place in its flow's record (:meth:`_places`)."""
+        for facts in newest:
+            named = [fact for key, fact in facts.items() if key in flow_ids]
+            facts.update({fact.flow_id: fact for fact in self._placed(conn, named)})
+
+    def _placed(self, conn: Connection, facts: Sequence[FlowFact]) -> list[FlowFact]:
+        """``facts``, each named by its place in its flow's record (:meth:`_places`)."""
+        place_of: dict[int, int] = {}
+        for batch in id_batches(sorted({fact.flow_id for fact in facts})):
+            places = self._places(batch)
+            named = [fact.id for fact in facts if fact.flow_id in batch]
+            for ids in id_batches(named):
+                found = conn.execute(select(places.c.id, places.c.place).where(places.c.id.in_(ids)))
+                place_of.update({row.id: row.place for row in found})
+        return [replace(fact, id=place_of[fact.id]) for fact in facts]
 
     def _newest_per_flow(
         self, conn: Connection, from_: FromClause, flow_ids: Sequence[str], *criteria: ColumnElement[bool]

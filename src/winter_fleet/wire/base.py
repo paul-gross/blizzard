@@ -8,7 +8,12 @@ field, or parsed with one omitted."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from typing import Any, Final
+
+from pydantic import BaseModel, ConfigDict, Field
+
+#: Marks a response field a hub of a supported release omits: a strict client reads its default instead of refusing.
+ADDED: Final[Any] = Field(json_schema_extra={"x-blizzard-added": True})
 
 
 class WireModel(BaseModel):

@@ -218,7 +218,7 @@ class Deferred:
     """A gate whose area the route locates itself: a listing narrowed to :meth:`Access.where`, the project a body
     names, every record a body names, or a deprecated call's only project."""
 
-    kind: Literal["anywhere", "in_body", "each_of", "the_calls_project", "of_flow"]
+    kind: Literal["anywhere", "in_body", "each_of", "the_calls_project"]
     of: Locator | None = None
 
 
@@ -228,8 +228,6 @@ anywhere: Final = Deferred("anywhere")
 in_body: Final = Deferred("in_body")
 #: A deprecated route naming no project: the only one its caller sees.
 the_calls_project: Final = Deferred("the_calls_project")
-#: The projects that link a flow's repository.
-of_flow: Final = Deferred("of_flow")
 
 
 def each_of(locator: Locator) -> Deferred:

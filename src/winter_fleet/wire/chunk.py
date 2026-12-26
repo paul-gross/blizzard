@@ -21,7 +21,7 @@ from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.foundation.usage_kind import UsageKind
 from winter_fleet.foundation.wait_kinds import WaitKind
 from winter_fleet.foundation.work_items import WorkItemPriority
-from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.base import ADDED, WireModel
 from winter_fleet.wire.decision import DecisionView
 from winter_fleet.wire.flow import ChunkFlowPlaceView, FlowFactView
 from winter_fleet.wire.problem import ProblemDetails
@@ -261,6 +261,8 @@ class ChunkSummary(WireModel):
     # The chunk's blocked marking — non-None only when it both waits on an
     # unmet prerequisite and this read derives it; null otherwise, regardless of block state.
     blocked: BlockedView | None = None
+    #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
+    blocked_elsewhere: Annotated[bool, ADDED] = False
     open_prs: list[PrView] = []
     closed_prs: list[PrView] = []
     awaiting_external_merge: bool = False
@@ -704,6 +706,8 @@ class ChunkDetail(WireModel):
     # The chunk's blocked marking — non-None only when it both waits on an
     # unmet prerequisite and this read derives it; null otherwise, regardless of block state.
     blocked: BlockedView | None = None
+    #: Whether it waits on an unmet prerequisite in a project the caller cannot see, which ``blocked`` leaves out.
+    blocked_elsewhere: Annotated[bool, ADDED] = False
     # The chunk's standing dependency edges one hop each way — always present, empty lists when it has none.
     neighborhood: ChunkNeighborhoodView = Field(
         default_factory=lambda: ChunkNeighborhoodView(prerequisites=[], dependents=[])

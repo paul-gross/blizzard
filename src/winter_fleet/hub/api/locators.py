@@ -12,7 +12,8 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api import problems, problems_admin, problems_chunks, problems_garden
-from winter_fleet.hub.api.access import Access, Located, Missing
+from winter_fleet.hub.api.access import Access, Located, Missing, RequestAccess
+from winter_fleet.hub.api.problem_exceptions import ProblemFactory, ProblemHTTPException
 from winter_fleet.hub.api.work_source_params import source_key
 from winter_fleet.hub.auth.reach import AllProjects, Project
 from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
@@ -20,9 +21,11 @@ from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRep
 from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlowViews
 from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository
 from winter_fleet.hub.domain.garden.proposals.model import IReadGardenProposalRepository
 from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
 from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
@@ -102,6 +105,35 @@ def of_cadence(cadence_id: str, cadences: FromDishka[IReadCadenceRepository]) ->
     return Located(ProjectId(cadence.project_id), not_found)
 
 
+def flow_not_found(flow_id: str) -> ProblemFactory:
+    return partial(problems_chunks.flow_not_found_problem, f"unknown flow {flow_id}")
+
+
+@inject_sync
+def of_flow(
+    flow_id: str, access: RequestAccess, flows: FromDishka[IReadFlowViews], links: FromDishka[IReadProjectLinks]
+) -> Located | Missing | None:
+    """A project linking the repository of the flow ``{flow_id}`` names: one where ``fleet:view`` counts, else the
+    first the caller reaches. A flow none of theirs links answers as an unknown one. ``None``, with nothing read, for a
+    caller who views the whole tenant."""
+    if isinstance(access.where(Permission.FLEET_VIEW), AllProjects):
+        return None
+    not_found = flow_not_found(flow_id)
+    found = flows.flow_overview(flow_id)
+    if found is None:
+        return Missing(not_found)
+    reached = links.repositories_of_projects(access.reached())
+    linking = sorted(
+        project_id
+        for project_id, project_links in reached.items()
+        if any(link.repository_id == found.flow.repository_id for link in project_links)
+    )
+    if not linking:
+        raise access.refusing(ProblemHTTPException(not_found), Permission.FLEET_VIEW)
+    viewed = [each for each in linking if access.allows(Permission.FLEET_VIEW, Project(each))]
+    return Located((viewed or linking)[0], not_found)
+
+
 def listed_projects(access: Access, verb: Permission, named: ProjectId | None) -> AllProjects | frozenset[ProjectId]:
     """The projects a listing gated ``anywhere`` reads: the one ``?project=`` names — answered as an unknown query
     project when the caller does not see it, ``403`` when ``verb`` does not count there — else every project
@@ -110,6 +142,13 @@ def listed_projects(access: Access, verb: Permission, named: ProjectId | None) -
         return access.where(verb)
     access.require(verb, Project(named), not_found=partial(problems.unknown_query_project_problem, str(named)))
     return frozenset({named})
+
+
+def listed_project(access: Access, verb: Permission, named: ProjectId | None) -> ProjectId | None:
+    """The one project ``?project=`` narrows a listing read through the request's narrowed reads to, refused as
+    :func:`listed_projects` refuses it; ``None`` for every project those reads hold."""
+    listed_projects(access, verb, named)
+    return named
 
 
 def store_project(projects: AllProjects | frozenset[ProjectId]) -> ProjectId | None:

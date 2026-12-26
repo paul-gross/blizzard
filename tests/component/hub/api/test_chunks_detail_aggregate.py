@@ -35,9 +35,10 @@ from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRep
 from winter_fleet.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
 from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeId
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
 
 _POINTER = {"source": "default", "ref": "7"}
 
@@ -230,13 +231,16 @@ def test_a_repository_on_an_unhandled_forge_has_no_github_shaped_branch_link(
     hub = build_hub(tmp_path)
     chunk_id, _ = _pass_build(hub, [_BUILD_ARTIFACT])
     assert _branch_urls(hub, chunk_id) == {"acme/widget": "http://forge.fixture/acme/widget/tree/feature/widget"}
-    forges = hub.default_adapter(IReadForgeRepository)
-    get_many = forges.get_many
+    get_many = ForgeRecordStore.get_many
 
-    def other_kind(ids: list[ForgeId], *, transaction: ReadTransaction | None = None) -> dict[ForgeId, ConfiguredForge]:
-        return {key: replace(forge, kind="other") for key, forge in get_many(ids, transaction=transaction).items()}
+    def other_kind(
+        self: ForgeRecordStore, ids: list[ForgeId], *, transaction: ReadTransaction | None = None
+    ) -> dict[ForgeId, ConfiguredForge]:
+        return {
+            key: replace(forge, kind="other") for key, forge in get_many(self, ids, transaction=transaction).items()
+        }
 
-    monkeypatch.setattr(forges, "get_many", other_kind)
+    monkeypatch.setattr(ForgeRecordStore, "get_many", other_kind)
     assert _branch_urls(hub, chunk_id) == {"acme/widget": None}
 
 
