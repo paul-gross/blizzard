@@ -146,10 +146,14 @@ class NarrowedCheckReads:
 
 
 class NarrowedRepositoryReads:
-    """The repositories linked by a project a narrowed request may read."""
+    """The repositories linked by a project a narrowed request may read. ``tenants`` reads every one of the tenant's,
+    ``None`` when the request itself does."""
 
-    def __init__(self, repositories: IReadRepositoryRecordRepository) -> None:
+    def __init__(
+        self, repositories: IReadRepositoryRecordRepository, tenants: IReadRepositoryRecordRepository | None
+    ) -> None:
         self._repositories = repositories
+        self._tenants = tenants
 
     def get_many(
         self, repository_ids: list[RepositoryId], *, transaction: ReadTransaction | None = None
@@ -162,12 +166,19 @@ class NarrowedRepositoryReads:
     def resolve(self, value: str) -> ConfiguredRepository | None:
         return self._repositories.resolve(value)
 
+    def hides(self, value: str) -> bool:
+        """Whether ``value``, which :meth:`resolve` did not find, names a repository hidden from the request. It says
+        only that, for the request's span to record a refusal; the caller is answered as for a missing one."""
+        return self._tenants is not None and self._tenants.resolve(value) is not None
+
 
 class NarrowedWorkSourceReads:
-    """The configured work sources linked by a project a narrowed request may read."""
+    """The configured work sources linked by a project a narrowed request may read. ``tenants`` reads every one of the
+    tenant's, ``None`` when the request itself does."""
 
-    def __init__(self, work_sources: IReadWorkSourceRepository) -> None:
+    def __init__(self, work_sources: IReadWorkSourceRepository, tenants: IReadWorkSourceRepository | None) -> None:
         self._work_sources = work_sources
+        self._tenants = tenants
 
     def get_many(self, work_source_ids: list[WorkSourceId]) -> dict[WorkSourceId, ConfiguredWorkSource]:
         return self._work_sources.get_many(work_source_ids)
@@ -177,6 +188,11 @@ class NarrowedWorkSourceReads:
 
     def resolve(self, value: str) -> ConfiguredWorkSource | None:
         return self._work_sources.resolve(value)
+
+    def hides(self, value: str) -> bool:
+        """Whether ``value``, which :meth:`resolve` did not find, names a source hidden from the request. It says only
+        that, for the request's span to record a refusal; the caller is answered as for a missing one."""
+        return self._tenants is not None and self._tenants.resolve(value) is not None
 
 
 class NarrowedForgeReads:

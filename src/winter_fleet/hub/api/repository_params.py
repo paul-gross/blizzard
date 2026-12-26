@@ -13,6 +13,7 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends
 
 from winter_fleet.hub.api import problems_admin
+from winter_fleet.hub.api.access import RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
 from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
@@ -26,24 +27,27 @@ def path_repository(
     repositories: FromDishka[IReadRepositoryRecordRepository],
 ) -> ConfiguredRepository:
     """The repository the ``{repository}`` path segment names, by id, slug or former slug; ``404`` when none."""
-    return _found(repository, repositories.resolve(repository))
+    found = repositories.resolve(repository)
+    if found is None:
+        raise _not_found(repository)
+    return found
 
 
-def _found(value: str, repository: ConfiguredRepository | None) -> ConfiguredRepository:
-    if repository is None:
-        raise ProblemHTTPException(
-            partial(problems_admin.repository_not_found_problem, f"unknown repository {value!r}")
-        )
-    return repository
+def _not_found(value: str) -> ProblemHTTPException:
+    return ProblemHTTPException(partial(problems_admin.repository_not_found_problem, f"unknown repository {value!r}"))
 
 
 PathRepository = Annotated[ConfiguredRepository, Depends(path_repository)]
 
 
-def viewed_repository(repository: str, reads: Viewed) -> ConfiguredRepository:
+def viewed_repository(repository: str, access: RequestAccess, reads: Viewed) -> ConfiguredRepository:
     """The repository a view's ``{repository}`` names, among those a project the caller views links; ``404`` when it
     names none of them."""
-    return _found(repository, reads.repositories.resolve(repository))
+    found = reads.repositories.resolve(repository)
+    if found is None:
+        refusal = _not_found(repository)
+        raise access.refusing(refusal) if reads.repositories.hides(repository) else refusal
+    return found
 
 
 ViewedRepository = Annotated[ConfiguredRepository, Depends(viewed_repository)]

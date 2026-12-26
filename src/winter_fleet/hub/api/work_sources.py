@@ -36,7 +36,7 @@ from winter_fleet.hub.api.record_reads import Reads, RecordReads
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.user_names import user_names
 from winter_fleet.hub.api.work_item_authors import AuthorNames, author_names, author_view
-from winter_fleet.hub.api.work_source_params import PathSourceKey, PathWorkSource, ViewedSourceKey, resolved_work_source
+from winter_fleet.hub.api.work_source_params import PathSourceKey, PathWorkSource, ViewedSourceKey, viewed_work_source
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import Project
 from winter_fleet.hub.auth.users import IReadUserRepository
@@ -327,12 +327,12 @@ def create_work_source(
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 @inject_sync
-def get_work_source(source: str, reads: Viewed, users: Users) -> WorkSourceSummary:
+def get_work_source(source: str, access: RequestAccess, reads: Viewed, users: Users) -> WorkSourceSummary:
     """One work source by id or slug — a slug it left included — retired or not; the built-in `hub` shows as
     `built_in`. 404 on an unknown source, and on one no project the caller views links."""
     if is_built_in(source):
         return _built_in_summary(reads.contents)
-    (summary,) = _viewed([resolved_work_source(source, reads.work_sources)], reads, users)
+    (summary,) = _viewed([viewed_work_source(source, access, reads)], reads, users)
     return summary
 
 

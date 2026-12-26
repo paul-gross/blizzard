@@ -71,6 +71,7 @@ class NarrowedReadsOpener:
     def open(self, projects: AllProjects | frozenset[str], *, tenant_view: bool) -> NarrowedReads:
         scope = StoreScope(self._tenant.tenant, projects)
         store = self._connections.scoped(scope)
+        tenants = None if isinstance(projects, AllProjects) else self._connections.scoped(self._tenant)
         graphs = GraphStore(store)
         items = WorkItemStore(store)
         holders = LiveHolderReads(
@@ -90,8 +91,12 @@ class NarrowedReadsOpener:
             projects=NarrowedProjectReads(ProjectStore(store)),
             links=NarrowedLinkReads(ProjectLinkStore(store)),
             checks=NarrowedCheckReads(CheckDefinitionStore(store)),
-            repositories=NarrowedRepositoryReads(RepositoryRecordStore(store)),
-            work_sources=NarrowedWorkSourceReads(WorkSourceRecordStore(store)),
+            repositories=NarrowedRepositoryReads(
+                RepositoryRecordStore(store), None if tenants is None else RepositoryRecordStore(tenants)
+            ),
+            work_sources=NarrowedWorkSourceReads(
+                WorkSourceRecordStore(store), None if tenants is None else WorkSourceRecordStore(tenants)
+            ),
             forges=NarrowedForgeReads(ForgeRecordStore(store)),
             credentials=NarrowedCredentialReads(CredentialRecordStore(store)),
             runners=NarrowedRunnerNames(RunnerRegistryStore(store)),
