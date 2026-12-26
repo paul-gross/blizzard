@@ -1357,11 +1357,29 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
 
 
 def _case_named_lease(hub: _Hub, *, key_alone: bool) -> None:
-    from tests.support.named_leases import race_takes
+    from winter_fleet.hub.domain.leases.model import Held, lease_lock
+    from winter_fleet.hub.domain.leases.service import NamedLeases
+    from winter_fleet.hub.store.internal.named_lease_store import NamedLeaseStore
 
-    tenant = hub.world.tenant
-    store = _CompatibleGuard(hub.engine, hub.errors, StoreScope(tenant)) if key_alone else hub.scoped(tenant)
-    race_takes(store, hub.world.fresh("lease"))
+    store = hub.scoped(hub.world.tenant)
+    transactions = tx.HubTransactions(store)
+    leases = NamedLeases(NamedLeaseStore(store), transactions, _CLOCK)
+    name = hub.world.fresh("lease")
+    ttl = timedelta(minutes=1)
+
+    def take(holder: str) -> Held | None:
+        with transactions.begin() as unit:
+            return leases.take(name, holder, ttl, transaction=unit.lock_set(keys=[lease_lock(name)]))
+
+    first, second = _race(
+        hub,
+        partial(take, "a"),
+        partial(take, "b"),
+        wrote=s.named_leases,
+        beneath=s.keyed_locks if key_alone else None,
+    )
+    if first != Held(1, _CLOCK.now() + ttl) or second is not None:
+        raise AssertionError((first, second))
 
 
 def _write_races() -> dict[str, Callable[[_Hub], None]]:

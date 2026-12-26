@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Event
 
 import pytest
 
-from tests.support.named_leases import race_takes
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.store.engine import create_engine_from_url
@@ -32,7 +33,26 @@ def store(tmp_path: Path) -> Iterator[ScopedConnections]:
 
 
 def test_only_one_take_wins(store: ScopedConnections) -> None:
-    race_takes(store, "one")
+    clock = FixedClock(datetime(2026, 1, 1, tzinfo=UTC))
+    transactions = HubTransactions(store)
+    leases = NamedLeases(NamedLeaseStore(store), transactions, clock)
+    ttl = timedelta(minutes=1)
+    keys = [lease_lock("one")]
+    started = Event()
+
+    def contend() -> Held | None:
+        started.set()
+        with transactions.begin() as unit:
+            return leases.take("one", "b", ttl, transaction=unit.lock_set(keys=keys))
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        with transactions.begin() as unit:
+            first = leases.take("one", "a", ttl, transaction=unit.lock_set(keys=keys))
+            assert first == Held(1, clock.now() + ttl)
+            second = worker.submit(contend)
+            assert started.wait(timeout=5)
+            assert not second.done()
+        assert second.result(timeout=5) is None
 
 
 def test_expiry_and_stale_versions(store: ScopedConnections) -> None:
