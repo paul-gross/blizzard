@@ -175,8 +175,8 @@ measurement no longer holds is reported stale and dropped. A sharded suite whose
 shard uploads none) is reported incomplete and keeps its previous entries. Commit the regenerated file.
 
 **CI evidence.** The gate pytest shards, the service pytest shards, the service Playwright shards, the store baseline
-and the migration proof's second pass upload their timing file as a `timings-*` artifact on success only; a failed or
-cancelled job's timings are never kept. The service Playwright step's local command is
+and the migration proof upload `timings-*` artifacts on success only. The migration artifact holds one timing file per
+pass. A failed or cancelled job's timings are never kept. The service Playwright step's local command is
 `mise run playwright-shard -- <project flags> --shard=<index>/<count>` (`scripts/playwright-shard.sh`): it lists the
 suite, plans that shard's units by the inventory, and runs them with `--test-list`. A shard the plan leaves empty exits
 0 without starting Playwright. Each shard still runs the setup/teardown dependency projects its units need.
@@ -477,19 +477,24 @@ mise run postgres-migration-fixtures
 [`scripts/postgres-migration-fixtures.sh`](../scripts/postgres-migration-fixtures.sh), which runs with both backends and
 retired revisions included. Its first pass (`census`) runs both shipped migration test trees with a census that
 reconciles each collected case and backend execution, and tallies the passed cases per store and backend; its second
-pass (`backends`) runs all fixture-marked cases, including those outside the trees, and fails on a skipped one. Both
-passes run even if the first fails; naming one as the script's argument runs it alone. The census requires the complete,
+pass (`backends`) runs fixture-marked cases outside those trees. Both passes fail on skipped backend cases. Both passes
+run even if the first fails; naming one as the script's argument runs it alone. The census requires the complete,
 unfiltered trees; a focused module run is not a substitute. Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to bound parallelism
-when needed. Each pass can outlast ten minutes against a server with default settings on a busy host; a throwaway server
-started with `-c fsync=off` after the image name is much faster.
+when needed. The census can outlast ten minutes against a server with default settings on a busy host; a throwaway
+server started with `-c fsync=off` after the image name is much faster.
 
 **In CI.** [`.github/workflows/migration-backends.yml`](../.github/workflows/migration-backends.yml) runs the same two
-passes, one to a step, against a `postgres:16` service, and writes the census tally to the job summary. It runs:
+passes, one to a step, against a `postgres:16` service. It writes the census tally to the job summary and uploads both
+passes' timings on success. On pull requests the store baseline result job compares the completed migration job's
+duration with the baseline in its summary. If the proof passes but its timing record is missing, the result job fails.
+The proof runs:
 
 - on a pull request that changes a path [`scripts/migration-paths-changed.sh`](../scripts/migration-paths-changed.sh)
-  lists, which the required `store baseline (blizzard:store-baseline)` check enforces (§The store baseline); any other
-  pull request starts no PostgreSQL service for it
-- daily and on demand (`workflow_dispatch`), which catches drift from the broad files that list leaves out
+  identifies. For changed `test_*.py`, `*_test.py` and `conftest.py` files, the detector checks both the file and its
+  parent directories' `conftest.py` files for backend fixture names. The required
+  `store baseline (blizzard:store-baseline)` check enforces it (§The store baseline); any other pull request starts no
+  PostgreSQL service for it
+- daily and on demand (`workflow_dispatch`), which catches drift from the broad files the script leaves out
 
 Remove the server when done, which also discards any database an interrupted run left behind:
 

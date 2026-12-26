@@ -87,7 +87,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/store-baseline.yml
 
-  # The migration tests need a Postgres service, so they run only on a path the script lists.
+  # The migration tests need a Postgres service, so they run only on a path the script identifies.
   migrations-changed:
     name: migration paths changed
     runs-on: ubuntu-latest
@@ -117,6 +117,9 @@ jobs:
   # The one required check for both store proofs; its name is a required status context.
   store-baseline-result:
     name: store baseline (blizzard:store-baseline)
+    permissions:
+      contents: read
+      actions: read
     needs: [versions-changed, store-baseline, migrations-changed, migration-backends]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -136,6 +139,21 @@ jobs:
           ./scripts/conditional-proof-result.sh \
             "the store baseline" "$BASELINE_DETECT" "$BASELINE_CHANGED" "$BASELINE_RESULT" \
             "the migration tests" "$MIGRATIONS_DETECT" "$MIGRATIONS_CHANGED" "$MIGRATIONS_RESULT"
+      # Only a downstream job can measure the full proof, including service startup and cleanup.
+      - name: compare the completed migration job with the baseline
+        if: ${{ !cancelled() && needs.migration-backends.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          seconds=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" |
+            jq -ser '.[] | .jobs[] | select(.name | endswith("(blizzard:postgres-migration-fixtures)")) |
+              (.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)')
+          {
+            echo "### Two-backend migration job"
+            echo "Baseline: 42m47s (census 19m30s, backends 22m39s)"
+            printf '\nCandidate: %dm%02ds\n' "$((seconds / 60))" "$((seconds % 60))"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # A release cut is the pull request that moves a release line's version: a commit carrying a
   # `Release-Cut:` trailer, read by the same helper line-provenance uses.
