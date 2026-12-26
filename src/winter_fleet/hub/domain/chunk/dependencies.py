@@ -40,10 +40,7 @@ class DependencyWouldCloseCycle(Exception):
     raises this too — there is no separate exception for it."""
 
     def __init__(self, dependent_chunk_id: str, prerequisite_chunk_id: str) -> None:
-        super().__init__(
-            f"chunk {dependent_chunk_id} depending on {prerequisite_chunk_id} would close a cycle "
-            "in the standing dependency graph"
-        )
+        super().__init__("the dependency would close a cycle in the standing dependency graph")
         self.dependent_chunk_id = dependent_chunk_id
         self.prerequisite_chunk_id = prerequisite_chunk_id
 

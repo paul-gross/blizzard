@@ -19,7 +19,7 @@ from winter_fleet.cli.operator_trace import ITraceHeaders
 from winter_fleet.hub.cli import hub as hub_group
 from winter_fleet.runner.cli import runner as runner_group
 from winter_fleet.runner.cli.daemon import RunnerDaemon
-from winter_fleet.wire.chunk import POINTER_ALREADY_HELD
+from winter_fleet.wire.chunk import CHUNK_IN_ANOTHER_PROJECT, POINTER_ALREADY_HELD
 
 
 class _FakeResponse:
@@ -115,19 +115,26 @@ def test_ingest_warns_on_the_deprecated_github_prefix_but_still_passes_the_rest_
     assert "deprecated" in result.output
 
 
-def test_ingest_maps_a_pointer_conflict() -> None:
+@pytest.mark.parametrize(
+    ("holder", "told"),
+    [
+        ("ch_old", "already held by chunk ch_old"),
+        (CHUNK_IN_ANOTHER_PROJECT, f"already held by {CHUNK_IN_ANOTHER_PROJECT}"),
+    ],
+)
+def test_ingest_maps_a_pointer_conflict(holder: str, told: str) -> None:
     """A 409 (pointer already held by a live chunk) is a named error, not a stack trace."""
 
     def fake_post(url: str, *, json: object, timeout: float) -> _FakeResponse:
         return _FakeResponse(
-            409, {"type": POINTER_ALREADY_HELD, "existing_chunk_id": "ch_old", "source": "blizzard", "ref": "8"}
+            409, {"type": POINTER_ALREADY_HELD, "existing_chunk_id": holder, "source": "blizzard", "ref": "8"}
         )
 
     bound = bind_stubs(post=fake_post)
     result = bound.runner.invoke(hub_group, ["chunk", "ingest", "blizzard:8"])
 
     assert result.exit_code != 0
-    assert "ch_old" in result.output
+    assert told in result.output
 
 
 def test_ingest_maps_a_422_naming_the_unclaimed_token() -> None:

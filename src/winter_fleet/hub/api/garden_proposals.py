@@ -317,6 +317,7 @@ def accept_garden_proposal(
     projects: ProjectReads,
     urgencies: Urgencies,
     identity: Annotated[ResolvedIdentity, _TRIAGE_ONE],
+    reads: Viewed,
 ) -> object:
     """Accept the proposal. `mint_work_item` mints a linked hub item from `body` (or the proposal's own), wrapped in
     the "Related findings" template when it names findings; false records the decline. Promotes nothing; a blank
@@ -344,7 +345,7 @@ def accept_garden_proposal(
     except DefaultGraphRetired as exc:
         raise ProblemHTTPException(partial(problems_admin.default_graph_retired_problem, str(exc))) from exc
     except IngestConflict as exc:
-        raise ingest_conflict_refusal(sources, exc) from exc
+        raise ingest_conflict_refusal(sources, reads, exc) from exc
     events.publish_garden_changed(
         proposal_id, kind="proposal-accepted", project_id=proposal.project_id, by=identity.username
     )

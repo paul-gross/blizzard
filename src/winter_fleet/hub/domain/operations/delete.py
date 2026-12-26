@@ -63,15 +63,20 @@ class ChunkNotDeletable(ValueError):
 
 class ChunkHasDependents(Exception):
     """A delete targeted a chunk that is a standing prerequisite for other chunks
-    — refused, naming the dependents, rather than orphaning their edges."""
+    — refused rather than orphaning their edges. A dependent may be of any project, so the message names none:
+    :meth:`naming` does, once the caller's view has decided how each reads."""
 
     def __init__(self, chunk_id: str, dependent_chunk_ids: list[str]) -> None:
-        super().__init__(
-            f"chunk {chunk_id} is a standing prerequisite for "
-            f"{', '.join(dependent_chunk_ids)} and cannot be deleted while depended on"
-        )
+        super().__init__("the chunk is a standing prerequisite for other chunks")
         self.chunk_id = chunk_id
         self.dependent_chunk_ids = dependent_chunk_ids
+
+    def naming(self, dependents: Sequence[str]) -> str:
+        """The refusal with its dependents written as ``dependents``."""
+        return (
+            f"chunk {self.chunk_id} is a standing prerequisite for "
+            f"{', '.join(dependents)} and cannot be deleted while depended on"
+        )
 
 
 def dependent_chunk_ids(chunk_id: str, standing: Iterable[DependencyEdge]) -> list[str]:

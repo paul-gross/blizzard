@@ -4410,7 +4410,7 @@
       },
       "ChunkIngestConflict": {
         "additionalProperties": true,
-        "description": "The 409 problem: the pointer is already held by a live chunk. ``source`` is the pointer's source key \u2014 ``hub``\nor the source's id \u2014 with the source's current ``slug`` and the pointer's ``label`` beside it.",
+        "description": "The 409 problem: the pointer is already held by a live chunk. ``source`` is the pointer's source key \u2014 ``hub``\nor the source's id \u2014 with the source's current ``slug`` and the pointer's ``label`` beside it.\n``existing_chunk_id`` reads ``a chunk in another project`` when the caller cannot see the chunk.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -43549,7 +43549,7 @@
     },
     "/api/chunks/{chunk_id}": {
       "delete": {
-        "description": "Delete an unacquired CHUNK, withdrawing every open ``hub:``-source item it holds\nin the same write. 404 for an unknown chunk or one a race deletes\nbetween resolving it and this write; 409 for one held, terminal, or a standing\nprerequisite for another chunk, naming the dependents in that case.\nIrreversible: CHUNK is gone from every read the instant this returns.",
+        "description": "Delete an unacquired CHUNK, withdrawing every open ``hub:``-source item it holds\nin the same write. 404 for an unknown chunk or one a race deletes\nbetween resolving it and this write; 409 for one held, terminal, or a standing\nprerequisite for another chunk, naming the dependents the caller sees in that case.\nIrreversible: CHUNK is gone from every read the instant this returns.",
         "operationId": "delete_chunk_api_chunks__chunk_id__delete",
         "parameters": [
           {

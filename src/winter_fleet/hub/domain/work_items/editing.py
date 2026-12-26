@@ -7,6 +7,7 @@ the item under it, asks the model, and writes."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -175,9 +176,13 @@ class WorkItemHeldByLiveChunk(Exception):
     degrade that chunk's work-item read to an unresolvable error."""
 
     def __init__(self, pointer: WorkRef, chunk_id: str) -> None:
-        super().__init__(f"{pointer.source}:{pointer.ref} is held by live chunk {chunk_id}")
+        super().__init__(f"{pointer.source}:{pointer.ref} is held by a live chunk")
         self.pointer = pointer
         self.chunk_id = chunk_id
+
+    def naming(self, holder: str) -> str:
+        """The refusal with its holder written as ``holder``."""
+        return f"{self.pointer.source}:{self.pointer.ref} is held by live chunk {holder}"
 
 
 class WorkItemHeldByDependents(Exception):
@@ -186,13 +191,17 @@ class WorkItemHeldByDependents(Exception):
     :class:`WorkItemHeldByLiveChunk`, which names a live holder instead."""
 
     def __init__(self, pointer: WorkRef, chunk_id: str, dependent_chunk_ids: list[str]) -> None:
-        super().__init__(
-            f"{pointer.source}:{pointer.ref}'s holder {chunk_id} is a standing prerequisite "
-            f"for {', '.join(dependent_chunk_ids)}"
-        )
+        super().__init__(f"{pointer.source}:{pointer.ref}'s holder is a standing prerequisite for other chunks")
         self.pointer = pointer
         self.chunk_id = chunk_id
         self.dependent_chunk_ids = dependent_chunk_ids
+
+    def naming(self, holder: str, dependents: Sequence[str]) -> str:
+        """The refusal with its holder and dependents written as ``holder`` and ``dependents``."""
+        return (
+            f"{self.pointer.source}:{self.pointer.ref}'s holder {holder} is a standing prerequisite "
+            f"for {', '.join(dependents)}"
+        )
 
 
 class WorkItemEditService:

@@ -93,9 +93,13 @@ class Access:
             return False
         return verb in self.identity.permissions or self.identity.reach.allows(verb, area)
 
+    def sees_every_project(self) -> bool:
+        """Whether some verb counts across the tenant, and so in every project."""
+        return bool(self.identity.permissions - HUB_PERMISSIONS)
+
     def sees(self, project_id: ProjectId) -> bool:
         """Whether the caller reaches ``project_id`` at all — any verb counts there."""
-        return self.identity.reach.covers(project_id) or bool(self.identity.permissions - HUB_PERMISSIONS)
+        return self.identity.reach.covers(project_id) or self.sees_every_project()
 
     def reached(self) -> list[ProjectId]:
         """The projects the caller's reach names, sorted."""

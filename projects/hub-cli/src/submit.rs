@@ -43,10 +43,11 @@ fn refusal(error: Failure) -> Failure {
                         .unwrap_or_else(|| text(&v["source"]));
                     format!("{source}#{}", text(&v["ref"]))
                 });
-            format!(
-                "pointer {label} already held by chunk {}",
-                text(&v["existing_chunk_id"])
-            )
+            let holder = match text(&v["existing_chunk_id"]) {
+                hidden @ "a chunk in another project" => hidden.to_owned(),
+                id => format!("chunk {id}"),
+            };
+            format!("pointer {label} already held by {holder}")
         }
         "dependent-not-editable" => format!(
             "{id} is not editable at status {} — cannot declare a dependency",

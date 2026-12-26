@@ -556,7 +556,7 @@ export const ingestChunkApiChunksPost = <ThrowOnError extends boolean = false>(o
  * Delete an unacquired CHUNK, withdrawing every open ``hub:``-source item it holds
  * in the same write. 404 for an unknown chunk or one a race deletes
  * between resolving it and this write; 409 for one held, terminal, or a standing
- * prerequisite for another chunk, naming the dependents in that case.
+ * prerequisite for another chunk, naming the dependents the caller sees in that case.
  * Irreversible: CHUNK is gone from every read the instant this returns.
  */
 export const deleteChunkApiChunksChunkIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteChunkApiChunksChunkIdDeleteData, ThrowOnError>): RequestResult<DeleteChunkApiChunksChunkIdDeleteResponses, DeleteChunkApiChunksChunkIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteChunkApiChunksChunkIdDeleteResponses, DeleteChunkApiChunksChunkIdDeleteErrors, ThrowOnError>({

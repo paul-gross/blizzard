@@ -13,7 +13,14 @@ from winter_fleet.foundation.roles import collaborator, dto
 from winter_fleet.foundation.runner_connection import RunnerConnection
 from winter_fleet.foundation.spend import SpendFigure
 from winter_fleet.foundation.unrecognized import Unrecognized
-from winter_fleet.wire.chunk import ChunkDetail, ChunkSummary, ChunkUsageTotalView, WorkItemEntry, WorkRefView
+from winter_fleet.wire.chunk import (
+    CHUNK_IN_ANOTHER_PROJECT,
+    ChunkDetail,
+    ChunkSummary,
+    ChunkUsageTotalView,
+    WorkItemEntry,
+    WorkRefView,
+)
 from winter_fleet.wire.fleet import FleetSpendView
 from winter_fleet.wire.question import QuestionView
 from winter_fleet.wire.runner import RunnerDecliningView, RunnerRegistryView
@@ -37,6 +44,13 @@ def pointer_label(row: WorkRefView | WorkItemEntry | dict[str, object]) -> str:
     if isinstance(row, WorkItemEntry):
         return row.label or f"{row.slug or row.source}#{row.ref}"
     return cast(str, row.get("label")) or f"{row.get('slug') or row.get('source')}#{row.get('ref')}"
+
+
+def holder_label(conflict: dict[str, object]) -> str:
+    """The chunk a held pointer's refusal names, as people read it: ``chunk {id}``, or the hub's own words for one the
+    caller cannot see."""
+    holder = conflict.get("existing_chunk_id")
+    return CHUNK_IN_ANOTHER_PROJECT if holder == CHUNK_IN_ANOTHER_PROJECT else f"chunk {holder}"
 
 
 @dto

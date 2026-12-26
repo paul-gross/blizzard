@@ -287,12 +287,12 @@ def test_delete_refuses_a_chunk_that_is_a_standing_prerequisite() -> None:
     with pytest.raises(ChunkHasDependents) as excinfo:
         service.delete(_CHUNK, by="operator")
 
-    assert "chk_1" in str(excinfo.value)
-    assert "chk_dependent" in str(excinfo.value)
+    assert excinfo.value.chunk_id == "chk_1"
+    assert excinfo.value.dependent_chunk_ids == ["chk_dependent"]
     assert items.deleted == []
 
 
-def test_delete_names_every_dependent_in_its_refusal() -> None:
+def test_delete_carries_every_dependent_as_a_field_and_none_in_its_message() -> None:
     edges = [_edge("chk_dependent_a", "chk_1"), _edge("chk_dependent_b", "chk_1")]
     service, items = _service(_not_ready_facts(), standing_edges=edges)
 
@@ -300,8 +300,7 @@ def test_delete_names_every_dependent_in_its_refusal() -> None:
         service.delete(_CHUNK, by="operator")
 
     assert excinfo.value.dependent_chunk_ids == ["chk_dependent_a", "chk_dependent_b"]
-    assert "chk_dependent_a" in str(excinfo.value)
-    assert "chk_dependent_b" in str(excinfo.value)
+    assert "chk_dependent" not in str(excinfo.value)
     assert items.deleted == []
 
 

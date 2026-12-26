@@ -17,7 +17,9 @@ from winter_fleet.hub.api.access import RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
 from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
+from winter_fleet.hub.api.project_params import PathProject
 from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
 
 
 @inject_sync
@@ -38,6 +40,24 @@ def _not_found(value: str) -> ProblemHTTPException:
 
 
 PathRepository = Annotated[ConfiguredRepository, Depends(path_repository)]
+
+
+@inject_sync
+def linked_repository(
+    repository: str,
+    project: PathProject,
+    record: PathRepository,
+    links: FromDishka[IReadProjectLinks],
+    access: RequestAccess,
+    reads: Viewed,
+) -> ConfiguredRepository:
+    """The repository a write to one of the project's links names. One the project does not link, and no project the
+    caller views links either, answers ``404`` as a missing one does."""
+    link = links.repository_link(project.project_id, record.repository_id)
+    return record if link is not None and link.linked else viewed_repository(repository, access, reads)
+
+
+LinkedRepository = Annotated[ConfiguredRepository, Depends(linked_repository)]
 
 
 def viewed_repository(repository: str, access: RequestAccess, reads: Viewed) -> ConfiguredRepository:

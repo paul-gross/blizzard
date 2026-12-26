@@ -19,7 +19,7 @@ from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.api.project_params import PathProject, ViewedProject
-from winter_fleet.hub.api.repository_params import PathRepository, ViewedRepository
+from winter_fleet.hub.api.repository_params import LinkedRepository, PathRepository, ViewedRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import TENANT, Tenant
 from winter_fleet.hub.domain.config.changes import ChangeContext
@@ -50,7 +50,7 @@ def _workspace(project: PathProject) -> CheckOwner:
     return CheckOwner(project_id=project.project_id)
 
 
-def _link(project: PathProject, repository: PathRepository) -> CheckOwner:
+def _link(project: PathProject, repository: LinkedRepository) -> CheckOwner:
     return CheckOwner(project.project_id, repository.repository_id)
 
 
