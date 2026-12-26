@@ -399,11 +399,19 @@ def authentication_unresolved_problem(*, instance: str, detail: str) -> Authenti
     )
 
 
-def permission_required_problem(permission: Permission, *, instance: str) -> PermissionRequiredProblem:
+#: The area a hub-level permission's refusal names.
+HUB_AREA = "hub"
+
+
+def permission_required_problem(permission: Permission, area: str, *, instance: str) -> PermissionRequiredProblem:
+    """The refusal of a caller lacking ``permission`` in ``area`` — ``tenant``, ``project``, a project's slug, or
+    ``hub``."""
     return PermissionRequiredProblem(
         type=auth_wire.PERMISSION_REQUIRED,
         title="Permission required",
-        detail=f"missing permission {permission!r}",
+        detail=f"needs {permission} in {area}",
+        verb=str(permission),
+        area=area,
         instance=instance,
         status=403,
     )

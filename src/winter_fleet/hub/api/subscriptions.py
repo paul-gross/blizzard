@@ -13,8 +13,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.runners import window_views
 from winter_fleet.hub.domain.kernel.transactions import IHubReadUnits
 from winter_fleet.hub.domain.runners.consolidated_subscriptions import (
@@ -101,7 +102,7 @@ def _entry_view(entry: ConsolidatedSubscription) -> ConsolidatedSubscriptionView
 @router.get(
     "/subscriptions",
     response_model=ConsolidatedSubscriptionListResponse,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW))],
 )
 @inject_sync
 def list_subscriptions(loader: FromDishka[SubscriptionLoader]) -> ConsolidatedSubscriptionListResponse:

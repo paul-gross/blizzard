@@ -16,9 +16,10 @@ from fastapi import APIRouter, Depends, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
-from winter_fleet.hub.api.mark_view import optional_mark_view
+from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.mark_view import mark_view, optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.documents.codec import ConfigDecodeError, IConfigCodec
@@ -153,6 +154,7 @@ def _graph_view(
         warnings=warnings or [],
         definition_yaml=definition_yaml,
         mark=optional_mark_view(graph.mark),
+        ends={end: mark_view(mark) for end, mark in graph.ends.items()},
     )
 
 
@@ -167,7 +169,7 @@ def _body(bodies: IReadGraphBodies, graph_id: str) -> str:
     "/graphs",
     response_model=GraphView,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require(Permission.GRAPH_EDIT))],
+    dependencies=[Depends(gate(Permission.GRAPH_EDIT))],
 )
 @inject_sync
 def mint_graph(request: GraphMintRequest, codec: Codec, minting: Minting, bodies: Bodies) -> object:
@@ -191,7 +193,7 @@ def mint_graph(request: GraphMintRequest, codec: Codec, minting: Minting, bodies
 @router.post(
     "/graphs/sync",
     response_model=GraphSyncResponse,
-    dependencies=[Depends(require(Permission.GRAPH_EDIT))],
+    dependencies=[Depends(gate(Permission.GRAPH_EDIT))],
     deprecated=True,
 )
 @inject_sync
@@ -211,7 +213,7 @@ def sync_graphs(reconciliation: Reconciliation) -> GraphSyncResponse:
     )
 
 
-@router.get("/graphs", response_model=list[GraphSummaryView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/graphs", response_model=list[GraphSummaryView], dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_graphs(graphs: Graphs) -> list[GraphSummaryView]:
     """Every minted graph, unpaged, newest first, newest non-retired per name marked ``effective``.
@@ -235,12 +237,13 @@ def list_graphs(graphs: Graphs) -> list[GraphSummaryView]:
             retired=g.graph_id in retired_ids,
             lifecycle=lifecycle_by_id[g.graph_id],
             mark=optional_mark_view(g.mark),
+            ends={end: mark_view(mark) for end, mark in g.ends.items()},
         )
         for g in summaries
     ]
 
 
-@router.get("/graphs/{graph_id}", response_model=GraphView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/graphs/{graph_id}", response_model=GraphView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def get_graph(graph_id: str, graphs: Graphs, bodies: Bodies) -> GraphView:
     """One graph's full reified definition; 404 on unknown id."""
@@ -266,7 +269,7 @@ def retire_graph(
     graphs: Graphs,
     bodies: Bodies,
     lifecycle: Lifecycle,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.GRAPH_EDIT))],
 ) -> GraphView:
     """Retire a graph — excludes it from name resolution; the claim on any chunk
     already pinned to it runs on untouched. 404 on an unknown id."""
@@ -293,7 +296,7 @@ def enable_graph(
     graphs: Graphs,
     bodies: Bodies,
     lifecycle: Lifecycle,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.GRAPH_EDIT))],
 ) -> GraphView:
     """Re-enable a retired graph — restores normal newest-per-name derivation.
     Idempotent on an already-enabled graph; 404 on an unknown id."""
@@ -317,7 +320,7 @@ def patch_graph(
     graphs: Graphs,
     bodies: Bodies,
     lifecycle: Lifecycle,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.GRAPH_EDIT))],
 ) -> GraphView:
     """Sparse-edit this graph's mutable flags; 404 on an unknown id.
 
@@ -351,7 +354,7 @@ def set_graph_follow_latest(
     graphs: Graphs,
     bodies: Bodies,
     lifecycle: Lifecycle,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.GRAPH_EDIT))],
 ) -> GraphView:
     """Deprecated: use ``PATCH /graphs/{graph_id}`` with ``follow_latest``.
 

@@ -18,13 +18,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from winter_fleet.auth_core import Permission
-from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.foundation.roles import collaborator
 from winter_fleet.hub.api import chunk_events, problems, problems_chunks
+from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, in_body
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.board_window import BOARD_DONE_WINDOW
 from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader, render_chunk_detail
 from winter_fleet.hub.api.chunk_edit import ChunkPatchBody
@@ -32,6 +33,7 @@ from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ChunkViewAssembler, ingest_conflict_refusal
 from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.graph_names import GraphNames, graph_by_ref
+from winter_fleet.hub.api.locators import in_projects, listed_projects, of_chunk, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.api.project_label_fields import project_label_fields
@@ -39,6 +41,7 @@ from winter_fleet.hub.api.project_params import QueryProject, body_project, proj
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.work_item_reads import read_chunk_work_items
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import AllProjects, Project
 from winter_fleet.hub.delivery.flow_changes import publish_flow_facts
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import (
@@ -149,15 +152,37 @@ class OpenDecision:
 
 
 def _ingest_project(
-    ingest: IngestService, projects: IReadProjectRepository, pointers: list[WorkRef], named: ProjectId | None
+    ingest: IngestService,
+    projects: IReadProjectRepository,
+    access: Access,
+    pointers: list[WorkRef],
+    named: ProjectId | None,
 ) -> ProjectId:
     """The project an ingest of ``pointers`` mints into: ``named``, or the one its configured sources agree on,
-    or the one its hub items record. When nothing it holds names one, the call acts in the tenant's only
-    project, :class:`ProjectRequired` otherwise."""
+    or the one its hub items record, among the projects its caller sees — so candidates of which the caller sees one
+    choose that one. When nothing it holds names one the caller sees, the call acts in the only project its caller
+    sees, :class:`ProjectRequired` otherwise — so a project hidden from them is never chosen."""
     try:
-        return ingest.choose_project(pointers, named)
+        chosen = ingest.choose_project(pointers, named)
     except IngestProjectUnknown:
-        return project_of_call(projects).project_id
+        return project_of_call(projects, access).project_id
+    except IngestProjectAmbiguous as exc:
+        seen = tuple(project_id for project_id in exc.candidates if access.sees(project_id))
+        if len(seen) == 1:
+            return seen[0]
+        if not seen:
+            return project_of_call(projects, access).project_id
+        raise IngestProjectAmbiguous(seen) from exc
+    if not access.sees(chosen):
+        return project_of_call(projects, access).project_id
+    return chosen
+
+
+def _mismatch_detail(exc: IngestItemProjectMismatch, access: Access) -> str:
+    """The refusal's detail, naming the project the hub item records only when the caller sees it."""
+    if access.sees(exc.recorded):
+        return str(exc)
+    return f"hub item {exc.pointer.source}:{exc.pointer.ref} records another project than the ingest's"
 
 
 def ingest_project_refusal(
@@ -165,12 +190,14 @@ def ingest_project_refusal(
     projects: IReadProjectRepository,
     sources: IWorkSourceRegistry,
     exc: IngestProjectAmbiguous | IngestSourceNotLinked,
+    access: Access,
 ) -> JSONResponse:
     """An ingest's project refusal as its ``422`` body: ``source_not_linked`` naming the source and
-    the project it is not linked to (``null`` when it is linked to none); otherwise
-    ``project_required`` listing the candidates the tokens left open."""
+    the project it is not linked to (``null`` when it is linked to none, or to one the caller does not see); otherwise
+    ``project_required`` listing the candidates the tokens left open that the caller sees."""
     if isinstance(exc, IngestSourceNotLinked):
-        project = projects.get(exc.project) if exc.project is not None else None
+        seen = exc.project is not None and access.sees(exc.project)
+        project = projects.get(exc.project) if exc.project is not None and seen else None
         body: BaseModel = SourceNotLinkedBody(
             message=str(exc),
             source=exc.source,
@@ -178,9 +205,11 @@ def ingest_project_refusal(
             project=project_ref(project) if project is not None else None,
         )
     else:
-        found = projects.get_many(list(exc.candidates))
-        candidates = [found[project_id] for project_id in exc.candidates if project_id in found]
-        required = ProjectRequiredBody(message=str(exc), projects=[project_ref(project) for project in candidates])
+        seen = tuple(project_id for project_id in exc.candidates if access.sees(project_id))
+        found = projects.get_many(list(seen))
+        candidates = [found[project_id] for project_id in seen if project_id in found]
+        message = str(IngestProjectAmbiguous(seen))
+        required = ProjectRequiredBody(message=message, projects=[project_ref(project) for project in candidates])
         declared = declared_problem_response(
             request, problems.project_choice_problem(required, instance=request.url.path)
         )
@@ -194,7 +223,7 @@ def ingest_project_refusal(
     "/chunks",
     response_model=ChunkIngestResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require(Permission.CHUNK_INGEST))],
+    dependencies=[Depends(gate(Permission.CHUNK_INGEST, at=in_body))],
 )
 @inject_sync
 def ingest_chunk(
@@ -207,15 +236,17 @@ def ingest_chunk(
     default_graph: FromDishka[TenantDefaultGraph],
     frames: Frames,
     events: Events,
+    access: RequestAccess,
 ) -> object:
     """Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an
     unheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,
     or ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every graph the
     ``default_graph`` setting names is retired (the operator's brake: re-enable one, mint a new one, or change the
-    setting)."""
+    setting). Once the project is chosen, one the caller cannot see answers as an unknown project, and ``403`` names it
+    when ``chunk:ingest`` does not count there."""
     # Resolution before minting, and before the live-holder check: an unresolvable
     # token should not consult the store, and the request rejects as a whole.
-    named = body_project(request.project, projects).project_id if request.project is not None else None
+    named = body_project(request.project, projects, access=access).project_id if request.project is not None else None
     urgency = stated_urgency(request.urgency, urgencies)
     pointers: list[WorkRef] = []
     for token in request.tokens:
@@ -232,13 +263,16 @@ def ingest_chunk(
     try:
         # The batch is refused before the default graph resolves, which may mint one.
         pointers = ingest_work_refs(pointers)
-        project = _ingest_project(ingest, projects, pointers, named)
+        project = _ingest_project(ingest, projects, access, pointers, named)
     except EmptyIngest as exc:
         raise ProblemHTTPException(partial(problems_chunks.ingest_empty_problem, str(exc))) from exc
     except (IngestProjectAmbiguous, IngestSourceNotLinked) as exc:
-        return ingest_project_refusal(http_request, projects, sources, exc)
+        return ingest_project_refusal(http_request, projects, sources, exc, access)
     except IngestItemProjectMismatch as exc:
-        raise ProblemHTTPException(partial(problems_chunks.ingest_item_project_mismatch_problem, str(exc))) from exc
+        raise ProblemHTTPException(
+            partial(problems_chunks.ingest_item_project_mismatch_problem, _mismatch_detail(exc, access))
+        ) from exc
+    access.require(Permission.CHUNK_INGEST, Project(project))
     try:
         graph = default_graph.ensure()
     except DefaultGraphRetired as exc:
@@ -248,15 +282,19 @@ def ingest_chunk(
     except (UrgencyUnknown, UrgencyRetired) as exc:  # retired after the edge's check
         raise urgency_refusal(exc) from exc
     except IngestSourceNotLinked as exc:  # unlinked after the project was chosen
-        return ingest_project_refusal(http_request, projects, sources, exc)
+        return ingest_project_refusal(http_request, projects, sources, exc, access)
     except IngestConflict as exc:
         raise ingest_conflict_refusal(sources, exc) from exc
+    except IngestItemProjectMismatch as exc:  # a hub item of a project the choice could not see
+        raise ProblemHTTPException(
+            partial(problems_chunks.ingest_item_project_mismatch_problem, _mismatch_detail(exc, access))
+        ) from exc
     chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=None).publish(cause="minted", key=f"chunks:{chunk_id}")
     events.publish_queue_changed()  # mint adds the chunk to the backlog list
     return ChunkIngestResponse(chunk_id=chunk_id, **project_label_fields(project, projects.get(project)))
 
 
-@router.get("/chunks", response_model=ChunksPageView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/chunks", response_model=ChunksPageView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))])
 @inject_sync
 def list_chunks(
     views: Views,
@@ -265,6 +303,7 @@ def list_chunks(
     graphs: FromDishka[IReadGraphRepository],
     clock: FromDishka[IClock],
     project: QueryProject,
+    access: RequestAccess,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     board_window: Annotated[bool, Query()] = False,
@@ -275,7 +314,13 @@ def list_chunks(
     Reads only what the page renders: facts, routes, blocked markings, and live holders are
     each resolved for the page's chunks and pointers through narrowed, batched reads. A pointer
     the page renders held live by a chunk outside it, or a dependent's prerequisite outside it,
-    still resolves — the narrowing happens in the store, not by dropping the off-page side."""
+    still resolves — the narrowing happens in the store, not by dropping the off-page side.
+
+    Rows are kept only of the projects ``fleet:view`` counts in: one such project narrows in the store, several drop
+    the page's other rows, so a page can come back short. A ``?project=`` the caller does not see answers as an
+    unknown one."""
+    listed = listed_projects(access, Permission.FLEET_VIEW, project)
+    project = store_project(listed)
     # ``board_window`` keeps the newest ``done`` chunks as a floor, so a page can come back short. A ``project``
     # holding fewer than the floor reads past it: no index orders finishing facts by project.
     done_since = clock.now() - BOARD_DONE_WINDOW if board_window else None
@@ -291,14 +336,15 @@ def list_chunks(
     if done_since is not None:
         # The store's exclusion leaves a same-instant movement tie in; the derivation settles it. A floor
         # member is exempt: it stays however old.
-        kept = set(done_floor)
+        floor = set(done_floor)
         page_chunks = [
             c
             for c in page.chunks
-            if c.chunk_id in kept or not ChunkFacts.or_default(facts.get(c.chunk_id)).finished_before(done_since)
+            if c.chunk_id in floor or not ChunkFacts.or_default(facts.get(c.chunk_id)).finished_before(done_since)
         ]
     else:
         page_chunks = page.chunks
+    page_chunks = [c for c in page_chunks if in_projects(listed, c.project_id)]
     return ChunksPageView(
         chunks=[view.summary() for view in views.page(page_chunks, facts, names)],
         next_cursor=page.next_cursor,
@@ -314,20 +360,31 @@ def list_chunks(
     )
 
 
-@router.get("/chunk-counts", response_model=ChunkCountsView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/chunk-counts",
+    response_model=ChunkCountsView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
 @inject_sync
 def chunk_counts(
     facts: FromDishka[IReadChunkFactsRepository],
     project: QueryProject,
+    access: RequestAccess,
     done_since: Annotated[datetime | None, Query()] = None,
 ) -> ChunkCountsView:
     """The all-time fleet count per derived status — over exactly the chunks
     ``GET /api/chunks`` pages over, with no window applied; ``?project=`` counts that
     project's chunks alone. With ``done_since``, ``done_since`` answers how many of the ``done`` ones finished at or
-    after that instant; the caller chooses the boundary."""
-    counts = facts.status_counts(project=project)
+    after that instant; the caller chooses the boundary. Counts only the projects ``fleet:view`` counts in."""
+    listed = listed_projects(access, Permission.FLEET_VIEW, project)
+    filters: list[ProjectId | None] = [None] if isinstance(listed, AllProjects) else [*sorted(listed)]
+    counts = dict.fromkeys(ChunkStatus, 0)
+    for one in filters:
+        for st, n in facts.status_counts(project=one).items():
+            counts[st] += n
+    since = as_utc(done_since) if done_since is not None else None
     return ChunkCountsView(
-        done_since=(facts.done_since_count(as_utc(done_since), project=project) if done_since is not None else None),
+        done_since=(sum(facts.done_since_count(since, project=one) for one in filters) if since is not None else None),
         total=sum(counts.values()),
         terminal=sum(n for st, n in counts.items() if st in TERMINAL_STATUSES),
         **{st.value: n for st, n in counts.items()},
@@ -403,7 +460,7 @@ class CloseDiagnostic(BaseModel):
 @router.get(
     "/chunks/{chunk_id}/close-diagnostic",
     response_model=CloseDiagnostic,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
 )
 @inject_sync
 def close_diagnostic(
@@ -440,7 +497,7 @@ def close_diagnostic(
 @router.get(
     "/chunks/{chunk_id}/landing-facts",
     response_model=LandingFactsPage,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
 )
 @inject_sync
 def landing_facts(
@@ -464,7 +521,11 @@ def landing_facts(
     )
 
 
-@router.get("/chunks/{chunk_id}", response_model=ChunkDetail, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/chunks/{chunk_id}",
+    response_model=ChunkDetail,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
+)
 @inject_sync
 def get_chunk(chunk_id: str, loader: FromDishka[ChunkDetailLoader]) -> ChunkDetail:
     """One chunk aggregate in full — derived status, current node, route."""
@@ -492,7 +553,7 @@ def requeue_chunk(
     frames: Frames,
     events: Events,
     views: Views,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
     request: ChunkRequeueRequest | None = None,
 ) -> ChunkSummary:
     """Close an escalation by supersession: requeue at the current node, recording who requeued and the
@@ -528,7 +589,7 @@ def restart_chunk(
     frames: Frames,
     events: Events,
     views: Views,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Force a chunk onto a node now, on a freshly minted session.
 
@@ -572,7 +633,7 @@ def restart_chunk(
     "/chunks/{chunk_id}/detach",
     response_model=ChunkSummary,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
+    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def detach_chunk(
@@ -606,7 +667,7 @@ def pause_chunk(
     frames: Frames,
     events: Events,
     views: Views,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Set a chunk's operator pause brake — the claim is kept, unlike detach."""
     return paused(chunk_id, identity.user_id, records, pauses, frames, events, views, shown_as=identity.username)
@@ -654,7 +715,7 @@ def resume_chunk(
     frames: Frames,
     events: Events,
     views: Views,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Clear a chunk's operator pause brake — idempotent, never refused."""
     return resumed(chunk_id, identity.user_id, records, pauses, frames, events, views, shown_as=identity.username)
@@ -697,7 +758,7 @@ def stop_chunk(
     frames: Frames,
     events: Events,
     views: Views,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Terminally abandon CHUNK — the operator's last-resort verb.
 
@@ -734,7 +795,7 @@ def complete_chunk(
     frames: Frames,
     events: Events,
     views: Views,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
     """Manually complete CHUNK, from any non-``done`` status, including ``stopped``.
     Records the ``chunk_completed`` fact so the chunk derives ``done``, releases any live route,
@@ -771,7 +832,7 @@ def _placement_of(request: ChunkPlacementRequest | None) -> Placement:
     "/chunks/{chunk_id}/promote",
     response_model=ChunkSummary,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
+    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def promote_chunk(
@@ -814,7 +875,7 @@ def promote_chunk(
     "/chunks/{chunk_id}/demote",
     response_model=ChunkSummary,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
+    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def demote_chunk(
@@ -857,7 +918,7 @@ def demote_chunk(
     "/chunks/{chunk_id}",
     response_model=ChunkPatchResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
+    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def patch_chunk(
@@ -928,7 +989,7 @@ def delete_chunk(
     deletes: FromDishka[DeleteService],
     frames: Frames,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkDeleteResponse:
     """Delete an unacquired CHUNK, withdrawing every open ``hub:``-source item it holds
     in the same write. 404 for an unknown chunk or one a race deletes
@@ -955,7 +1016,7 @@ def delete_chunk(
 @router.get(
     "/chunks/{chunk_id}/work-items",
     response_model=WorkItemsView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
 )
 @inject_sync
 def get_work_items(
@@ -1002,7 +1063,7 @@ router.add_api_route(
     get_work_items,
     methods=["GET"],
     response_model=WorkItemsView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
     deprecated=True,
     name="get_pm_items_deprecated_alias",
     summary="Deprecated alias for GET /chunks/{chunk_id}/work-items",

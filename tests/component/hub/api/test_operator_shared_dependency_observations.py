@@ -9,15 +9,20 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from tests.support.hub_request_auth import bearer, cookie
+from tests.support.hub_request_auth import bearer
 from tests.support.operator_dependency_discovery import gate_permissions, made_by, operator_dependencies
+from tests.support.reach_seeds import seed_member_with
 from tests.support.refusal_observation import RefusalObservation, observe_refusal, refusal_mismatches
-from tests.support.scaffolding import HubHarness, build_hub, link_project, seed_project, seed_session, seed_user
+from tests.support.scaffolding import HubHarness, build_hub, link_project, seed_project
 from tests.support.store_free_process import store_free
-from winter_fleet.auth_core import Permission, Role
+from winter_fleet.auth_core import Permission
 from winter_fleet.cli.config_inputs import packaged_flag_registry
-from winter_fleet.hub.api.auth_session import require, require_either, require_hub
-from winter_fleet.hub.api.problem_declarations import OPERATOR_DEPENDENCY_DECLARATIONS, RETAINED_PERMISSION_REFUSALS
+from winter_fleet.hub.api.access import gate
+from winter_fleet.hub.api.auth_session import require_hub
+from winter_fleet.hub.api.problem_declarations import (
+    OPERATOR_DEPENDENCY_DECLARATIONS,
+    UNDECLARED_PERMISSION_REFUSALS,
+)
 from winter_fleet.hub.app import create_app_for_export
 from winter_fleet.wire.auth import AuthenticationRequiredProblem, PermissionRequiredProblem
 from winter_fleet.wire.flags import FlagOffProblem
@@ -74,7 +79,7 @@ def _observe_each(
 def test_each_dependency_declares_exactly_the_operations_reaching_it() -> None:
     reached = operator_dependencies(create_app_for_export(packaged_flag_registry()))
     assert _declaring(401, AuthenticationRequiredProblem) == reached.authentication
-    assert _declaring(403, PermissionRequiredProblem) == reached.permission | set(RETAINED_PERMISSION_REFUSALS)
+    assert _declaring(403, PermissionRequiredProblem) == reached.permission - UNDECLARED_PERMISSION_REFUSALS
     assert _declaring(400, TenantCredentialMismatchProblem) == reached.tenant
     assert _declaring(404, TenantNotFoundProblem) == reached.tenant
     assert _declaring(409, TenantRequiredProblem) == reached.tenant
@@ -89,8 +94,8 @@ def test_gate_discovery_reads_the_injected_hub_gate_and_its_permission() -> None
     hub_gate = require_hub(permission)
     assert made_by(hub_gate, require_hub)
     assert gate_permissions(hub_gate) == {permission}
-    assert gate_permissions(require(permission)) == {permission}
-    assert gate_permissions(require_either(permission, alternative)) == {permission, alternative}
+    assert gate_permissions(gate(permission)) == {permission}
+    assert gate_permissions(gate(permission, or_hub=alternative)) == {permission, alternative}
     assert gate_permissions(lambda: None) is None
 
 
@@ -109,25 +114,17 @@ def test_authentication_refusals_match_each_operation(tmp_path: Path) -> None:
 
 def test_permission_refusals_match_each_operation(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
-    guest = cookie(seed_session(hub, seed_user(hub, username="guest", role=Role.GUEST)))
+    holds_nothing = seed_member_with(hub, "holds-nothing", {})
     mismatches = _observe_each(
         hub,
-        _declaring(403, PermissionRequiredProblem) - set(RETAINED_PERMISSION_REFUSALS),
+        _declaring(403, PermissionRequiredProblem),
         403,
         PermissionRequiredProblem,
-        lambda client, method, path: client.request(method, _url(path, project="default"), headers=guest, json={}),
+        lambda client, method, path: client.request(
+            method, _url(path, project="default"), headers=holds_nothing, json={}
+        ),
     )
     assert mismatches == []
-
-
-def test_a_retained_refusal_is_one_no_member_draws(tmp_path: Path) -> None:
-    reached = operator_dependencies(create_app_for_export(packaged_flag_registry()))
-    assert not set(RETAINED_PERMISSION_REFUSALS) & reached.permission
-    hub = build_hub(tmp_path, auth_mode="oauth")
-    guest = cookie(seed_session(hub, seed_user(hub, username="guest", role=Role.GUEST)))
-    for method, path in RETAINED_PERMISSION_REFUSALS:
-        response = hub.client.request(method, _url(path, project="default"), headers=guest)
-        assert response.status_code == 200, (method, path, response.text)
 
 
 def test_tenant_refusals_match_each_operation(tmp_path: Path) -> None:

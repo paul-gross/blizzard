@@ -135,12 +135,19 @@ def test_complete_is_reachable_from_stopped(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     chunk_id = ingest(hub, [_POINTER])
     assert hub.client.post(f"/api/chunks/{chunk_id}/stop", json={"by": "operator"}).status_code == 202
-    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["status"] == "stopped"
+    stopped = hub.client.get(f"/api/chunks/{chunk_id}").json()
+    assert stopped["status"] == "stopped"
+    assert stopped["stopped_at"] is not None
+    assert stopped["operator_completed_at"] is None
 
     resp = hub.client.post(f"/api/chunks/{chunk_id}/complete", json={"by": "operator"})
 
     assert resp.status_code == 202, resp.text
-    assert hub.client.get(f"/api/chunks/{chunk_id}").json()["status"] == "done"
+    done = hub.client.get(f"/api/chunks/{chunk_id}").json()
+    assert done["status"] == "done"
+    assert done["current_node_id"] == stopped["current_node_id"]
+    assert done["stopped_at"] == stopped["stopped_at"]
+    assert done["operator_completed_at"] is not None
 
 
 def test_double_complete_is_a_no_op_not_an_error(tmp_path: Path) -> None:

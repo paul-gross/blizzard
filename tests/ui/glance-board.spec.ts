@@ -53,6 +53,11 @@ test('test_the_glance_board_shows_loading_before_rows_and_never_empty_on_a_popul
   await expect(page.getByTestId('new-hub-item')).toHaveCount(0);
   await expect(page.getByTestId('glance-list-loading')).toHaveCount(0);
   await expect(page.getByTestId('glance-list-empty')).toHaveCount(0);
+
+  const block = page.getByTestId('glance-card').getByTestId('node-strip').locator('.block').first();
+  await block.hover({ timeout: 5000 });
+  await block.click();
+  await expect(page).toHaveURL(new RegExp(`/board/chunk/${chunkId}`));
 });
 
 test('test_the_glance_board_shows_a_cost_estimate_never_a_plain_billed_zero', async ({ api, fleet, issue, page, narrowViewport }) => {

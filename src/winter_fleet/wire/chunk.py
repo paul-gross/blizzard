@@ -15,6 +15,7 @@ from winter_fleet.foundation.chunk_migration import MigrationMode
 from winter_fleet.foundation.chunk_status import ChunkDeleteRefusal, ChunkStatus
 from winter_fleet.foundation.graph_progress_state import GraphProgressState
 from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.node_steps import Executor
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.foundation.usage_kind import UsageKind
@@ -219,6 +220,7 @@ class GraphProgressNodeView(WireModel):
     node_id: str
     name: str
     state: Annotated[GraphProgressState | Unrecognized, OPEN]
+    executor: Annotated[Executor | Unrecognized, OPEN] | None = None
 
 
 class ChunkSummary(WireModel):
@@ -684,6 +686,9 @@ class ChunkDetail(WireModel):
     status_if_paused: Annotated[ChunkStatus | Unrecognized, OPEN] | None = None
     #: The chunk's status admits a completion (it is not already ``done``).
     completable: bool = False
+    #: Recorded operator events, independent of the current node and derived status.
+    stopped_at: str | None = None
+    operator_completed_at: str | None = None
     #: The chunk's status admits deletion (it has never been claimed).
     deletable: bool = False
     #: Why a delete would be refused — its status first, then a standing dependent; ``None`` when it would not.

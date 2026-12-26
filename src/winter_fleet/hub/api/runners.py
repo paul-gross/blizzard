@@ -24,8 +24,9 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.subscription_miss import SampleMissReason
 from winter_fleet.hub.api import chunk_events, problems, problems_runners
 from winter_fleet.hub.api import queue as queue_api
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.mark_view import optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
@@ -472,7 +473,7 @@ def _registration(registry: IReadRunnerRegistry, runner_id: str) -> RunnerRegist
 @inject_sync
 def add_runner(
     request: RunnerAddRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_ADD))],
     enrollment: Enrollment,
     host_enrollment: HostEnrollment,
     hosts: Hosts,
@@ -503,7 +504,7 @@ def add_runner(
     "/runners/{runner_id}/enrollments",
     response_model=RunnerEnrollmentResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require(Permission.RUNNER_ADD))],
+    dependencies=[Depends(gate(Permission.RUNNER_ADD))],
 )
 @inject_sync
 def enroll_runner(runner_id: str, registry: Runners, enrollment: Enrollment) -> RunnerEnrollmentResponse:
@@ -523,9 +524,7 @@ def enroll_runner(runner_id: str, registry: Runners, enrollment: Enrollment) -> 
     return RunnerEnrollmentResponse(runner_id=runner_id, token=token)
 
 
-@router.get(
-    "/runners", response_model=RunnerRegistryListResponse, dependencies=[Depends(require(Permission.FLEET_VIEW))]
-)
+@router.get("/runners", response_model=RunnerRegistryListResponse, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_runners(
     fleet: Fleet,
@@ -564,7 +563,7 @@ def list_runners(
 
 
 @router.get(
-    "/runners/{runner_id}", response_model=RunnerRegistryView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/runners/{runner_id}", response_model=RunnerRegistryView, dependencies=[Depends(gate(Permission.FLEET_VIEW))]
 )
 @inject_sync
 def get_runner(
@@ -579,7 +578,7 @@ def get_runner(
 @router.get(
     "/runners/{runner_id}/next-claim",
     response_model=NextClaimResponse,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW))],
 )
 @inject_sync
 def get_runner_next_claim(
@@ -613,7 +612,7 @@ def pause_runner(
     reads: FromDishka[RunnerReads],
     fleet: Fleet,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_PAUSE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_PAUSE))],
 ) -> RunnerRegistryView:
     """Set a runner's pause brake — no new claims; in-flight chunks run on."""
     return Paused(reads, fleet, events, runner_id, identity).set()
@@ -630,7 +629,7 @@ def resume_runner(
     reads: FromDishka[RunnerReads],
     fleet: Fleet,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_PAUSE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_PAUSE))],
 ) -> RunnerRegistryView:
     """Clear a runner's pause brake — it resumes claiming on its next pull."""
     return Resumed(reads, fleet, events, runner_id, identity).set()
@@ -649,7 +648,7 @@ def retire_runner(
     routes: Routes,
     events: Events,
     frames: Frames,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_RETIRE))],
 ) -> RunnerRetireResponse:
     """Retire a runner — its token is revoked and its claims and registrations refused;
     409 naming each held chunk unless ``force``, which releases them. Re-running on a
@@ -726,7 +725,7 @@ def reinstate_runner(
     routes: Routes,
     events: Events,
     frames: Frames,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_RETIRE))],
 ) -> RunnerRegistryView:
     """Reinstate a retired runner — any token it still carries is revoked with the reversal, and it stays unenrolled
     until enrolled afresh; 409 when not retired, when it stands under a retired host, and when its lifecycle moved
@@ -772,7 +771,7 @@ def revoke_runner_token(
     reads: FromDishka[RunnerReads],
     fleet: Fleet,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_RETIRE))],
 ) -> RunnerTokenRevocationResponse:
     """Revoke a runner's token — it stays added and must be re-enrolled; 409 when unenrolled, and when it was retired
     or reinstated while the revocation was decided."""

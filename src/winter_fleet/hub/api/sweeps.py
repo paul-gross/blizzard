@@ -17,8 +17,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
 from winter_fleet.hub.api import problems_garden
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import AdmittedTenant, require, require_hub, resolve_tenant, tenant_bound
+from winter_fleet.hub.api.auth_session import AdmittedTenant, require_hub, resolve_tenant, tenant_bound
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.sweeps.locks import SweepInProgress
 from winter_fleet.hub.domain.sweeps.roster import SweepPassResult, SweepRoster, SweepServesNoTenant, UnknownSweep
@@ -55,7 +56,7 @@ def _in_progress() -> JSONResponse:
 @router.post(
     "/{name}/passes",
     response_model=SweepPassResponse,
-    dependencies=[Depends(require(Permission.ANALYTICS_ADMIN))],
+    dependencies=[Depends(gate(Permission.ANALYTICS_ADMIN))],
     responses={
         **_UNKNOWN,
         status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "The sweep runs over every tenant only."},

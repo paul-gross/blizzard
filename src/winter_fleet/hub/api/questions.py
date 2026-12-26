@@ -17,15 +17,18 @@ from fastapi import APIRouter, Depends, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_chunks
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, in_body
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.locators import in_projects, listed_projects, of_question, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import Project
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.model import NodeQuestion, QuestionClosed, QuestionState
 from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
@@ -95,7 +98,9 @@ def asked_question(fact: QuestionAsked) -> AskedQuestion:
 
 
 @router.post(
-    "/questions", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require(Permission.QUESTION_ANSWER))]
+    "/questions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(gate(Permission.QUESTION_ANSWER, at=in_body))],
 )
 @inject_sync
 def ask_question(
@@ -104,11 +109,19 @@ def ask_question(
     records: FromDishka[IReadChunkRecordRepository],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
+    access: RequestAccess,
 ) -> dict[str, str]:
-    """Land a ``question.asked`` row — the chunk parks ``waiting_on_human``; 409 when fenced out."""
+    """Land a ``question.asked`` row — the chunk parks ``waiting_on_human``; 409 when fenced out. A chunk the caller
+    cannot see answers as an unknown one."""
     chunk = records.get(fact.chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, fact.chunk_id))
+    if chunk.project_id is not None:
+        access.require(
+            Permission.QUESTION_ANSWER,
+            Project(chunk.project_id),
+            not_found=partial(problems.chunk_not_found_problem, fact.chunk_id),
+        )
     change = chunk_events.ChunkChanged.before(frames, fact.chunk_id)
     refusal = questions.record_asked(asked_question(fact))
     if refusal is not None:
@@ -129,7 +142,7 @@ def answer_question(
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
     users: FromDishka[IReadUserRepository],
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.QUESTION_ANSWER))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.QUESTION_ANSWER, at=of_question))],
 ) -> object:
     """Answer a question first-write-wins; 409 carries the winning answer.
 
@@ -179,7 +192,9 @@ def answer_question(
     return result
 
 
-@router.get("/questions", response_model=list[QuestionView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/questions", response_model=list[QuestionView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
+)
 @inject_sync
 def list_open_questions(
     project: QueryProject,
@@ -187,11 +202,17 @@ def list_open_questions(
     runners: FromDishka[IReadRunnerRegistry],
     projects: FromDishka[IReadProjectRepository],
     users: FromDishka[IReadUserRepository],
+    access: RequestAccess,
 ) -> list[QuestionView]:
     """Every open (unanswered) question across the fleet — the ``hub status`` surface — or only
     ``?project=``'s. Return the whole pending attention set so operators see every
-    question awaiting an answer, rather than only one page."""
-    rows = question_reads.list_open_questions(project=project)
+    question awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are listed."""
+    listed = listed_projects(access, Permission.FLEET_VIEW, project)
+    rows = [
+        row
+        for row in question_reads.list_open_questions(project=store_project(listed))
+        if in_projects(listed, row.project_id)
+    ]
     runner_names = runners.names_for(row.runner_id for row in rows)
     labels = ProjectLabels.read(projects, (row.project_id for row in rows))
     names = usernames(users, (row.answered_by for row in rows))

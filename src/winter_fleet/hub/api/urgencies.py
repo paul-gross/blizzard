@@ -20,8 +20,9 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.marks import IconShape
 from winter_fleet.foundation.project_colors import ProjectColor
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import RequestAccess, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_events import ChunkChanged
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.door import RequestDoor, change_context
@@ -30,6 +31,7 @@ from winter_fleet.hub.api.icon_response import icon_response, icon_responses
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.permissions import may_edit_chunks
+from winter_fleet.hub.auth.reach import TENANT
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.urgency.chain import URGENCY_FIELD
@@ -74,9 +76,9 @@ Ordering = FromDishka[UrgencyOrdering]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
 
-_VIEW = [Depends(require(Permission.FLEET_VIEW))]
-Viewer = Annotated[ResolvedIdentity, Depends(require(Permission.FLEET_VIEW))]
-Editor = Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))]
+_VIEW = [Depends(gate(Permission.FLEET_VIEW))]
+Viewer = Annotated[ResolvedIdentity, Depends(gate(Permission.FLEET_VIEW))]
+Editor = Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))]
 
 
 @inject_sync
@@ -286,6 +288,7 @@ def patch_urgency(
 @inject_sync
 def retire_urgency(
     identity: Editor,
+    access: RequestAccess,
     urgency: PathUrgency,
     door: RequestDoor,
     reading: Reading,
@@ -307,7 +310,7 @@ def retire_urgency(
             urgency,
             change_context(identity, door),
             move_to=move_to,
-            may_control=may_edit_chunks(identity.permissions),
+            may_control=access.allows(Permission.CHUNK_CONTROL, TENANT),
             if_match=if_match,
         )
     except UrgencyIsDefault as exc:
@@ -318,8 +321,9 @@ def retire_urgency(
         ) from exc
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
-    except UrgencyMoveRefused as exc:
-        raise ProblemHTTPException(partial(problems.permission_required_problem, Permission.CHUNK_CONTROL)) from exc
+    except UrgencyMoveRefused:
+        access.require(Permission.CHUNK_CONTROL, TENANT)
+        raise
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     if retired.moved:

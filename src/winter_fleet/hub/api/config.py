@@ -22,8 +22,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.marks import IconShape
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import RequestTenant, require, tenant_bound
+from winter_fleet.hub.api.auth_session import RequestTenant, tenant_bound
 from winter_fleet.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
 from winter_fleet.hub.api.forges import delays_in, delays_out
 from winter_fleet.hub.api.garden_frames import publish_applied
@@ -130,7 +131,7 @@ UNCHANGED = "unchanged"
 
 
 #: Each read route gates itself, so the apply route gates on `Permission.CONFIG_EDIT` alone.
-_VIEW = Depends(require(Permission.FLEET_VIEW))
+_VIEW = Depends(gate(Permission.FLEET_VIEW))
 
 #: The largest page of the change log a caller may request.
 MAX_CHANGES_LIMIT = 200
@@ -751,7 +752,7 @@ def install_config_request_schemas(app: FastAPI) -> None:
 @router.post("/apply", response_model=ConfigApplyResponse, openapi_extra={"requestBody": _APPLY_BODY})
 async def apply_config(
     request: Request,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     applying: Annotated[_Applying, Depends(_applying)],
     dry_run: bool = False,
 ) -> ConfigApplyResponse:

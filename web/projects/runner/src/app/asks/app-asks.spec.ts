@@ -119,13 +119,13 @@ describe('LocalAsks', () => {
 
   describe('with one of the host’s runners unreachable', () => {
     /** Render `LocalAsks` over `rn_1` (`r1`) and `rn_2` (`r2`), each with one ask open; `rn_2`'s dashboard answers 503
-     * while `down.rn_2` holds. */
-    async function renderWithDown(down: { rn_2: boolean }) {
+     * while its `down` flag holds. */
+    async function renderWithDown(down: { rn_1?: boolean; rn_2: boolean }) {
       stub = stubRunnerClient({
         'GET /api/host/runners': () => ({ items: [hostRunner('rn_1', 'r1'), hostRunner('rn_2', 'r2')] }),
         'GET /api/host/environments': () => ({ workspaces: [] }),
         'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) =>
-          runner_id === 'rn_2' && down.rn_2
+          down[runner_id as 'rn_1' | 'rn_2']
             ? stubError(503, { detail: 'runner unreachable' })
             : dashboardBody([{ ...ASK, question_id: `q-of-${runner_id}` }]),
         'GET /runners/{runner_id}/api/leases': () => ({ items: [] }),
@@ -165,6 +165,20 @@ describe('LocalAsks', () => {
 
       expect([...el.querySelectorAll('[data-testid="ask-row"]')]).toHaveLength(2);
       expect(notices(el)).toEqual(['runner r2 unreachable — its asks may be stale']);
+    });
+
+    it('says no runner’s asks are shown once every read fails after answering, beside ASKS UNAVAILABLE', async () => {
+      const down = { rn_1: false, rn_2: false };
+      const { el, fixture } = await renderWithDown(down);
+
+      down.rn_1 = true;
+      down.rn_2 = true;
+      await TestBed.inject(QueryClient).refetchQueries();
+      await settle(fixture);
+
+      expect(el.querySelector('[data-testid="ask-row"]')).toBeNull();
+      expect(el.textContent).toContain('ASKS UNAVAILABLE');
+      expect(notices(el)).toEqual(['runner r1 unreachable — its asks aren’t shown', 'runner r2 unreachable — its asks aren’t shown']);
     });
   });
 });

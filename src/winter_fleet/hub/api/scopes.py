@@ -20,15 +20,19 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_garden
+from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, project_path, the_calls_project
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_written
+from winter_fleet.hub.api.locators import in_projects, listed_projects, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import CallProject, PathProject, QueryProject
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.garden.routines import IReadRoutineScopeRepository
 from winter_fleet.hub.domain.garden.scopes import (
@@ -40,14 +44,18 @@ from winter_fleet.hub.domain.garden.scopes import (
     ScopeSlug,
     ScopeSlugError,
 )
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.scope import ScopeCreateRequest, ScopeEditRequest, ScopeLifecycleRequest, ScopeView
 
 _GUARDS = [Depends(reject_runner_principal), Depends(tenant_bound)]
 router = APIRouter(prefix="/api", tags=["scopes"], dependencies=_GUARDS)
 project_router = APIRouter(prefix="/api/projects/{project}", tags=["scopes"], dependencies=_GUARDS)
-_VIEW = Depends(require(Permission.FLEET_VIEW))
+_VIEW = Depends(gate(Permission.FLEET_VIEW, at=project_path))
+_EDIT = Depends(gate(Permission.ROUTINE_EDIT, at=project_path))
+#: A deprecated alias's gates: the call's project, asked of in the route (:func:`_in_call_project`).
+_VIEW_CALLS = Depends(gate(Permission.FLEET_VIEW, at=the_calls_project))
+_EDIT_CALLS = Depends(gate(Permission.ROUTINE_EDIT, at=the_calls_project))
 Scopes = FromDishka[IReadScopeRepository]
 Registry = FromDishka[ScopeRegistry]
 Lifecycle = FromDishka[ScopeLifecycle]
@@ -158,8 +166,15 @@ def _set_retired(
     return _labelled(changed, project)
 
 
-def _listing(scopes: IReadScopeRepository, projects: IReadProjectRepository, project_id: str | None) -> list[ScopeView]:
-    listed = scopes.list_all(project_id)
+def _in_call_project(access: Access, verb: Permission, project: Project) -> None:
+    """``verb`` asked in the call's ``project``, for a deprecated alias that names none."""
+    access.require(verb, ProjectArea(project.project_id))
+
+
+def _listing(
+    scopes: IReadScopeRepository, projects: IReadProjectRepository, within: AllProjects | frozenset[ProjectId]
+) -> list[ScopeView]:
+    listed = [s for s in scopes.list_all(store_project(within)) if in_projects(within, s.project_id)]
     labels = ProjectLabels.read(projects, (s.project_id for s in listed))
     return [scope_view(s, labels.fields(s.project_id)) for s in listed]
 
@@ -171,7 +186,8 @@ def _listing(scopes: IReadScopeRepository, projects: IReadProjectRepository, pro
 @inject_sync
 def create_scope(
     request: ScopeCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT_CALLS],
+    access: RequestAccess,
     door: RequestDoor,
     registry: Registry,
     project: CallProject,
@@ -179,31 +195,38 @@ def create_scope(
 ) -> ScopeView:
     """Mint a scope in the call's project, or no-op onto the project's existing one of the same slug; 422 on a
     malformed slug, naming the rejected value. Deprecated: `POST /api/projects/{project}/scopes`."""
+    _in_call_project(access, Permission.ROUTINE_EDIT, project)
     return _create(request, identity, door, registry, project, events)
 
 
-@router.get("/scopes", response_model=list[ScopeView], dependencies=[_VIEW])
+@router.get("/scopes", response_model=list[ScopeView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))])
 @inject_sync
-def list_scopes(scopes: Scopes, projects: ProjectReads, project: QueryProject) -> list[ScopeView]:
+def list_scopes(
+    access: RequestAccess, scopes: Scopes, projects: ProjectReads, project: QueryProject
+) -> list[ScopeView]:
     """Every scope, newest first, each marked retired or not — of the project `?project=` names, else of every
-    project."""
-    return _listing(scopes, projects, project)
+    project the caller views."""
+    return _listing(scopes, projects, listed_projects(access, Permission.FLEET_VIEW, project))
 
 
-@router.get("/scopes/{slug}", response_model=ScopeView, dependencies=[_VIEW], deprecated=True)
+@router.get("/scopes/{slug}", response_model=ScopeView, dependencies=[_VIEW_CALLS], deprecated=True)
 @inject_sync
-def get_scope(slug: str, scopes: Scopes, project: CallProject) -> ScopeView:
+def get_scope(slug: str, scopes: Scopes, project: CallProject, access: RequestAccess) -> ScopeView:
     """One scope of the call's project; 404 on an unknown slug. Deprecated: `GET
     /api/projects/{project}/scopes/{slug}`."""
+    _in_call_project(access, Permission.FLEET_VIEW, project)
     return _labelled(_scope_or_404(project, slug, scopes), project)
 
 
-@router.get("/scopes/{slug}/routines", response_model=list[str], dependencies=[_VIEW], deprecated=True)
+@router.get("/scopes/{slug}/routines", response_model=list[str], dependencies=[_VIEW_CALLS], deprecated=True)
 @inject_sync
-def list_scope_routines(slug: str, scopes: Scopes, routine_scopes: RoutineScopes, project: CallProject) -> list[str]:
+def list_scope_routines(
+    slug: str, scopes: Scopes, routine_scopes: RoutineScopes, project: CallProject, access: RequestAccess
+) -> list[str]:
     """Every routine id linked to `slug` in the call's project — the reverse direction of
     `GET /api/routines/{routine_id}/scopes`. 404 on an unknown slug. Deprecated: `GET
     /api/projects/{project}/scopes/{slug}/routines`."""
+    _in_call_project(access, Permission.FLEET_VIEW, project)
     scope = _scope_or_404(project, slug, scopes)
     return routine_scopes.list_routines(scope.scope_id)
 
@@ -213,7 +236,8 @@ def list_scope_routines(slug: str, scopes: Scopes, routine_scopes: RoutineScopes
 def edit_scope(
     slug: str,
     request: ScopeEditRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT_CALLS],
+    access: RequestAccess,
     door: RequestDoor,
     registry: Registry,
     scopes: Scopes,
@@ -225,6 +249,7 @@ def edit_scope(
     malformed slug naming the rejected value or on a `null` field, 404 on a well-formed but
     unknown slug, 409 on a stale `If-Match` naming the current revision. Deprecated: `PATCH
     /api/projects/{project}/scopes/{slug}`."""
+    _in_call_project(access, Permission.ROUTINE_EDIT, project)
     return _edit(slug, request, identity, door, registry, scopes, project, if_match, events)
 
 
@@ -233,7 +258,8 @@ def edit_scope(
 def retire_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT_CALLS],
+    access: RequestAccess,
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,
@@ -243,6 +269,7 @@ def retire_scope(
 ) -> ScopeView:
     """Retire a scope — a reversible brake; retiring a retired scope writes nothing. 404 on
     an unknown slug, 409 on a stale `If-Match`. Deprecated: `POST /api/projects/{project}/scopes/{slug}/retire`."""
+    _in_call_project(access, Permission.ROUTINE_EDIT, project)
     return _set_retired(True, slug, request, identity, door, lifecycle, scopes, project, if_match, events)
 
 
@@ -251,7 +278,8 @@ def retire_scope(
 def enable_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT_CALLS],
+    access: RequestAccess,
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,
@@ -261,6 +289,7 @@ def enable_scope(
 ) -> ScopeView:
     """Re-enable a retired scope; enabling an enabled one writes nothing. 404 on an unknown
     slug, 409 on a stale `If-Match`. Deprecated: `POST /api/projects/{project}/scopes/{slug}/enable`."""
+    _in_call_project(access, Permission.ROUTINE_EDIT, project)
     return _set_retired(False, slug, request, identity, door, lifecycle, scopes, project, if_match, events)
 
 
@@ -271,7 +300,7 @@ def enable_scope(
 @inject_sync
 def create_project_scope(
     request: ScopeCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT],
     door: RequestDoor,
     registry: Registry,
     project: PathProject,
@@ -286,7 +315,7 @@ def create_project_scope(
 @inject_sync
 def list_project_scopes(scopes: Scopes, projects: ProjectReads, project: PathProject) -> list[ScopeView]:
     """Every scope of the project, newest first, each marked retired or not; 404 on an unknown project."""
-    return _listing(scopes, projects, project.project_id)
+    return _listing(scopes, projects, frozenset({project.project_id}))
 
 
 @project_router.get("/scopes/{slug}", response_model=ScopeView, dependencies=[_VIEW])
@@ -311,7 +340,7 @@ def list_project_scope_routines(
 def edit_project_scope(
     slug: str,
     request: ScopeEditRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT],
     door: RequestDoor,
     registry: Registry,
     scopes: Scopes,
@@ -329,7 +358,7 @@ def edit_project_scope(
 def retire_project_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT],
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,
@@ -347,7 +376,7 @@ def retire_project_scope(
 def enable_project_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, _EDIT],
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,

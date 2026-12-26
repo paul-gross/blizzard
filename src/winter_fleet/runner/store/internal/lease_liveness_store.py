@@ -20,7 +20,7 @@ from winter_fleet.runner.leases.liveness import (
     LeaseLivenessFacts,
     SpawnSettings,
 )
-from winter_fleet.runner.store.internal.transactions import lease_write_in
+from winter_fleet.runner.store.internal.transactions import lease_write_in, read_in
 from winter_fleet.runner.store.schema import (
     execution_observations,
     heartbeats,
@@ -28,7 +28,7 @@ from winter_fleet.runner.store.schema import (
     leases,
 )
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
-from winter_fleet.runner.transactions import RunnerTransaction
+from winter_fleet.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
 #: The area whose tables this module writes, matched against each table's ``info["owner"]``.
 AREA = "leases"
@@ -109,13 +109,15 @@ class LeaseLivenessStore:
             value = conn.execute(stmt).scalar_one_or_none()
         return value
 
-    def liveness_facts(self, lease_ids: Sequence[str]) -> dict[str, LeaseLivenessFacts]:
+    def liveness_facts(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, LeaseLivenessFacts]:
         if not lease_ids:
             return {}
         heartbeat_by_lease: dict[str, datetime] = {}
         spawn_by_lease: dict[str, tuple[datetime, int]] = {}
         evidence_by_lease: dict[str, ExecutionEvidence] = {}
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "liveness_facts") as conn:
             for batch in id_batches(lease_ids):
                 hb_stmt = (
                     self._store.select(
@@ -174,11 +176,13 @@ class LeaseLivenessStore:
             )
         return facts
 
-    def lease_generations(self, lease_ids: Sequence[str]) -> dict[str, int]:
+    def lease_generations(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, int]:
         if not lease_ids:
             return {}
         result: dict[str, int] = {}
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "lease_generations") as conn:
             for batch in id_batches(lease_ids):
                 stmt = (
                     self._store.select(lease_spawns, lease_spawns.c.lease_id, func.count().label("n"))
@@ -206,11 +210,13 @@ class LeaseLivenessStore:
         with self._store.connect() as conn:
             return conn.execute(stmt).scalar_one_or_none()
 
-    def latest_spawn_harness_versions(self, lease_ids: Sequence[str]) -> dict[str, str | None]:
+    def latest_spawn_harness_versions(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str | None]:
         if not lease_ids:
             return {}
         result: dict[str, str | None] = {}
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "latest_spawn_harness_versions") as conn:
             for batch in id_batches(lease_ids):
                 newest = (
                     self._store.select(lease_spawns, func.max(lease_spawns.c.id).label("id"))
@@ -275,11 +281,13 @@ class LeaseLivenessStore:
                     )
         return result
 
-    def latest_spawn_settings(self, lease_ids: Sequence[str]) -> dict[str, SpawnSettings]:
+    def latest_spawn_settings(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, SpawnSettings]:
         result: dict[str, SpawnSettings] = {}
         if not lease_ids:
             return result
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "latest_spawn_settings") as conn:
             for batch in id_batches(lease_ids):
                 newest = (
                     self._store.select(lease_spawns, func.max(lease_spawns.c.id).label("id"))

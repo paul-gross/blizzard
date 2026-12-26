@@ -18,8 +18,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import TenantBoundAdmitting, require_either
+from winter_fleet.hub.api.auth_session import TenantBoundAdmitting
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.invitations import (
     InvitationAlreadyResolved,
@@ -46,7 +47,7 @@ router = APIRouter(
 )
 
 #: ``USER_MANAGE`` in the request's tenant, or the hub administrator's ``MEMBERSHIP_GRANT_ANY``.
-_INVITATION_MANAGER = require_either(Permission.USER_MANAGE, Permission.MEMBERSHIP_GRANT_ANY)
+_INVITATION_MANAGER = gate(Permission.USER_MANAGE, or_hub=Permission.MEMBERSHIP_GRANT_ANY)
 
 Manager = Annotated[ResolvedIdentity, Depends(_INVITATION_MANAGER)]
 

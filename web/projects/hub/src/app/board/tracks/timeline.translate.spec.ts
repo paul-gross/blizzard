@@ -1,5 +1,6 @@
 import type { hubApi } from 'fleet/hub-api';
-import { expandTimeline, fromStepExecutor, fromInvocationKind, fromTimelineStep } from './timeline.translate';
+import { fromStepExecutor } from '../../core/chunks.translate';
+import { expandTimeline, fromInvocationKind, fromTimelineStep } from './timeline.translate';
 
 const at = (hhmm: string): string => `2026-07-01T${hhmm}:00Z`;
 

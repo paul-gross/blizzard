@@ -37,6 +37,7 @@ from winter_fleet.runner.throttle.overload import (
     classify_worker_overload,
     record_worker_overload,
 )
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
@@ -48,7 +49,7 @@ class _FakeOverloadReads:
     def overload_streak(self, lease_id: str, epoch: int) -> int:
         raise NotImplementedError  # unused by backing_off_facts
 
-    def open_overload_facts(self) -> list[OverloadExit]:
+    def open_overload_facts(self, *, transaction: RunnerReadTransaction | None = None) -> list[OverloadExit]:
         return self.facts
 
 
@@ -59,7 +60,9 @@ class _FakeLeaseGeneration:
     def lease_generation(self, lease_id: str) -> int:
         return self.generations[lease_id]
 
-    def lease_generations(self, lease_ids: Sequence[str]) -> dict[str, int]:
+    def lease_generations(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, int]:
         return {lease_id: self.generations[lease_id] for lease_id in lease_ids if lease_id in self.generations}
 
 
@@ -70,7 +73,9 @@ class _FakeElicitations:
     def in_flight_elicitation(self, lease_id: str, epoch: int) -> PendingElicitation | None:
         return self.records.get((lease_id, epoch))
 
-    def in_flight_elicitations(self, pairs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], PendingElicitation]:
+    def in_flight_elicitations(
+        self, pairs: Sequence[tuple[str, int]], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[tuple[str, int], PendingElicitation]:
         return {pair: self.records[pair] for pair in pairs if pair in self.records}
 
     def in_flight_elicitation_lease_ids(self) -> set[str]:

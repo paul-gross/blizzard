@@ -343,14 +343,21 @@ describe('anyHubReachable', () => {
 
 describe('unreachableNotices', () => {
   it('names each unreachable runner by its label — stale while its earlier items are shown, else not shown', () => {
-    expect(unreachableNotices(['rn_1', 'rn_2'], [R1, R2], [{ owner: R1 }], 'asks')).toEqual([
+    expect(unreachableNotices(['rn_1', 'rn_2'], [R1, R2], [{ owner: R1 }], false, 'asks')).toEqual([
       'runner r1 unreachable — its asks may be stale',
       'runner r2 unreachable — its asks aren’t shown',
     ]);
   });
 
   it('owes no line while every runner answers, and names an unlisted runner by its id', () => {
-    expect(unreachableNotices([], [R1], [])).toEqual([]);
-    expect(unreachableNotices(['rn_9'], [R1], [])).toEqual(['runner rn_9 unreachable — its items aren’t shown']);
+    expect(unreachableNotices([], [R1], [], false)).toEqual([]);
+    expect(unreachableNotices(['rn_9'], [R1], [], false)).toEqual(['runner rn_9 unreachable — its items aren’t shown']);
+  });
+
+  it('says no runner’s items are shown once every read failed, naming each source — never "may be stale"', () => {
+    expect(unreachableNotices(['rn_1', 'rn_2'], [R1, R2], [{ owner: R1 }, { owner: R2 }], true, 'asks')).toEqual([
+      'runner r1 unreachable — its asks aren’t shown',
+      'runner r2 unreachable — its asks aren’t shown',
+    ]);
   });
 });

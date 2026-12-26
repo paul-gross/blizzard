@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { compactRef, domainStatusTone, harnessName, type LaneStatus, MarkedName, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
-import { KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitButton, KitDotJoin, type KitFact, KitFactList, KitJoinPart, KitRef, KitSectionHead, toneColor } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitButton, KitDotJoin, type KitFact, KitFactList, KitJoinPart, KitRef, KitSectionHead, type Tone } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import { CapabilityBadgeGroup } from './capability-badge-group';
 import { runnerLight, runnerStateBadges } from './connection-status.model';
@@ -24,7 +24,9 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-fleet-runner-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitDividedItem, KitDividedList, KitDividedItem, KitDividedList,
+  imports: [
+    KitDividedItem,
+    KitDividedList,
     CapabilityBadgeGroup,
     GateBadgeGroup,
     KitAsyncState,
@@ -125,8 +127,8 @@ export class FleetRunnerRow {
   ]);
 
   /** A held chunk's status in its board lane's color — the tone the lane icon reads in. */
-  protected statusColor(status: LaneStatus): string {
-    return toneColor(domainStatusTone(openWord(status)));
+  protected statusTone(status: LaneStatus): Tone {
+    return domainStatusTone(openWord(status));
   }
 
   /** A held chunk's status as words: `waiting_on_human` reads "waiting on human". */

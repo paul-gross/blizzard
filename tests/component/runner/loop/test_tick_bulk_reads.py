@@ -150,12 +150,12 @@ def test_legacy_cleanup_batches_candidate_closures(tmp_path: Path, monkeypatch: 
             (legacy / name).mkdir(parents=True, exist_ok=True)
         return support.count_queries(engine, lambda: sweep_closed_legacy(scratch, store, strict=True))
 
-    assert run(ids[:1]) == run([*ids, "unknown"]) == 1
+    assert run(ids[:1]) == run([*ids, "unknown"]) == 2  # SQLite BEGIN plus one SELECT.
     assert (legacy / ids[-1]).is_dir()
     assert (legacy / "unknown").is_dir()
     assert all(not (legacy / name).exists() for name in ids[:-1])
     monkeypatch.setattr(batching_module, "BATCH_SIZE", 3)
-    assert run(ids) == 3
+    assert run(ids) == 4  # SQLite BEGIN plus three batched SELECTs.
 
 
 def test_lease_generations_matches_the_singular_and_drops_an_unknown_id(tmp_path: Path) -> None:

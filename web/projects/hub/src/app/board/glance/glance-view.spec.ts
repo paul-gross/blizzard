@@ -256,11 +256,14 @@ describe('GlanceView', () => {
   });
 
   it('links each card to its chunk\'s detail page', async () => {
-    const [card] = await cards({ live: [row({ chunkId: 'ch_01link', shortId: 'C-LINK' })] });
+    const [card] = await cards({ live: [row({ chunkId: 'ch_01link', shortId: 'C-LINK', ask: 'Choose a direction' })] });
 
     const hit = card.querySelector('a.hit');
     expect(hit?.getAttribute('href')).toContain('/board/chunk/ch_01link');
     expect(hit?.getAttribute('aria-label')).toBe('Open chunk C-LINK');
+    const ask = card.querySelector('[data-testid="glance-ask"]');
+    expect(ask?.textContent).toContain('Choose a direction');
+    expect(ask?.closest('a')).toBeNull();
   });
 
   it("renders a card's and the spend panel's own entirely-estimated figure as the estimate alone, marked ~", async () => {
@@ -475,6 +478,19 @@ describe('GlanceView', () => {
     expect(text(title)).toBe('Failed to reach the forge');
     expect(title?.getAttribute('title')).toBe('rate limited');
     expect(el.querySelector('.hit')?.getAttribute('title')).toBe('rate limited');
+  });
+
+  it('keeps the last node mark after manual completion on a graph without a done mark', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['nd_1', { emoji: '🔨', iconUrl: null }]]) }) });
+    const [card] = await cards({ done: [row({ lane: 'done', status: 'done', laneStatus: 'done', terminal: true, nodeId: 'nd_1', graphName: 'release' })] });
+    expect(card.querySelector('.step')?.textContent).toBe('release/🔨');
+  });
+
+  it('shows the graph’s stopped mark alongside the stopped lane glyph', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, stopped: new Map([['gr_1', { emoji: '🚧', iconUrl: null }]]) }) });
+    const [card] = await cards({ done: [row({ lane: 'done', status: 'stopped', laneStatus: 'stopped', statusWord: 'stopped', terminal: true })] });
+    expect(text(card.querySelector('[data-testid="glance-row-status"]'))).toContain('🚧');
+    expect(card.querySelector('fleet-lane-icon')?.getAttribute('data-glyph')).toBe('stopped');
   });
 
   it("draws a card's step and runner by their marks, the step's hover text in words", async () => {

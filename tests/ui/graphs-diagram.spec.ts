@@ -14,6 +14,9 @@ test.use({ isolation: 'fresh-tenant' });
  */
 const DELIVERY_YAML = `name: default
 entry: build
+ends:
+  done: {emoji: "🏁"}
+  stopped: {emoji: "🛑"}
 nodes:
   build:
     executor: runner
@@ -122,6 +125,8 @@ test('test_graphs_diagram_renders_in_the_browser', async ({ api, page, wideViewp
   await expect(diagram.getByTestId('graph-diagram-fallback')).toHaveCount(0);
 
   await expect(svg.getByTestId('graph-diagram-node')).toHaveCount(3);
+  await expect(svg).toContainText('🏁');
+  await expect(svg).not.toContainText('🛑');
   await expect(svg.getByTestId('graph-diagram-start')).toHaveCount(1);
   expect(await svg.evaluate(startLanding)).toBe(entryNodeId);
   await expect(svg.locator('[data-testid="graph-diagram-edge"][data-edge-kind="advance"]').first()).toBeVisible();

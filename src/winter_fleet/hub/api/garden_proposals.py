@@ -14,16 +14,37 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_admin, problems_garden
+from winter_fleet.hub.api.access import (
+    Access,
+    Located,
+    RequestAccess,
+    anywhere,
+    each_of,
+    gate,
+    project_path,
+    the_calls_project,
+)
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
+from winter_fleet.hub.api.locators import (
+    finding_located,
+    in_projects,
+    listed_projects,
+    of_finding,
+    of_proposal,
+    proposal_located,
+    store_project,
+)
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import PathProject, QueryProject, project_of_call
 from winter_fleet.hub.api.urgencies import resolved_urgency, urgency_refusal
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.chunk.ingest import IngestConflict
 from winter_fleet.hub.domain.garden.findings.model import Finding, IReadFindingRepository
 from winter_fleet.hub.domain.garden.proposals.closure import (
@@ -55,7 +76,7 @@ from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired
 from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from winter_fleet.hub.domain.kernel.unset import UNSET
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
 from winter_fleet.hub.domain.urgency.model import UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.domain.work_items.model import WorkItemFieldBlank
@@ -87,6 +108,9 @@ Sources = FromDishka[IWorkSourceRegistry]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
 Urgencies = FromDishka[UrgencyReading]
+_VIEW_ONE = Depends(gate(Permission.FLEET_VIEW, at=of_proposal))
+_TRIAGE_ONE = Depends(gate(Permission.GARDEN_TRIAGE, at=of_proposal))
+_TRIAGE_FINDINGS = Depends(gate(Permission.GARDEN_TRIAGE, at=each_of(of_finding)))
 
 
 def closure_view(closure: GardenProposalClosure) -> GardenProposalClosureView:
@@ -164,35 +188,56 @@ def _resolve_findings_or_422(finding_ids: list[str], findings: IReadFindingRepos
     return [found[fid] for fid in finding_ids]
 
 
+def _require_linkable(access: Access, findings: IReadFindingRepository, finding_ids: list[str]) -> None:
+    """``garden:triage`` where every finding a body names lives, before anything changes; one the caller cannot see
+    is refused as an unknown finding id."""
+    located = finding_located(findings, finding_ids)
+    access.require_each(
+        Permission.GARDEN_TRIAGE,
+        [
+            None
+            if one is None
+            else Located(
+                one.project_id,
+                partial(problems_garden.garden_proposal_invalid_problem, f"unknown finding id(s): {finding_id}"),
+            )
+            for finding_id, one in zip(finding_ids, located, strict=True)
+        ],
+    )
+
+
 def _page(
     proposals: IReadGardenProposalRepository,
     closures: IReadGardenProposalClosureRepository,
     projects: IReadProjectRepository,
-    project_id: str | None,
+    within: AllProjects | frozenset[ProjectId],
     *,
     cursor: str | None,
     limit: int,
     origin: GardenProposalOrigin | None,
 ) -> GardenProposalsPageView:
     try:
-        page = proposals.list_page(cursor=cursor, limit=limit, origin=origin, project_id=project_id)
+        page = proposals.list_page(cursor=cursor, limit=limit, origin=origin, project_id=store_project(within))
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
-    held = closures.get_many([p.proposal_id for p in page.proposals])
-    labels = ProjectLabels.read(projects, (p.project_id for p in page.proposals))
+    # Several projects have no store filter: the page is narrowed after the read, so it may come back short.
+    shown = [p for p in page.proposals if in_projects(within, p.project_id)]
+    held = closures.get_many([p.proposal_id for p in shown])
+    labels = ProjectLabels.read(projects, (p.project_id for p in shown))
     return GardenProposalsPageView(
-        proposals=[
-            garden_proposal_view(p, held.get(p.proposal_id), labels.fields(p.project_id)) for p in page.proposals
-        ],
+        proposals=[garden_proposal_view(p, held.get(p.proposal_id), labels.fields(p.project_id)) for p in shown],
         next_cursor=page.next_cursor,
     )
 
 
 @router.get(
-    "/garden-proposals", response_model=GardenProposalsPageView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/garden-proposals",
+    response_model=GardenProposalsPageView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 @inject_sync
 def list_garden_proposals(
+    access: RequestAccess,
     proposals: Proposals,
     closures: Closures,
     projects: ProjectReads,
@@ -202,12 +247,15 @@ def list_garden_proposals(
     origin: Annotated[GardenProposalOrigin | None, Query()] = None,
 ) -> GardenProposalsPageView:
     """Every garden proposal, newest first, bounded and keyset-paginated — of the project `?project=` names, else
-    of every project. `origin` narrows to `routine-run` or `operator` proposals."""
-    return _page(proposals, closures, projects, project, cursor=cursor, limit=limit, origin=origin)
+    of every project the caller views. `origin` narrows to `routine-run` or `operator` proposals."""
+    within = listed_projects(access, Permission.FLEET_VIEW, project)
+    return _page(proposals, closures, projects, within, cursor=cursor, limit=limit, origin=origin)
 
 
 @project_router.get(
-    "/garden-proposals", response_model=GardenProposalsPageView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/garden-proposals",
+    response_model=GardenProposalsPageView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
 @inject_sync
 def list_project_garden_proposals(
@@ -221,13 +269,15 @@ def list_project_garden_proposals(
 ) -> GardenProposalsPageView:
     """The project's garden proposals, newest first, bounded and keyset-paginated; `origin` narrows to one
     origin. 404 on an unknown project."""
-    return _page(proposals, closures, projects, project.project_id, cursor=cursor, limit=limit, origin=origin)
+    return _page(
+        proposals, closures, projects, frozenset({project.project_id}), cursor=cursor, limit=limit, origin=origin
+    )
 
 
 @router.get(
     "/garden-proposals/{proposal_id}",
     response_model=GardenProposalView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[_VIEW_ONE],
 )
 @inject_sync
 def get_garden_proposal(
@@ -247,7 +297,7 @@ def pass_garden_proposal(
     closing: Closing,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    identity: Annotated[ResolvedIdentity, _TRIAGE_ONE],
 ) -> GardenProposalView:
     """Pass the proposal at `{proposal_id}`, recording the given reason. Passing is not a
     dismissal — it is the note that stops a later run raising the same response as
@@ -280,7 +330,7 @@ def accept_garden_proposal(
     events: Events,
     projects: ProjectReads,
     urgencies: Urgencies,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    identity: Annotated[ResolvedIdentity, _TRIAGE_ONE],
 ) -> object:
     """Accept the proposal. `mint_work_item` mints a linked hub item from `body` (or the proposal's own), wrapped in
     the "Related findings" template when it names findings; false records the decline. Promotes nothing; a blank
@@ -329,10 +379,11 @@ def _create(
     routines: IReadRoutineRepository,
     findings: IReadFindingRepository,
     authoring: GardenProposalAuthoring,
-    identity: ResolvedIdentity,
+    access: Access,
     project: Project,
     events: EventBroker,
 ) -> GardenProposalView:
+    identity = access.identity
     routine = None
     if request.routine is not None:
         routine = routines.get_by_slug(project.project_id, request.routine)
@@ -340,6 +391,7 @@ def _create(
             raise ProblemHTTPException(
                 partial(problems_garden.routine_not_found_problem, f"unknown routine {request.routine!r}", 422)
             )
+    _require_linkable(access, findings, request.findings)
     linked = _resolve_findings_or_422(request.findings, findings)
     try:
         proposal = authoring.create_operator(
@@ -370,6 +422,7 @@ def _create(
     response_model=GardenProposalView,
     status_code=status.HTTP_201_CREATED,
     deprecated=True,
+    dependencies=[Depends(gate(Permission.GARDEN_TRIAGE, at=the_calls_project))],
 )
 @inject_sync
 def create_garden_proposal(
@@ -379,19 +432,22 @@ def create_garden_proposal(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    access: RequestAccess,
 ) -> GardenProposalView:
     """Mint an operator-authored proposal in the call's project (the tenant's only one, else `422
     project_required`), naming `routine` when the caller names one, else none. 422 for a blank title/class/body,
     an unknown routine, or an unknown, exited, or duplicate finding id, or one of another project — the whole
     call is refused, nothing is linked. Deprecated: `POST /api/projects/{project}/garden-proposals`."""
-    return _create(request, routines, findings, authoring, identity, project_of_call(projects), events)
+    project = project_of_call(projects, access)
+    access.require(Permission.GARDEN_TRIAGE, ProjectArea(project.project_id))
+    return _create(request, routines, findings, authoring, access, project, events)
 
 
 @project_router.post(
     "/garden-proposals",
     response_model=GardenProposalView,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(gate(Permission.GARDEN_TRIAGE, at=project_path))],
 )
 @inject_sync
 def create_project_garden_proposal(
@@ -399,7 +455,7 @@ def create_project_garden_proposal(
     routines: Routines,
     findings: Findings,
     authoring: Authoring,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    access: RequestAccess,
     project: PathProject,
     events: Events,
 ) -> GardenProposalView:
@@ -407,7 +463,7 @@ def create_project_garden_proposal(
     caller names one, else none. 422 for a blank title/class/body, an unknown routine, or an unknown, exited, or
     duplicate finding id, or one of another project — the whole call is refused, nothing is linked. 404 on an
     unknown project."""
-    return _create(request, routines, findings, authoring, identity, project, events)
+    return _create(request, routines, findings, authoring, access, project, events)
 
 
 @router.patch(
@@ -423,7 +479,7 @@ def edit_garden_proposal(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    identity: Annotated[ResolvedIdentity, _TRIAGE_ONE],
 ) -> GardenProposalView:
     """Replace the given fields of `{proposal_id}` in place, all-or-nothing
     — works on either origin while open. 404 unknown proposal, 409 already closed,
@@ -460,14 +516,17 @@ def attach_garden_proposal_findings(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    identity: Annotated[ResolvedIdentity, _TRIAGE_FINDINGS],
+    access: RequestAccess,
 ) -> GardenProposalView:
     """Link the given finding ids to `{proposal_id}` — works on either origin
     while open. 404 unknown proposal, 409 already closed, 422 no finding id, an unknown,
     exited, or duplicate finding id, one of another project than the proposal's, or one
     already linked to this proposal — the whole call is refused, nothing is linked."""
+    access.require_located(Permission.GARDEN_TRIAGE, proposal_located(proposals, proposal_id))
     proposal = _get_or_404(proposal_id, proposals)
     _require_open_for(GardenProposalVerb.ATTACH, proposal, closures)
+    _require_linkable(access, findings, request.findings)
     linked = _resolve_findings_or_422(request.findings, findings)
     try:
         updated = authoring.attach(proposal, linked)
@@ -501,13 +560,16 @@ def detach_garden_proposal_findings(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
+    identity: Annotated[ResolvedIdentity, _TRIAGE_FINDINGS],
+    access: RequestAccess,
 ) -> GardenProposalView:
     """Unlink the given finding ids from `{proposal_id}` — works on either
     origin while open. 404 unknown proposal, 409 already closed, 422 no finding id, an
     unknown or duplicate id, or one not linked to this proposal."""
+    access.require_located(Permission.GARDEN_TRIAGE, proposal_located(proposals, proposal_id))
     proposal = _get_or_404(proposal_id, proposals)
     _require_open_for(GardenProposalVerb.DETACH, proposal, closures)
+    _require_linkable(access, findings, request.findings)
     linked = _resolve_findings_or_422(request.findings, findings)
     try:
         updated = authoring.detach(proposal, linked)

@@ -141,6 +141,9 @@ class Validator:
             self.errors.append(f"node `{RESERVED_ESCALATE}`: the name is reserved for the escalation target")
 
     def _check_marks(self) -> None:
+        self.errors.extend(
+            f"end `{name}`: {mark.refusal}" for name, mark in self.doc.ends.items() if mark.refusal is not None
+        )
         if self.doc.mark.refusal is not None:
             self.errors.append(f"graph: {self.doc.mark.refusal}")
         self.errors.extend(

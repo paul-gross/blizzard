@@ -15,8 +15,9 @@ from fastapi import APIRouter, Depends, Header, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.credential_choice import credential_choice
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_choice import forge_choice
@@ -123,9 +124,7 @@ def _conflict(exc: Exception) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-@router.get(
-    "/repositories", response_model=RepositoriesListView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
-)
+@router.get("/repositories", response_model=RepositoriesListView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_repositories(
     repositories: FromDishka[IReadRepositoryRecordRepository], reads: Reads, include_retired: bool = False
@@ -144,7 +143,7 @@ def list_repositories(
 @inject_sync
 def create_repository(
     request: RepositoryCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     authoring: Authoring,
     reads: Reads,
@@ -189,7 +188,7 @@ def create_repository(
 @router.get(
     "/repositories/{repository}",
     response_model=RepositorySummary,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW))],
 )
 def get_repository(repository: PathRepository, reads: Reads) -> RepositorySummary:
     """One repository by id or slug — a slug it left included — retired or not. 404 on an unknown repository."""
@@ -199,7 +198,7 @@ def get_repository(repository: PathRepository, reads: Reads) -> RepositorySummar
 @router.patch("/repositories/{repository}", response_model=RepositorySummary)
 @inject_sync
 def patch_repository(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     record: PathRepository,
     request: RepositoryPatchRequest,
     door: RequestDoor,
@@ -233,7 +232,7 @@ def patch_repository(
 @router.post("/repositories/{repository}/retire", response_model=RepositorySummary)
 @inject_sync
 def retire_repository(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     record: PathRepository,
     door: RequestDoor,
     authoring: Authoring,
@@ -252,7 +251,7 @@ def retire_repository(
 @router.post("/repositories/{repository}/enable", response_model=RepositorySummary)
 @inject_sync
 def enable_repository(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     record: PathRepository,
     door: RequestDoor,
     authoring: Authoring,

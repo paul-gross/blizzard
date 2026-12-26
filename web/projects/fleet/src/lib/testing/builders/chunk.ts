@@ -95,6 +95,7 @@ export function domainChunkDetail(overrides: Partial<Omit<ChunkDetail, 'status'>
   const base: ChunkDetail = {
     chunk_id: 'ch_fixture', graph_id: 'gr_build', graph_name: 'build', graph_created_at: null, graph_editable: false,
     status: 'running', status_if_paused: null, terminal: false, current_node_id: 'nd_build', current_node_name: 'build',
+    stopped_at: null, operator_completed_at: null,
     current_node_terminal: false, latest_epoch: 1, artifacts: [], awaiting_external_merge: false, blocked: null, bounces: [],
     closed_prs: [], completable: false, cost: domainUsageTotal(), default_effort: null,
     default_harnesses: [], default_model: [], deletable: false, delete_refusal: null, escalation: null, flow_places: [],

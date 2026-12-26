@@ -3,8 +3,7 @@
 An operator or board operation is one under ``/api`` in the OpenAPI document, outside the fleet and the
 ``/api/auth`` login surface. Each shared dependency is found among a route's effective dependencies, except
 the project requirement, which an endpoint may reach from its body and is found by transitive dispatch to
-its handler. A permission counts only when a membership role can lack it — every member holds the floor
-every role bundle shares, so a gate demanding only that never refuses one.
+its handler. Every gate counts: a member holding its verb in no area draws its refusal.
 """
 
 import inspect
@@ -16,17 +15,12 @@ from tests.support.handler_applicability import transitive_dispatch
 from tests.support.runner_refusal_discovery import route_inventory
 from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api import auth_session, flag_guard
-from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
-from winter_fleet.hub.auth.permissions import expand
+from winter_fleet.hub.api.access import gate_of
 
 Operation = tuple[str, str]
 
 _PROJECT_REQUIRED_HANDLER = "winter_fleet.hub.api.project_params.refuse_project_required"
-_PERMISSION_GATES: tuple[tuple[Any, tuple[str, ...]], ...] = (
-    (auth_session.require, ("permission",)),
-    (auth_session.require_either, ("permission", "alternative")),
-    (auth_session.require_hub, ("permission",)),
-)
+_PERMISSION_GATES: tuple[tuple[Any, tuple[str, ...]], ...] = ((auth_session.require_hub, ("permission",)),)
 
 
 @dataclass(frozen=True)
@@ -54,6 +48,10 @@ def made_by(call: Any, factory: Any) -> bool:
 
 
 def gate_permissions(call: Any) -> set[Permission] | None:
+    """The permissions a tenant route's gate, or a hub-level gate, admits by — ``None`` when ``call`` is neither."""
+    spec = gate_of(call)
+    if spec is not None:
+        return {p for p in (spec.verb, spec.or_hub) if p is not None}
     call = getattr(call, "__dishka_orig_func__", call)
     outer = next((names for factory, names in _PERMISSION_GATES if made_by(call, factory)), None)
     if outer is None:
@@ -77,7 +75,6 @@ def operator_operations(app: Any) -> dict[Operation, Any]:
 
 def operator_dependencies(app: Any) -> OperatorDependencies:
     """Read each shared dependency's operator operations off ``app``'s routes."""
-    floor = frozenset[Permission].intersection(*(expand(role) for role in MEMBERSHIP_ROLES))
     store: set[Operation] = set()
     authentication: set[Operation] = set()
     permission: set[Operation] = set()
@@ -94,7 +91,7 @@ def operator_dependencies(app: Any) -> OperatorDependencies:
         if any(made_by(call, auth_session.require_hub) for call in calls):
             authentication.add(operation)
             store.add(operation)  # it resolves the session reader, which a store-free hub declares absent
-        if any(not permissions <= floor for permissions in gates):
+        if gates:
             permission.add(operation)
         if any(made_by(call, flag_guard.flag_guard) for call in calls):
             flag.add(operation)

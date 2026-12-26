@@ -201,7 +201,7 @@ class IReadAskRepository(Protocol):
         no open park is absent (`bzh:bulk-reconstitution`)."""
         ...
 
-    def open_asks(self) -> list[OpenAsk]:
+    def open_asks(self, *, transaction: RunnerReadTransaction | None = None) -> list[OpenAsk]:
         """Every open ask (:func:`open_asks_of`), newest first."""
         ...
 

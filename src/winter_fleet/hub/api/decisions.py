@@ -16,9 +16,11 @@ from fastapi import APIRouter, Depends, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_chunks
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.locators import in_projects, listed_projects, of_decision, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
@@ -82,7 +84,11 @@ def to_decision_view(
     )
 
 
-@router.get("/decisions", response_model=OpenDecisionsResponse, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/decisions",
+    response_model=OpenDecisionsResponse,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
 @inject_sync
 def list_decisions(
     project: QueryProject,
@@ -90,10 +96,17 @@ def list_decisions(
     runners: FromDishka[IReadRunnerRegistry],
     projects: FromDishka[IReadProjectRepository],
     users: FromDishka[IReadUserRepository],
+    access: RequestAccess,
 ) -> OpenDecisionsResponse:
     """The fleet's open decisions, or only ``?project=``'s. Return the whole pending
-    attention set: operators need every gate awaiting a choice, not a page of them."""
-    rows = decision_reads.list_open_decisions(project=project)
+    attention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``
+    counts in are listed."""
+    listed = listed_projects(access, Permission.FLEET_VIEW, project)
+    rows = [
+        d
+        for d in decision_reads.list_open_decisions(project=store_project(listed))
+        if in_projects(listed, d.project_id)
+    ]
     runner_names = runners.names_for(d.imposed_by_runner_id for d in rows if d.imposed_by_runner_id is not None)
     labels = ProjectLabels.read(projects, (d.project_id for d in rows))
     names = usernames(users, (d.resolved_by for d in rows))
@@ -121,7 +134,7 @@ def resolve_decision(
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
     users: FromDishka[IReadUserRepository],
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GATE_RESOLVE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.GATE_RESOLVE, at=of_decision))],
 ) -> object:
     """Resolve an open decision, first-write-wins CAS.
 

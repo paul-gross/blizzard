@@ -10,7 +10,6 @@
     [class.tinted]="projectTint(row.projectColor) !== null"
     [style.--project-tint]="projectTint(row.projectColor)"
   >
-    <a class="hit" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)"></a>
     @if (urgencyPill({ urgency: row.urgency ?? null, terminal: row.terminal }, urgencies()); as urgency) {
       <fleet-chunk-urgency class="urgency-banner" [urgency]="row.urgency ?? null" [resolvedUrgency]="urgency" [iconUrl]="urgencyIconUrls()[urgency.id] ?? null" [banner]="true" bannerLayout="mobile" />
     }
@@ -37,9 +36,11 @@
       @if (row.ask; as ask) {
         <span class="ask" data-testid="glance-ask">{{ ask }}</span>
       }
-      @if (showsNodeStrip(row)) {
-        <app-node-strip class="node-strip" [progress]="row.graphProgress" />
-      }
+      <a class="hit" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)">
+        @if (showsNodeStrip(row)) {
+          <app-node-strip class="node-strip" [progress]="row.graphProgress" />
+        }
+      </a>
       @if (row.completedAt; as completedAt) {
         <span class="done-line">
           <fleet-when class="done-at" data-testid="glance-done-at" [iso]="completedAt" />
@@ -65,7 +66,11 @@
             <fleet-chunk-blocked [blocked]="blocked" />
           }
           @if (row.statusWord; as word) {
-            <span class="st" data-testid="glance-row-status">{{ word }}</span>
+            <span class="st" data-testid="glance-row-status">
+              @if (word === 'stopped') {
+                <fleet-marked-name owner="stopped" [ownerId]="row.graphId" [name]="word" />
+              } @else { {{ word }} }
+            </span>
           }
         </span>
         @if (hasCostFigure(row.costUsd, row.estimatedCostUsd, row.costPartial)) {

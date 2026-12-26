@@ -5,6 +5,8 @@ export interface NamePart {
   readonly text: string;
   /** Whose name this is, by kind and id; absent for a separator, a status word, or a name with no owner to look up. */
   readonly of?: { readonly owner: MarkOwner; readonly id: string };
+  /** The original name's owner when an overriding mark is absent. */
+  readonly fallback?: NamePart['of'];
 }
 
 /** The part naming `id` as `text`; plain text where the id is not known. */

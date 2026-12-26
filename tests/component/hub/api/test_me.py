@@ -253,8 +253,8 @@ def test_a_member_with_no_tenant_wide_grant_resolves_to_their_projects_alone(tmp
     assert [(g["area"], g["role"]["name"]) for g in body["grants"]] == [
         ({"kind": "project", "project_id": project}, "contributor")
     ]
-    # Today's gates compare the tenant-wide part of the reach: nothing is held across the tenant.
-    assert hub.client.get("/api/chunks", headers=cookie).status_code == 403
+    # The gates compare the whole reach: a verb held in the project counts there.
+    assert hub.client.get("/api/chunks", headers=cookie).status_code == 200
 
 
 def test_a_grant_whose_person_holds_no_membership_counts_for_nothing(tmp_path: Path) -> None:

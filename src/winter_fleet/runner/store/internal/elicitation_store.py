@@ -15,8 +15,10 @@ from winter_fleet.runner.leases.elicitation import (
     IWriteElicitationRepository,
     PendingElicitation,
 )
+from winter_fleet.runner.store.internal.transactions import read_in
 from winter_fleet.runner.store.schema import in_flight_elicitations
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 #: The area whose tables this module writes, matched against each table's ``info["owner"]``.
 AREA = "elicitations"
@@ -51,31 +53,37 @@ class ElicitationStore:
             relaunch_count=int(r.relaunch_count),
         )
 
-    def in_flight_elicitations(self, pairs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], PendingElicitation]:
+    def in_flight_elicitations(
+        self, pairs: Sequence[tuple[str, int]], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[tuple[str, int], PendingElicitation]:
         if not pairs:
             return {}
         wanted = set(pairs)
         lease_ids = sorted({lease_id for lease_id, _ in pairs})
         result: dict[tuple[str, int], PendingElicitation] = {}
-        for batch in id_batches(lease_ids):
-            rows = self._store.all(
-                self._store.select(in_flight_elicitations).where(in_flight_elicitations.c.lease_id.in_(batch))
-            )
-            for r in rows:
-                key = (str(r.lease_id), int(r.epoch))
-                if key not in wanted:
-                    continue
-                result[key] = PendingElicitation(
-                    id=int(r.id),
-                    lease_id=key[0],
-                    epoch=key[1],
-                    pid=int(r.pid) if r.pid is not None else None,
-                    process_start_time=str(r.process_start_time) if r.process_start_time is not None else None,
-                    pgid=int(r.pgid) if r.pgid is not None else None,
-                    output_path=str(r.output_path),
-                    first_launched_at=r.first_launched_at,
-                    relaunch_count=int(r.relaunch_count),
+        with read_in(self._store, transaction, "in_flight_elicitations") as conn:
+            rows = [
+                row
+                for batch in id_batches(lease_ids)
+                for row in conn.execute(
+                    self._store.select(in_flight_elicitations).where(in_flight_elicitations.c.lease_id.in_(batch))
                 )
+            ]
+        for r in rows:
+            key = (str(r.lease_id), int(r.epoch))
+            if key not in wanted:
+                continue
+            result[key] = PendingElicitation(
+                id=int(r.id),
+                lease_id=key[0],
+                epoch=key[1],
+                pid=int(r.pid) if r.pid is not None else None,
+                process_start_time=str(r.process_start_time) if r.process_start_time is not None else None,
+                pgid=int(r.pgid) if r.pgid is not None else None,
+                output_path=str(r.output_path),
+                first_launched_at=r.first_launched_at,
+                relaunch_count=int(r.relaunch_count),
+            )
         return result
 
     def in_flight_elicitation_lease_ids(self) -> set[str]:

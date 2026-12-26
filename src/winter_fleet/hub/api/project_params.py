@@ -12,6 +12,7 @@ An unresolved project answers ``404`` on a path and ``422`` in a query or a body
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
 from typing import Annotated
 
@@ -20,6 +21,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
@@ -37,16 +39,17 @@ PROJECT_REQUIRED = "project_required"
 UNKNOWN_PROJECT = "unknown_project"
 
 
-def project_of_call(projects: IReadProjectRepository) -> Project:
-    """The project a call naming none acts in — the tenant's only one; :class:`ProjectRequired` otherwise. For an
-    edge that needs a project only for part of what it was sent."""
-    return sole_project(projects.list_all())
+def project_of_call(projects: IReadProjectRepository, access: Access) -> Project:
+    """The project a call naming none acts in — the only one its caller sees; :class:`ProjectRequired`, listing those
+    they see, otherwise, so a project hidden from them changes neither answer. For an edge that needs a project only
+    for part of what it was sent."""
+    return sole_project([project for project in projects.list_all() if access.sees(project.project_id)])
 
 
 @inject_sync
-def call_project(_tenant: RequestTenant, projects: FromDishka[IReadProjectRepository]) -> Project:
+def call_project(access: RequestAccess, projects: FromDishka[IReadProjectRepository]) -> Project:
     """The project of a call that needs one (:func:`project_of_call`), as a dependency."""
-    return project_of_call(projects)
+    return project_of_call(projects, access)
 
 
 CallProject = Annotated[Project, Depends(call_project)]
@@ -74,28 +77,47 @@ def path_project(project: str, _tenant: RequestTenant, projects: FromDishka[IRea
 PathProject = Annotated[Project, Depends(path_project)]
 
 
-@inject_sync
-def query_project(
-    _tenant: RequestTenant, projects: FromDishka[IReadProjectRepository], project: str | None = None
+def _query_project(
+    projects: IReadProjectRepository, project: str | None, seen: Callable[[ProjectId], bool]
 ) -> ProjectId | None:
-    """The project ``?project=`` narrows a read to — ``None`` when the query names none, so the read takes the whole
-    tenant; ``422`` when it names a project the tenant does not hold."""
     if project is None:
         return None
     found = projects.resolve(project)
-    if found is None:
+    if found is None or not seen(found.project_id):
         raise _unprocessable("query", "project", project)
     return found.project_id
 
 
+@inject_sync
+def query_project(
+    access: RequestAccess, projects: FromDishka[IReadProjectRepository], project: str | None = None
+) -> ProjectId | None:
+    """The project ``?project=`` narrows a person's read to — ``None`` when the query names none, so the read takes
+    every project the caller reads; ``422`` when it names a project the tenant does not hold, or one the caller does
+    not see, so the two answer alike."""
+    return _query_project(projects, project, access.sees)
+
+
+@inject_sync
+def tenant_query_project(
+    _tenant: RequestTenant, projects: FromDishka[IReadProjectRepository], project: str | None = None
+) -> ProjectId | None:
+    """The project ``?project=`` narrows a machine credential's read to, among every project of its tenant."""
+    return _query_project(projects, project, lambda _project: True)
+
+
+#: ``?project=`` on a runner route, which every project of the runner's tenant answers.
+TenantQueryProject = Annotated[ProjectId | None, Depends(tenant_query_project)]
 QueryProject = Annotated[ProjectId | None, Depends(query_project)]
 
 
-def body_project(value: str, projects: IReadProjectRepository, *, field: str = "project") -> Project:
+def body_project(
+    value: str, projects: IReadProjectRepository, *, field: str = "project", access: Access | None = None
+) -> Project:
     """The project a body's ``field`` names, by id, slug or former slug; ``422`` naming the field when it names
-    none."""
+    none, or, given the caller's ``access``, one they do not see."""
     found = projects.resolve(value)
-    if found is None:
+    if found is None or (access is not None and not access.sees(found.project_id)):
         raise _unprocessable("body", field, value)
     return found
 

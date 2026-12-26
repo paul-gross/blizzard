@@ -100,6 +100,12 @@ const binding = (agentsInUse: number, project = 'Blizzard') => ({
   unreported: false,
 });
 
+function createView() {
+  const fixture = TestBed.createComponent(RunnerPanelView);
+  fixture.componentRef.setInput('now', Date.parse(NOW));
+  return fixture;
+}
+
 describe('RunnerPanelView', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -109,7 +115,7 @@ describe('RunnerPanelView', () => {
   });
 
   async function render(rows: readonly RunnerRow[], cards: readonly HostCard[] = []): Promise<HTMLElement> {
-    const fixture = TestBed.createComponent(RunnerPanelView);
+    const fixture = createView();
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('rows', rows);
     fixture.componentRef.setInput('cards', cards);
@@ -275,7 +281,7 @@ describe('RunnerPanelView', () => {
   });
 
   it('on the phone, links each host heading to its host and each runner card to the runner itself', async () => {
-    const fixture = TestBed.createComponent(RunnerPanelView);
+    const fixture = createView();
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('mobileOverview', true);
     fixture.componentRef.setInput('rows', [row('rn_hosted', { host_id: 'h1' }), row('rn_solo')]);
@@ -341,7 +347,7 @@ describe('RunnerPanelView', () => {
       missReason: null,
     };
     const other: HostCard = { ...CARD, hostId: 'h2', hostName: 'xps', subscriptionPaces: [pace] };
-    const fixture = TestBed.createComponent(RunnerPanelView);
+    const fixture = createView();
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('rows', [row('rn_a', { host_id: 'h1' }), row('rn_b', { host_id: 'h2' })]);
     fixture.componentRef.setInput('cards', [{ ...CARD, subscriptionPaces: [pace] }, other]);
@@ -367,7 +373,7 @@ describe('RunnerPanelView', () => {
   });
 
   it('shows the empty state for no rows once loaded', async () => {
-    const fixture = TestBed.createComponent(RunnerPanelView);
+    const fixture = createView();
     fixture.componentRef.setInput('state', 'empty');
     fixture.componentRef.setInput('rows', []);
     await fixture.whenStable();
@@ -378,14 +384,14 @@ describe('RunnerPanelView', () => {
   });
 
   it('withholds the empty copy while the registry read is pending, and shows an error when it fails', async () => {
-    const pending = TestBed.createComponent(RunnerPanelView);
+    const pending = createView();
     pending.componentRef.setInput('state', 'loading');
     pending.componentRef.setInput('rows', []);
     await pending.whenStable();
     expect((pending.nativeElement as HTMLElement).querySelector('[data-testid="runners-empty"]')).toBeNull();
     expect((pending.nativeElement as HTMLElement).querySelector('[data-testid="runners-loading"]')).not.toBeNull();
 
-    const failed = TestBed.createComponent(RunnerPanelView);
+    const failed = createView();
     failed.componentRef.setInput('state', 'error');
     failed.componentRef.setInput('rows', []);
     await failed.whenStable();
@@ -418,7 +424,7 @@ describe('RunnerPanelView', () => {
    */
   describe('pause/resume toggle', () => {
     async function renderToggles(over: Partial<Record<'pendingRunnerIds' | 'actionError', unknown>> = {}) {
-      const fixture = TestBed.createComponent(RunnerPanelView);
+      const fixture = createView();
       fixture.componentRef.setInput('state', 'ready');
       fixture.componentRef.setInput('rows', [row('rn_live'), row('rn_held', { hub_paused: true })]);
       fixture.componentRef.setInput('canPause', true);
@@ -470,7 +476,7 @@ describe('RunnerPanelView', () => {
       host: new Map([['h1', { emoji: '🏠', iconUrl: null }]]),
       runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
     }) });
-    const fixture = TestBed.createComponent(RunnerPanelView);
+    const fixture = createView();
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('mobileOverview', mobileOverview);
     fixture.componentRef.setInput('rows', [row('rn_1', { host_id: 'h1' })]);

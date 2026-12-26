@@ -2419,6 +2419,10 @@ export type ChunkDetail = {
      */
     open_prs: Array<PrView>;
     /**
+     * Operator Completed At
+     */
+    operator_completed_at: string | null;
+    /**
      * Pausable
      */
     pausable: boolean;
@@ -2467,6 +2471,10 @@ export type ChunkDetail = {
     runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
+    /**
+     * Stopped At
+     */
+    stopped_at: string | null;
     /**
      * Terminal
      */
@@ -6454,6 +6462,21 @@ export type EgressStatusResponse = {
 };
 
 /**
+ * EndMarkView
+ */
+export type EndMarkView = {
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Graph Id
+     */
+    graph_id: string;
+    mark: MarkView;
+};
+
+/**
  * EnvTimelineBlockView
  *
  * One node step on an environment's track, its chunk, runner and node named by id into the view's tables.
@@ -9897,9 +9920,13 @@ export type GraphMarkView = {
 /**
  * GraphMarksView
  *
- * Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.
+ * Marked graphs, nodes and ends of the tenant, superseded and retired graphs included.
  */
 export type GraphMarksView = {
+    /**
+     * Ends
+     */
+    ends: Array<EndMarkView>;
     /**
      * Graphs
      */
@@ -10086,6 +10113,7 @@ export type GraphPolicyRequest = {
  * One node of a chunk's graph, read against the chunk's visits there.
  */
 export type GraphProgressNodeView = {
+    executor: Executor | null;
     /**
      * Name
      */
@@ -10166,6 +10194,12 @@ export type GraphSummaryView = {
      * Effective
      */
     effective: boolean;
+    /**
+     * Ends
+     */
+    ends: {
+        [key: string]: MarkView;
+    };
     /**
      * Entry Node Id
      */
@@ -10298,6 +10332,12 @@ export type GraphView = {
      * Enabled
      */
     enabled: boolean;
+    /**
+     * Ends
+     */
+    ends: {
+        [key: string]: MarkView;
+    };
     /**
      * Entry Node Id
      */
@@ -13538,9 +13578,16 @@ export type Permission = typeof Permission[keyof typeof Permission];
 /**
  * PermissionRequiredProblem
  *
- * The authenticated caller lacks a required permission.
+ * The authenticated caller lacks a required permission: ``verb``, in ``area``.
+ *
+ * ``area`` is ``tenant``, ``project`` when no project has been located yet, a project's slug, or ``hub`` for a
+ * hub-level permission. ``detail`` reads ``needs <verb> in <area>``.
  */
 export type PermissionRequiredProblem = {
+    /**
+     * Area
+     */
+    area: string;
     /**
      * Detail
      */
@@ -13561,6 +13608,10 @@ export type PermissionRequiredProblem = {
      * Type
      */
     type: 'urn:blizzard:problem:permission-required';
+    /**
+     * Verb
+     */
+    verb: string;
     [key: string]: unknown;
 };
 
@@ -22750,6 +22801,10 @@ export type ListActivityApiActivityGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -25400,6 +25455,10 @@ export type ListCadencesApiCadencesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -25449,6 +25508,10 @@ export type GetCadenceApiCadencesCadenceIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -25642,6 +25705,10 @@ export type ListCadenceErrandsApiCadencesCadenceIdErrandsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | CadenceNotFoundProblem;
     /**
      * Problem
@@ -25768,6 +25835,10 @@ export type ChunkCountsApiChunkCountsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -25827,6 +25898,10 @@ export type ListChunksApiChunksGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -25983,6 +26058,10 @@ export type GetChunkApiChunksChunkIdGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ChunkNotFoundProblem;
     /**
      * Problem
@@ -26105,6 +26184,10 @@ export type CloseDiagnosticApiChunksChunkIdCloseDiagnosticGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -26431,6 +26514,10 @@ export type ListFlowSubmissionsApiChunksChunkIdFlowSubmissionsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -26491,6 +26578,10 @@ export type ListSubmissionTurnsApiChunksChunkIdFlowSubmissionsSubmissionIdTurnsG
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -26607,6 +26698,10 @@ export type LandingFactsApiChunksChunkIdLandingFactsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ChunkNotFoundProblem;
     /**
      * Problem
@@ -26708,6 +26803,10 @@ export type GetPmItemsDeprecatedAliasApiChunksChunkIdPmItemsGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -27153,6 +27252,10 @@ export type GetWorkItemsApiChunksChunkIdWorkItemsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ChunkNotFoundProblem;
     /**
      * Problem
@@ -27277,6 +27380,10 @@ export type ListChangesApiConfigChangesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -27324,6 +27431,10 @@ export type ExportConfigApiConfigExportGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -27377,6 +27488,10 @@ export type ExportConfigCompleteApiConfigExportCompleteGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -27427,6 +27542,10 @@ export type ExportConfigFullApiConfigExportFullGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -27469,6 +27588,10 @@ export type ListLandingPoliciesApiConfigLandingPoliciesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -27525,6 +27648,10 @@ export type GetSchemaApiConfigSchemaKindGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ConfigSchemaNotFoundProblem;
     /**
      * Problem
@@ -27576,6 +27703,10 @@ export type ListCredentialsApiCredentialsGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -27687,6 +27818,10 @@ export type GetCredentialApiCredentialsCredentialGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -28004,6 +28139,10 @@ export type ListDecisionsApiDecisionsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -28239,6 +28378,10 @@ export type EnvTimelineApiEnvTimelineGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -28294,6 +28437,10 @@ export type EnvTimelineStepApiEnvTimelineStepGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -28441,6 +28588,10 @@ export type ListEventsApiEventsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -28527,6 +28678,10 @@ export type ListFindingsApiFindingsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -28582,6 +28737,10 @@ export type ListFindingClassesApiFindingsClassesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -28940,6 +29099,10 @@ export type GetFindingApiFindingsFindingIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -31754,6 +31917,10 @@ export type ListFlowsApiFlowsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -31801,6 +31968,10 @@ export type GetFlowApiFlowsFlowIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -31863,6 +32034,10 @@ export type GetFlowRecordApiFlowsFlowIdRecordGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | FlowNotFoundProblem;
     /**
      * Problem
@@ -31910,6 +32085,10 @@ export type ListForgesApiForgesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -32021,6 +32200,10 @@ export type GetForgeApiForgesForgeGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -32296,6 +32479,10 @@ export type ListGardenProposalsApiGardenProposalsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -32392,6 +32579,10 @@ export type GetGardenProposalApiGardenProposalsProposalIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -32710,6 +32901,10 @@ export type ListGraphsApiGraphsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -32849,6 +33044,10 @@ export type GetGraphApiGraphsGraphIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -33134,6 +33333,10 @@ export type ListHostsApiHostsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -33230,6 +33433,10 @@ export type GetHostApiHostsHostIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -33696,6 +33903,10 @@ export type ListGraphMarksApiMarksGraphsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -33739,6 +33950,10 @@ export type GetMarkIconApiMarksIconsDigestGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -33969,6 +34184,10 @@ export type ListProjectsApiProjectsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -34073,6 +34292,10 @@ export type GetProjectApiProjectsProjectGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -34198,6 +34421,10 @@ export type ListProjectCadencesApiProjectsProjectCadencesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -34628,6 +34855,10 @@ export type ListProjectFindingsApiProjectsProjectFindingsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ProjectNotFoundProblem;
     /**
      * Problem
@@ -34684,6 +34915,10 @@ export type ListProjectFindingClassesApiProjectsProjectFindingsClassesGetErrors 
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -34749,6 +34984,10 @@ export type ListProjectGardenProposalsApiProjectsProjectGardenProposalsGetErrors
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -34985,6 +35224,10 @@ export type ListRepositoryLinksApiProjectsProjectRepositoryLinksGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -35553,6 +35796,10 @@ export type ListProjectRoutinesApiProjectsProjectRoutinesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ProjectNotFoundProblem;
     /**
      * Problem
@@ -35680,6 +35927,10 @@ export type ListProjectRunsApiProjectsProjectRunsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ProjectNotFoundProblem;
     /**
      * Problem
@@ -35736,6 +35987,10 @@ export type ProjectRunDeltaApiProjectsProjectRunsChunkIdGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ProjectNotFoundProblem | RunNotFoundProblem;
     /**
      * Problem
@@ -35783,6 +36038,10 @@ export type ListProjectScopesApiProjectsProjectScopesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -35905,6 +36164,10 @@ export type GetProjectScopeApiProjectsProjectScopesSlugGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -36184,6 +36447,10 @@ export type ListProjectScopeRoutinesApiProjectsProjectScopesSlugRoutinesGetError
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ProjectNotFoundProblem | ScopeNotFoundProblem;
     /**
      * Problem
@@ -36233,6 +36500,10 @@ export type ListSourceLinksApiProjectsProjectSourceLinksGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -36434,6 +36705,10 @@ export type ListOpenQuestionsApiQuestionsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -36598,6 +36873,10 @@ export type GetQueueApiQueueGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -36814,6 +37093,10 @@ export type ListRepositoriesApiRepositoriesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -36922,6 +37205,10 @@ export type GetRepositoryApiRepositoriesRepositoryGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -37461,6 +37748,10 @@ export type ListRoutinesApiRoutinesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -37590,6 +37881,10 @@ export type RoutineProposalCountsApiRoutinesProposalCountsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | RoutineNotFoundProblem;
     /**
      * Problem
@@ -37660,6 +37955,10 @@ export type RoutineTrendApiRoutinesTrendGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | RoutineNotFoundProblem;
     /**
      * Problem
@@ -37707,6 +38006,10 @@ export type GetRoutineApiRoutinesRoutineIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -37827,6 +38130,10 @@ export type RoutineBaselinesApiRoutinesRoutineIdBaselinesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -38076,6 +38383,10 @@ export type ListRoutineScopesApiRoutinesRoutineIdScopesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | RoutineNotFoundProblem;
     /**
      * Problem
@@ -38285,6 +38596,10 @@ export type RoutineSweepsApiRoutinesRoutineIdSweepsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | RoutineNotFoundProblem;
     /**
      * Problem
@@ -38332,6 +38647,10 @@ export type ListRunnersApiRunnersGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -38431,6 +38750,10 @@ export type GetRunnerApiRunnersRunnerIdGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -38535,6 +38858,10 @@ export type GetRunnerNextClaimApiRunnersRunnerIdNextClaimGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -38866,6 +39193,10 @@ export type ListRunsApiRunsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -38918,6 +39249,10 @@ export type RunDeltaApiRunsChunkIdGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | RunNotFoundProblem;
     /**
      * Problem
@@ -38965,6 +39300,10 @@ export type ListScopesApiScopesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -39078,6 +39417,10 @@ export type GetScopeApiScopesSlugGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -39341,6 +39684,10 @@ export type ListScopeRoutinesApiScopesSlugRoutinesGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | ScopeNotFoundProblem;
     /**
      * Problem
@@ -39390,6 +39737,10 @@ export type ListSecretsApiSecretsGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -39503,6 +39854,10 @@ export type GetSecretApiSecretsNameGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -39753,6 +40108,10 @@ export type GetSettingsApiSettingsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -39872,6 +40231,10 @@ export type FleetSpendApiSpendGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -39914,6 +40277,10 @@ export type ListSubscriptionsApiSubscriptionsGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -40092,6 +40459,10 @@ export type ListUrgenciesApiUrgenciesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -40328,6 +40699,10 @@ export type GetUrgencyApiUrgenciesKeyGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | UrgencyNotFoundProblem;
     /**
      * Problem
@@ -40515,6 +40890,10 @@ export type GetUrgencyIconApiUrgenciesKeyIconGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -40735,6 +41114,10 @@ export type VerbsApiVerbsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -40787,6 +41170,10 @@ export type GetBulkWorkItemsApiWorkItemsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem;
     /**
      * Problem
@@ -40834,6 +41221,10 @@ export type ListWorkSourcesApiWorkSourcesGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -40945,6 +41336,10 @@ export type GetWorkSourceApiWorkSourcesSourceGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */
@@ -41143,6 +41538,10 @@ export type ListWorkItemsApiWorkSourcesSourceItemsGetErrors = {
     /**
      * Problem
      */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
     404: TenantNotFoundProblem | WorkSourceNotFoundProblem;
     /**
      * Problem
@@ -41311,6 +41710,10 @@ export type GetWorkItemApiWorkSourcesSourceItemsRefGetErrors = {
      * Problem
      */
     401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
     /**
      * Problem
      */

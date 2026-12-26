@@ -5,7 +5,7 @@ packaged triage graph carried before — is set to that name, so it keeps ingest
 drops the column and leaves the settings' revision and change rows, so a revision is never reused.
 
 Revision ID: 20261226_0900_default_graph_setting
-Revises: 20261225_0900_step_starts
+Revises: 20261225_1000_end_marks
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from winter_fleet.foundation.store.migrations import migration_clock
 from winter_fleet.foundation.store.utc import UtcDateTime
 
 revision: str = "20261226_0900_default_graph_setting"
-down_revision: str | None = "20261225_0900_step_starts"
+down_revision: str | None = "20261225_1000_end_marks"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

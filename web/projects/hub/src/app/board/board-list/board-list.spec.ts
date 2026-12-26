@@ -343,12 +343,14 @@ describe('BoardList', () => {
       expect(step(await render(running(card('a'))))?.textContent?.trim()).toBe('build');
     });
 
-    it('carries the strip on a mid-graph row only', async () => {
+    it('carries the strip on a mid-graph row only and opens that chunk from a block', async () => {
       const graphProgress = [{ nodeId: 'nd_build', name: 'build', state: 'current' }] as const;
       const el = await render(groups({ live: [entry('running', card('r', { graphProgress }))], ready: [ready('q')] }));
       const strips = [...el.querySelectorAll('[data-testid="node-strip"]')];
       expect(strips).toHaveLength(1);
       expect(strips[0].querySelector('.block')?.getAttribute('data-state')).toBe('current');
+      strips[0].querySelector<HTMLElement>('.block')!.click();
+      expect(selected).toEqual(['ch_01r']);
     });
   });
 });

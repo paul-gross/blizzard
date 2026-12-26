@@ -255,7 +255,9 @@ class IReadEnvironmentRepository(IReadIdentifiedBindings, Protocol):
         widened to a chunk set. A chunk never bound here is absent; no statement is issued for an empty set."""
         ...
 
-    def chunk_project_ids(self, chunk_ids: Sequence[str]) -> dict[str, str]:
+    def chunk_project_ids(
+        self, chunk_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]:
         """Each of ``chunk_ids``'s project, from its newest binding that names one, released or not — so a closed
         lease's chunk still reads its project. A chunk no binding names a project for is absent."""
         ...
@@ -264,7 +266,7 @@ class IReadEnvironmentRepository(IReadIdentifiedBindings, Protocol):
         """Chunks still held by this runner — those with an unreleased binding."""
         ...
 
-    def held_bindings(self) -> list[EnvBinding]:
+    def held_bindings(self, *, transaction: RunnerReadTransaction | None = None) -> list[EnvBinding]:
         """Every currently-held env binding, across every chunk.
 
         :meth:`bindings_for_chunk` widened from one chunk to the whole fleet this runner

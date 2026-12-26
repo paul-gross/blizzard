@@ -17,7 +17,7 @@ from winter_fleet.hub.store import schema as s
 
 pytestmark = [pytest.mark.component]
 
-_PARENT = "20261225_0900_step_starts"
+_PARENT = "20261225_1000_end_marks"
 _REVISION = "20261226_0900_default_graph_setting"
 
 

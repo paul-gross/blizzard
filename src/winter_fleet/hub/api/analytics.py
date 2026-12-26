@@ -22,11 +22,13 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems, problems_runners
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.work_source_params import QuerySource
+from winter_fleet.hub.auth.reach import TENANT, AllProjects, Project
 from winter_fleet.hub.domain.kernel.pagination import MalformedCursor
 from winter_fleet.hub.domain.observability.analytics.derivation import (
     EventDerivationService,
@@ -74,11 +76,14 @@ router = APIRouter(
     prefix="/api/analytics", tags=["analytics"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
 
+#: The gate of every read: ``transcript:read`` anywhere, narrowed by :func:`readable_project`.
+_TRANSCRIPT_READER = gate(Permission.TRANSCRIPT_READ, at=anywhere)
+
 #: Default internal page size for the NDJSON stream — never the whole result set at once.
 _STREAM_BATCH_SIZE = 500
 
 
-@router.post("/re-derive", response_model=ReDeriveResponse, dependencies=[Depends(require(Permission.ANALYTICS_ADMIN))])
+@router.post("/re-derive", response_model=ReDeriveResponse, dependencies=[Depends(gate(Permission.ANALYTICS_ADMIN))])
 @inject_sync
 def re_derive(request: ReDeriveRequest, derivation: FromDishka[EventDerivationService]) -> ReDeriveResponse:
     """A segment scope forces that one visible segment regardless of its candidacy; a chunk
@@ -90,6 +95,24 @@ def re_derive(request: ReDeriveRequest, derivation: FromDishka[EventDerivationSe
         raise ProblemHTTPException(partial(problems_runners.re_derive_scope_refused_problem, exc)) from exc
     outcome = derivation.re_derive(scope, limit=request.limit)
     return ReDeriveResponse(derived=outcome.derived, remaining=outcome.remaining, not_visible=outcome.not_visible)
+
+
+def readable_project(access: RequestAccess, project: QueryProject = None) -> ProjectId | None:
+    """The project ``?project=`` narrows a transcript read to, once ``transcript:read`` counts there: a caller holding
+    it across the tenant reads any project or the whole tenant; any other names a project it holds it in — one it
+    does not reach answers as a project the tenant does not hold — since a read with no project covers the tenant."""
+    verb = Permission.TRANSCRIPT_READ
+    if isinstance(access.where(verb), AllProjects):
+        return project
+    if project is None:
+        access.require(verb, TENANT)
+        return None
+    access.require(verb, Project(project), not_found=partial(problems.unknown_query_project_problem, project))
+    return project
+
+
+#: ``?project=`` as :func:`readable_project` admits it.
+ReadableProject = Annotated[ProjectId | None, Depends(readable_project)]
 
 
 # --- read-only events/counts --------------------------------------
@@ -133,7 +156,7 @@ class ScopeFilters:
         source: QuerySource = None,
         since: Annotated[datetime | None, Query()] = None,
         until: Annotated[datetime | None, Query()] = None,
-        project: QueryProject = None,
+        project: ReadableProject = None,
     ) -> ScopeFilters:
         return cls(graph_id, source, since, until, project)
 
@@ -176,7 +199,7 @@ class OperationalScopeFilters:
         harness_version: Annotated[str | None, Query()] = None,
         model: Annotated[str | None, Query()] = None,
         effort: Annotated[str | None, Query()] = None,
-        project: QueryProject = None,
+        project: ReadableProject = None,
     ) -> OperationalScopeFilters:
         return cls(ScopeFilters(graph_id, source, since, until, project), model, harness_id, harness_version, effort)
 
@@ -216,7 +239,7 @@ class EventScopeFilters:
         harness_version: Annotated[str | None, Query()] = None,
         model: Annotated[str | None, Query()] = None,
         effort: Annotated[str | None, Query()] = None,
-        project: QueryProject = None,
+        project: ReadableProject = None,
     ) -> EventScopeFilters:
         return cls(
             ScopeFilters(graph_id, source, since, until, project),
@@ -346,9 +369,7 @@ def counts_response(rows: list[KeyedCount]) -> AnalyticsCountsResponse:
     )
 
 
-@router.get(
-    "/events", response_model=AnalyticsEventsResponse, dependencies=[Depends(require(Permission.TRANSCRIPT_READ))]
-)
+@router.get("/events", response_model=AnalyticsEventsResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
 @inject_sync
 def list_events(
     queries: FromDishka[IReadAnalyticsEventQueries],
@@ -368,7 +389,7 @@ def list_events(
 
 @router.get(
     "/events/ndjson",
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
     # Declared, not defaulted: FastAPI's default 200 for a `StreamingResponse` would
     # claim `application/json` in the spec the TS client is generated from.
     response_class=StreamingResponse,
@@ -387,9 +408,7 @@ def stream_events(
     return StreamingResponse(ndjson_lines(queries, filters.criteria), media_type="application/x-ndjson")
 
 
-@router.get(
-    "/counts/files", response_model=AnalyticsCountsResponse, dependencies=[Depends(require(Permission.TRANSCRIPT_READ))]
-)
+@router.get("/counts/files", response_model=AnalyticsCountsResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
 @inject_sync
 def counts_by_file(
     queries: FromDishka[IReadAnalyticsEventQueries],
@@ -410,7 +429,7 @@ def counts_by_file(
 @router.get(
     "/counts/skills",
     response_model=AnalyticsCountsResponse,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
 )
 @inject_sync
 def counts_by_skill(
@@ -428,7 +447,7 @@ def counts_by_skill(
 @router.get(
     "/counts/agent-types",
     response_model=AnalyticsCountsResponse,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
 )
 @inject_sync
 def counts_by_agent_type(
@@ -442,9 +461,7 @@ def counts_by_agent_type(
     return counts_response(queries.counts_by_agent_type(filters.criteria))
 
 
-@router.get(
-    "/counts/nodes", response_model=AnalyticsCountsResponse, dependencies=[Depends(require(Permission.TRANSCRIPT_READ))]
-)
+@router.get("/counts/nodes", response_model=AnalyticsCountsResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
 @inject_sync
 def counts_by_node(
     queries: FromDishka[IReadAnalyticsEventQueries],
@@ -488,7 +505,7 @@ def _durations_response(stats: list[DurationStats]) -> AnalyticsDurationsRespons
 @router.get(
     "/durations/nodes",
     response_model=AnalyticsDurationsResponse,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
 )
 @inject_sync
 def durations_by_node(
@@ -506,7 +523,7 @@ def durations_by_node(
 @router.get(
     "/durations/graphs",
     response_model=AnalyticsDurationsResponse,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
 )
 @inject_sync
 def durations_by_graph(
@@ -550,9 +567,7 @@ def named_spend(stats: list[SpendStats], by_name: bool) -> list[SpendStats]:
     return fold_spend_by_name(stats) if by_name else stats
 
 
-@router.get(
-    "/spend/nodes", response_model=AnalyticsSpendResponse, dependencies=[Depends(require(Permission.TRANSCRIPT_READ))]
-)
+@router.get("/spend/nodes", response_model=AnalyticsSpendResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
 @inject_sync
 def spend_by_node(
     operational: FromDishka[IReadOperationalAnalytics],
@@ -565,9 +580,7 @@ def spend_by_node(
     return spend_response(named_spend(operational.spend_by_node(scope.criteria), by_name))
 
 
-@router.get(
-    "/spend/graphs", response_model=AnalyticsSpendResponse, dependencies=[Depends(require(Permission.TRANSCRIPT_READ))]
-)
+@router.get("/spend/graphs", response_model=AnalyticsSpendResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
 @inject_sync
 def spend_by_graph(
     operational: FromDishka[IReadOperationalAnalytics],
@@ -580,9 +593,7 @@ def spend_by_graph(
     return spend_response(named_spend(operational.spend_by_graph(scope.criteria), by_name))
 
 
-@router.get(
-    "/spend/models", response_model=AnalyticsSpendResponse, dependencies=[Depends(require(Permission.TRANSCRIPT_READ))]
-)
+@router.get("/spend/models", response_model=AnalyticsSpendResponse, dependencies=[Depends(_TRANSCRIPT_READER)])
 @inject_sync
 def spend_by_model(
     operational: FromDishka[IReadOperationalAnalytics],
@@ -627,7 +638,7 @@ def chunk_spend_ndjson_lines(
 @router.get(
     "/spend/chunks",
     response_model=AnalyticsChunkSpendResponse,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
 )
 @inject_sync
 def spend_by_chunk(
@@ -648,7 +659,7 @@ def spend_by_chunk(
 
 @router.get(
     "/spend/chunks/ndjson",
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
     # Declared, not defaulted: FastAPI's default 200 for a `StreamingResponse` would
     # claim `application/json` in the spec the TS client is generated from.
     response_class=StreamingResponse,
@@ -686,7 +697,7 @@ def _outcomes_response(stats: list[OutcomeStats]) -> AnalyticsOutcomesResponse:
 @router.get(
     "/outcomes/nodes",
     response_model=AnalyticsOutcomesResponse,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(_TRANSCRIPT_READER)],
 )
 @inject_sync
 def outcomes_by_node(

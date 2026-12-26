@@ -1,5 +1,5 @@
 """Mark wire models — the mark a view carries, the mark a host or a runner reports of itself and the icon it uploads for
-one, the tenant's marked graphs and nodes at ``/api/marks/graphs``, and the icon route's refusal."""
+one, the tenant's marked graphs, nodes and ends at ``/api/marks/graphs``, and the icon route's refusal."""
 
 from __future__ import annotations
 
@@ -82,11 +82,18 @@ class NodeMarkView(WireModel):
     mark: MarkView
 
 
+class EndMarkView(WireModel):
+    graph_id: str
+    end: str
+    mark: MarkView
+
+
 class GraphMarksView(WireModel):
-    """Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent."""
+    """Marked graphs, nodes and ends of the tenant, superseded and retired graphs included."""
 
     graphs: list[GraphMarkView] = []
     nodes: list[NodeMarkView] = []
+    ends: list[EndMarkView] = []
 
 
 MARK_ICON_NOT_FOUND: Final = "urn:blizzard:problem:mark-icon-not-found"

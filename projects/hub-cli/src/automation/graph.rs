@@ -111,6 +111,13 @@ fn load(path: &Path) -> Result<String, String> {
             inline_icon(node, base, &format!("node `{name}`"))?;
         }
     }
+    if let Some(ends) = doc.get_mut("ends") {
+        for name in ["done", "stopped"] {
+            if let Some(end) = ends.get_mut(name) {
+                inline_icon(end, base, &format!("end `{name}`"))?;
+            }
+        }
+    }
     if let Some(mut artifacts) = artifacts.filter(|a| !a.is_null()) {
         if let Some(entries) = artifacts.as_object_mut() {
             for (key, value) in entries {
@@ -127,7 +134,7 @@ fn load(path: &Path) -> Result<String, String> {
     serde_yaml::to_string(&Document(&doc)).map_err(|e| e.to_string())
 }
 
-/// Replace a string `icon` beside `owner`'s name, always a file reference, with the file's media type and bytes.
+/// Replace `owner`'s string `icon` file reference with the file's media type and bytes.
 fn inline_icon(table: &mut Value, base: &Path, owner: &str) -> Result<(), String> {
     let Some(icon) = table.get_mut("icon") else {
         return Ok(());
@@ -346,6 +353,26 @@ mod tests {
     }
 
     #[test]
+    fn end_icons_are_inlined_only_for_known_ends() {
+        let file = graph_file(
+            r#"{"ends":{"done":{"icon":"./done.png"},"stopped":{"icon":"stop.webp"},"other":{"icon":"missing.png"}}}"#,
+        );
+        let dir = file.parent().unwrap();
+        fs::write(dir.join("done.png"), [1, 2, 3]).unwrap();
+        fs::write(dir.join("stop.webp"), [4, 5, 6]).unwrap();
+
+        let back: Value = serde_yaml::from_str(&load(&file).unwrap()).unwrap();
+        assert_eq!(
+            back["ends"],
+            json!({
+                "done": {"icon": {"media_type": "image/png", "data": "AQID"}},
+                "stopped": {"icon": {"media_type": "image/webp", "data": "BAUG"}},
+                "other": {"icon": "missing.png"},
+            })
+        );
+    }
+
+    #[test]
     fn an_inlined_icon_is_sent_as_it_stands() {
         let file = graph_file(r#"{"name":"g","icon":{"media_type":"image/png","data":"AQID"}}"#);
         let back: Value = serde_yaml::from_str(&load(&file).unwrap()).unwrap();
@@ -361,6 +388,13 @@ mod tests {
         let error = load(&missing).unwrap_err();
         assert!(
             error.starts_with("node `build`: icon: no file at"),
+            "{error}"
+        );
+
+        let missing = graph_file(r#"{"ends":{"stopped":{"icon":"gone.png"}}}"#);
+        let error = load(&missing).unwrap_err();
+        assert!(
+            error.starts_with("end `stopped`: icon: no file at"),
             "{error}"
         );
 

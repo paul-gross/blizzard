@@ -18,17 +18,11 @@
   border-color: var(--line);
   --kit-panel-bg: transparent;
 }
-.subs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 28px;
-  margin: 0;
-}
 .mut {
   color: var(--c-meta);
   font-size: var(--fs-xs);
 }
-/* A phone-width column: tighter insets, and the subscription paces one to a row. */
+/* A phone-width column: tighter insets. */
 @container fleet-detail (max-width: 560px) {
   /* Each section runs the column's full width, snug to both edges: only its top and bottom rules
      stay, so the sections read as bands under the header rather than inset cards. */
@@ -36,9 +30,6 @@
     margin: 10px 0 0;
     border-left: 0;
     border-right: 0;
-  }
-  .subs {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 .date {

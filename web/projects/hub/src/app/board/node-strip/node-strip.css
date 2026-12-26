@@ -30,13 +30,17 @@
   border: 1px solid var(--block-edge, var(--line));
   background: var(--block-fill, var(--black));
 }
-/* The node the chunk stands on: the registry's overload cyan, on its pulse. */
+/* The node the chunk stands on: pulse in the executor’s colour. */
 .block[data-state='current'] {
   animation: node-strip-current 2s ease-in-out infinite;
 }
+/* Keep even the dimmest frame brighter than a passed hub step. */
+.block.hub {
+  --pulse-floor: 0.8;
+}
 @keyframes node-strip-current {
   50% {
-    opacity: 0.25;
+    opacity: var(--pulse-floor, 0.25);
   }
 }
 @media (prefers-reduced-motion: reduce) {

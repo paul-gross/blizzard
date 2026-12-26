@@ -25,12 +25,14 @@ from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_garden
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, project_path, the_calls_project
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_written
+from winter_fleet.hub.api.locators import in_projects, listed_projects, of_routine, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
@@ -38,6 +40,8 @@ from winter_fleet.hub.api.project_params import CallProject, PathProject, QueryP
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.cadence.kept_by import KeptBy
 from winter_fleet.hub.domain.cadence.services import CadenceReading
 from winter_fleet.hub.domain.chunk.ingest import IngestConflict
@@ -73,7 +77,7 @@ from winter_fleet.hub.domain.garden.runs.sweeps import GardenSweeps, GardenSweep
 from winter_fleet.hub.domain.garden.runs.window import InvalidWindowError, require_until_after_since
 from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, Scope, ScopeSlug, ScopeSlugError
 from winter_fleet.hub.domain.graph.harnesses import InvalidHarnesses
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
 from winter_fleet.hub.domain.urgency.chain import ChainLinks, resolve_chain
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
@@ -181,11 +185,16 @@ def _listing(
     projects: IReadProjectRepository,
     urgencies: UrgencyReading,
     cadences: CadenceReading,
-    project_id: str | None,
+    within: AllProjects | frozenset[ProjectId],
     *,
     include_retired: bool,
 ) -> list[RoutineView]:
-    listed = [r for r in routines.list_all(project_id) if include_retired or not r.retired]
+    project_id = store_project(within)
+    listed = [
+        r
+        for r in routines.list_all(project_id)
+        if (include_retired or not r.retired) and in_projects(within, r.project_id)
+    ]
     labels = ProjectLabels.read(projects, (r.project_id for r in listed))
     by_id = urgencies.by_id()
     keeping = cadences.kept_by(listed, project_id=project_id)
@@ -271,7 +280,8 @@ def _create(
 @inject_sync
 def create_routine(
     request: RoutineCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=the_calls_project))],
+    access: RequestAccess,
     door: RequestDoor,
     authoring: Authoring,
     urgencies: Urgencies,
@@ -282,6 +292,7 @@ def create_routine(
     """Mint a routine in the call's project, its default scope resolved or minted there; 422 on a duplicate slug
     in the project, a malformed default scope slug, or a graph name with no enabled mint. Deprecated: `POST
     /api/projects/{project}/routines`."""
+    access.require(Permission.ROUTINE_EDIT, ProjectArea(project.project_id))
     return _create(request, identity, door, authoring, urgencies, cadences, project, events)
 
 
@@ -289,7 +300,7 @@ def create_routine(
 @inject_sync
 def create_project_routine(
     request: RoutineCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=project_path))],
     door: RequestDoor,
     authoring: Authoring,
     urgencies: Urgencies,
@@ -303,9 +314,12 @@ def create_project_routine(
     return _create(request, identity, door, authoring, urgencies, cadences, project, events)
 
 
-@router.get("/routines", response_model=list[RoutineView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/routines", response_model=list[RoutineView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
+)
 @inject_sync
 def list_routines(
+    access: RequestAccess,
     routines: Routines,
     projects: ProjectReads,
     urgencies: Urgencies,
@@ -315,11 +329,12 @@ def list_routines(
 ) -> list[RoutineView]:
     """Every routine, newest first — of the project `?project=` names, else of every project; a retired routine
     excluded by default, included and marked when ``include_retired``."""
-    return _listing(routines, projects, urgencies, cadences, project, include_retired=include_retired)
+    within = listed_projects(access, Permission.FLEET_VIEW, project)
+    return _listing(routines, projects, urgencies, cadences, within, include_retired=include_retired)
 
 
 @project_router.get(
-    "/routines", response_model=list[RoutineView], dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/routines", response_model=list[RoutineView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))]
 )
 @inject_sync
 def list_project_routines(
@@ -332,7 +347,9 @@ def list_project_routines(
 ) -> list[RoutineView]:
     """Every routine of the project, newest first — a retired routine excluded by default, included and marked
     when ``include_retired``; 404 on an unknown project."""
-    return _listing(routines, projects, urgencies, cadences, project.project_id, include_retired=include_retired)
+    return _listing(
+        routines, projects, urgencies, cadences, frozenset({project.project_id}), include_retired=include_retired
+    )
 
 
 def _parse_instant(value: str, *, field: str) -> datetime:
@@ -371,9 +388,12 @@ def _trend_view(trend: Trend) -> TrendView:
     )
 
 
-@router.get("/routines/trend", response_model=TrendView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/routines/trend", response_model=TrendView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
+)
 @inject_sync
 def routine_trend(
+    access: RequestAccess,
     trends: FromDishka[GardenTrendService],
     routines: Routines,
     projects: ProjectReads,
@@ -391,7 +411,8 @@ def routine_trend(
     `?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an
     unknown routine slug in that project; 422 on a malformed instant, a non-positive `period_days`, a
     non-positive span, or a span/`period_days` pair bucketing past the period cap."""
-    project_id = project if project is not None else project_of_call(projects).project_id
+    project_id = project if project is not None else project_of_call(projects, access).project_id
+    listed_projects(access, Permission.FLEET_VIEW, ProjectId(project_id))
     found = routines.get_by_slug(project_id, routine)
     if found is None:
         raise ProblemHTTPException(
@@ -428,10 +449,11 @@ def _proposal_counts_row_view(counts: GardenProposalCounts, labels: ProjectLabel
 @router.get(
     "/routines/proposal-counts",
     response_model=GardenProposalCountsView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 @inject_sync
 def routine_proposal_counts(
+    access: RequestAccess,
     routines: Routines,
     proposals: Proposals,
     projects: ProjectReads,
@@ -447,7 +469,8 @@ def routine_proposal_counts(
     `created` is their sum. `routine` narrows to one routine's rows of
     both origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's
     only one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's
-    rows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.
+    rows; with neither, the rows of every project the caller views are counted, one row per project. `origin`
+    narrows to one origin.
     422 on a malformed instant or `until <= since`."""
     parsed_since = _parse_instant(since, field="since")
     parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
@@ -458,14 +481,23 @@ def routine_proposal_counts(
     project_id: str | None = project
     if routine is not None:
         if project_id is None:
-            project_id = project_of_call(projects).project_id
+            project_id = project_of_call(projects, access).project_id
         if routines.get_by_slug(project_id, routine) is None:
             raise ProblemHTTPException(
                 partial(problems_garden.routine_not_found_problem, f"unknown routine {routine!r}", 404)
             )
-    rows = proposals.counts_by_class(
-        since=parsed_since, until=parsed_until, routine_name=routine, project_id=project_id, origin=origin
-    )
+    within = listed_projects(access, Permission.FLEET_VIEW, None if project_id is None else ProjectId(project_id))
+    rows = [
+        row
+        for row in proposals.counts_by_class(
+            since=parsed_since,
+            until=parsed_until,
+            routine_name=routine,
+            project_id=store_project(within),
+            origin=origin,
+        )
+        if in_projects(within, row.project_id)
+    ]
     labels = ProjectLabels.read(projects, (c.project_id for c in rows))
     return GardenProposalCountsView(
         since=iso_utc(parsed_since),
@@ -477,7 +509,9 @@ def routine_proposal_counts(
 
 
 @router.get(
-    "/routines/{routine_id}", response_model=RoutineView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/routines/{routine_id}",
+    response_model=RoutineView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
 @inject_sync
 def get_routine(
@@ -502,7 +536,7 @@ def _baseline_view(baseline: RoutineBaseline) -> RoutineBaselineView:
 @router.get(
     "/routines/{routine_id}/baselines",
     response_model=list[RoutineBaselineView],
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
 @inject_sync
 def routine_baselines(routine_id: str, routines: Routines, baselines: Baselines) -> list[RoutineBaselineView]:
@@ -519,7 +553,7 @@ def routine_baselines(routine_id: str, routines: Routines, baselines: Baselines)
 @router.get(
     "/routines/{routine_id}/scopes",
     response_model=list[str],
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
 @inject_sync
 def list_routine_scopes(routine_id: str, routines: Routines, routine_scopes: RoutineScopes) -> list[str]:
@@ -552,7 +586,7 @@ def _resolve_scope_for_membership(routine: Routine, scope_slug: str, scopes: IRe
 def link_routine_scope(
     routine_id: str,
     scope_slug: str,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=of_routine))],
     door: RequestDoor,
     routines: Routines,
     scopes: Scopes,
@@ -583,7 +617,7 @@ def link_routine_scope(
 def unlink_routine_scope(
     routine_id: str,
     scope_slug: str,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=of_routine))],
     door: RequestDoor,
     routines: Routines,
     scopes: Scopes,
@@ -628,7 +662,7 @@ def _routine_edit(request: RoutineEditRequest, urgencies: UrgencyReading) -> Rou
 def edit_routine(
     routine_id: str,
     request: RoutineEditRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=of_routine))],
     door: RequestDoor,
     routines: Routines,
     authoring: Authoring,
@@ -668,7 +702,7 @@ def edit_routine(
 def retire_routine(
     routine_id: str,
     request: RoutineLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=of_routine))],
     door: RequestDoor,
     routines: Routines,
     lifecycle: Lifecycle,
@@ -694,7 +728,7 @@ def retire_routine(
 def enable_routine(
     routine_id: str,
     request: RoutineLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.ROUTINE_EDIT, at=of_routine))],
     door: RequestDoor,
     routines: Routines,
     lifecycle: Lifecycle,
@@ -741,7 +775,7 @@ def _sweeps_view(sweeps: GardenSweeps) -> GardenSweepsView:
 @router.get(
     "/routines/{routine_id}/sweeps",
     response_model=GardenSweepsView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_routine))],
 )
 @inject_sync
 def routine_sweeps(
@@ -806,7 +840,7 @@ def run_routine(
     events: FromDishka[EventBroker],
     routines: Routines,
     scopes: Scopes,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_routine))],
 ) -> object:
     """Mint and ingest a hub work item from the routine; its chunk rests ``not_ready`` until promoted. 422 on an
     unknown ``mode`` (before any lookup), a malformed, unheld, or unrelated scope, or ``urgency_unknown``/

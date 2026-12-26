@@ -2,7 +2,7 @@ import { fromFlowState } from 'fleet/chunk-page';
 import { openUnknown, unlisted } from 'fleet/core';
 import type { hubApi } from 'fleet/hub-api';
 import { laneStatus } from 'fleet/shell';
-import type { BoardPageMetadata, BoardSummary, GraphProgressNode, GraphProgressState, RunnerClaimChunk } from './chunks.domain';
+import type { BoardPageMetadata, BoardSummary, GraphProgressNode, GraphProgressState, RunnerClaimChunk, StepExecutor } from './chunks.domain';
 import { fromUrgencyRef } from './urgency.translate';
 
 export function fromRunnerClaimChunk(chunk: hubApi.ChunkSummary): RunnerClaimChunk {
@@ -57,9 +57,19 @@ export function fromGraphProgressState(state: hubApi.GraphProgressState): GraphP
   }
 }
 
+export function fromStepExecutor(value: hubApi.Executor | null): StepExecutor | null {
+  switch (value) {
+    case null: return null;
+    case 'runner':
+    case 'hub': return value;
+    default: return openUnknown(unlisted(value));
+  }
+}
+
 export function fromGraphProgressNode(node: hubApi.GraphProgressNodeView): GraphProgressNode {
   return {
     nodeId: node.node_id,
+    executor: fromStepExecutor(node.executor ?? null),
     name: node.name,
     state: fromGraphProgressState(node.state),
   };

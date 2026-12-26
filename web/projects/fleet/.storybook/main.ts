@@ -8,7 +8,11 @@ const config: StorybookConfig = {
   // Angular Vite enables this service by default. Its remote story-docs
   // extraction can fail during direct iframe navigation.
   features: { docgenServer: false },
-  stories: ['../src/lib/**/*.stories.ts', '../../hub/src/app/core/config-history/*.stories.ts', '../../hub/src/app/setup/*.stories.ts', '../../hub/src/app/setup/projects/*.stories.ts', '../../hub/src/app/settings/members/**/*.stories.ts', '../../hub/src/app/setup/credentials/**/*.stories.ts', '../../hub/src/app/board/**/*.stories.ts', '../../hub/src/app/shell/**/*.stories.ts', '../../hub/src/app/garden/*.stories.ts', '../../hub/src/app/garden/cadences/**/*.stories.ts', '../../hub/src/app/garden/proposals/**/*.stories.ts', '../../hub/src/app/garden/routines/**/*.stories.ts', '../../hub/src/app/garden/runs/**/*.stories.ts', '../../hub/src/app/garden/scopes/**/*.stories.ts', '../../hub/src/app/runners/**/*.stories.ts', '../../runner/src/app/board/rail/**/*.stories.ts', '../../runner/src/app/asks/**/*.stories.ts', '../../runner/src/app/host/**/*.stories.ts', '../../runner/src/app/runners/**/*.stories.ts', '../../runner/src/app/settings/**/*.stories.ts'],
+  stories: [
+    '../src/lib/**/*.stories.ts',
+    '../../hub/src/app/**/*.stories.ts',
+    '../../runner/src/app/**/*.stories.ts',
+  ],
   // Vite does not read `tsconfig.json`'s `paths`, so the entries a story imports a value from are
   // aliased here to the files the tsconfig maps them to: `fleet/testing`, the spec-support barrel
   // stories draw their data from, `fleet/core`, whose `openUnknown` builds an unknown vocabulary

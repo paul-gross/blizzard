@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { injectNowSignal, MarkedName, openWord } from 'fleet/core';
+import { MarkedName, openWord } from 'fleet/core';
 
 import { SubscriptionBlocks } from 'fleet/host';
 import {
@@ -70,8 +70,8 @@ export class RunnerPanelView {
   /** Emitted with the row to flip the **hub** brake on. */
   readonly togglePause = output<RunnerRow>();
 
-  /** The shared one-second clock a consolidated subscription line's reading ages against. */
-  private readonly now = injectNowSignal();
+  /** The registry clock a consolidated subscription line's reading ages against. */
+  readonly now = input.required<number>();
 
   protected readonly rail = computed(() => railVm(groupHostRows(this.rows(), this.cards()), this.subscriptions(), this.now()));
 

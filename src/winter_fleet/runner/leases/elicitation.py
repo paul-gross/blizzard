@@ -16,6 +16,7 @@ from typing import Protocol
 
 from winter_fleet.foundation.instants import as_utc
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 __all__ = [
     "ElicitationNotRecorded",
@@ -138,7 +139,9 @@ class IReadElicitationRepository(Protocol):
         cleared on lease closure, or never launched."""
         ...
 
-    def in_flight_elicitations(self, pairs: Sequence[tuple[str, int]]) -> dict[tuple[str, int], PendingElicitation]:
+    def in_flight_elicitations(
+        self, pairs: Sequence[tuple[str, int]], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[tuple[str, int], PendingElicitation]:
         """:meth:`in_flight_elicitation` for every ``(lease_id, epoch)`` pair in ``pairs``,
         keyed by that same pair (`bzh:bulk-reconstitution`). A pair with no record is
         absent, exactly as the singular getter answers ``None`` for it."""

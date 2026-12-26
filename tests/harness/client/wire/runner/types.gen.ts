@@ -737,6 +737,10 @@ export type ChunkDetail = {
      */
     open_prs: Array<PrView>;
     /**
+     * Operator Completed At
+     */
+    operator_completed_at: string | null;
+    /**
      * Pausable
      */
     pausable: boolean;
@@ -785,6 +789,10 @@ export type ChunkDetail = {
     runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
+    /**
+     * Stopped At
+     */
+    stopped_at: string | null;
     /**
      * Terminal
      */
@@ -1515,6 +1523,13 @@ export type EscalationView = {
 };
 
 /**
+ * Executor
+ *
+ * Where a node's step runs.
+ */
+export type Executor = 'runner' | 'hub';
+
+/**
  * ExternalSubscriptionUsageWindowView
  *
  * One rate-limit window's utilization, as the harness's own account reported it
@@ -2194,6 +2209,7 @@ export type GitCommitDeclarationResponse = {
  * One node of a chunk's graph, read against the chunk's visits there.
  */
 export type GraphProgressNodeView = {
+    executor: Executor | null;
     /**
      * Name
      */

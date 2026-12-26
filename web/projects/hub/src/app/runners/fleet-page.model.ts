@@ -5,7 +5,7 @@ import { busyAgents, declaredAgents, type HeldChunk, type HostCard, type HostGro
 import { type ConnectionLight, hostLight, runnerLight } from './connection-status.model';
 import type { RunnerRow } from './runner-rows.model';
 
-type FleetRecordFact = KitFact & { readonly dateRole?: 'registered' | 'added' };
+export type FleetRecordFact = KitFact & { readonly dateRole?: 'registered' | 'added' };
 
 /** One card on the Fleet tab's list — a host, or a runner standing under no host. */
 export interface FleetListCard {

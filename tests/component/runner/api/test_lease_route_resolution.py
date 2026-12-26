@@ -160,6 +160,7 @@ def served(tmp_path: Path) -> Generator[_Served]:
             stores.git_commit_declarations,
             stores.takeover,
             stores.escalations,
+            store,
             cast(HostSettingsReader, _DefaultHostSettings()),
         )
         services[TranscriptService][runner_id] = _transcripts(store)

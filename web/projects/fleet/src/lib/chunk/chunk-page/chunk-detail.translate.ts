@@ -26,6 +26,8 @@ export function fromChunkDetail(detail: WireChunkDetail): ChunkDetail {
       estimated_cost_usd: detail.cost.estimated_cost_usd, input_tokens: detail.cost.input_tokens, output_tokens: detail.cost.output_tokens },
     current_node_id: detail.current_node_id,
     current_node_name: detail.current_node_name,
+    stopped_at: detail.stopped_at ?? null,
+    operator_completed_at: detail.operator_completed_at ?? null,
     current_node_terminal: detail.current_node_terminal,
     default_effort: detail.default_effort,
     default_harnesses: [...detail.default_harnesses],

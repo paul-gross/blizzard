@@ -23,7 +23,7 @@
   },
   "private": true,
   "packageManager": "npm@10.9.4",
-  "//": "vite is a direct devDependency, pinned to the exact version @angular/build depends on, because fleet/.storybook/main.ts imports mergeConfig from it and a different pin would install a second nested copy. npm's resolver cannot add some dependency sets under strict peer checking, because it walks optional peers (analog -> @angular-devkit/build-angular -> @angular/localize -> exact @angular/compiler-cli), so the next change to them must resolve the lock once with --legacy-peer-deps, never commit that setting, and re-prove that a strict npm install leaves package-lock.json unchanged and a strict npm ci passes. The overrides entry pins js-yaml to 4.3.2 because @hey-api/json-schema-ref-parser pins 4.2.0 exactly; remove it once that pin moves past 4.3.1. The @hey-api/shared cross-spawn override fixes its exact vulnerable pin; remove it when shared depends on 7.1.2 or later.",
+  "//": "vite is a direct devDependency, pinned to the exact version @angular/build depends on, because fleet/.storybook/main.ts imports mergeConfig from it and a different pin would install a second nested copy. npm's resolver cannot add some dependency sets under strict peer checking, because it walks optional peers (analog -> @angular-devkit/build-angular -> @angular/localize -> exact @angular/compiler-cli), so the next change to them must resolve the lock once with --legacy-peer-deps, never commit that setting, and re-prove that a strict npm install leaves package-lock.json unchanged and a strict npm ci passes. The overrides entry pins js-yaml to 4.3.2 because @hey-api/json-schema-ref-parser pins 4.2.0 exactly; remove it once that pin moves past 4.3.1. The @hey-api/shared cross-spawn override fixes its exact vulnerable pin; remove it when shared depends on 7.1.2 or later. Its semver override does the same for an exact 7.8.4 pin; remove it when shared depends on semver 7.8.6 or later. The probe-image-size override lifts less's optional dependency past 7.4.0, which npm will not re-resolve on its own; remove it once the lock resolves 7.5.0 or later without it.",
   "dependencies": {
     "@angular/aria": "22.2.7",
     "@angular/cdk": "^22.2.7",
@@ -42,8 +42,8 @@
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "2.9.7",
-    "@angular/build": "^22.2.7",
-    "@angular/cli": "^22.2.7",
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.2.6",
     "@eslint/js": "^10.0.1",
     "@hey-api/openapi-ts": "^0.99.0",
@@ -65,7 +65,9 @@
     "vite": "$vite",
     "js-yaml": "4.3.2",
     "@hey-api/shared": {
-      "cross-spawn": "7.1.2"
-    }
+      "cross-spawn": "7.1.2",
+      "semver": "7.8.6"
+    },
+    "probe-image-size": "7.5.0"
   }
 }
