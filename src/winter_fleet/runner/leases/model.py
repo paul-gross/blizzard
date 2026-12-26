@@ -46,6 +46,8 @@ class NewLease:
     # What the envelope named at mint. `None` means *unknown*, never a value.
     graph_name: str | None = None
     work_refs: tuple[WorkRefStamp, ...] | None = None
+    #: Whether the step's agent acts on the hub, as the envelope said at mint.
+    acts_on_hub: bool = False
 
 
 @domain_model
@@ -121,6 +123,8 @@ class PoolHead:
     resolved_model: str | None
     resolved_effort: str | None
     harness_id: str
+    #: Whether the head was opened by a step that acts on the hub.
+    acts_on_hub: bool = False
 
     @property
     def session(self) -> SessionReference:
@@ -152,6 +156,8 @@ class Lease:
     nudges: int | None = None
     graph_name: str | None = None
     work_refs: tuple[WorkRefStamp, ...] | None = None
+    #: Whether the step's agent acts on the hub, as the envelope said at mint.
+    acts_on_hub: bool = False
     pid: int | None = None
     process_start_time: str | None = None
     session_id: str | None = None

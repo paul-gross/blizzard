@@ -78,6 +78,8 @@ class EnvelopeNode:
     nudges: int | None = None
     choices: list[Choice] = field(default_factory=list[Choice])
     mode: RunnerMode = "agent"
+    # Whether the step's agent acts on the hub.
+    acts_on_hub: bool = False
 
 
 @domain_model

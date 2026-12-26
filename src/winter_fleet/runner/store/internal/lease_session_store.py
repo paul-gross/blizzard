@@ -101,6 +101,7 @@ class LeaseSessionStore:
             lease_id=str(row.lease_id),
             resolved_model=row.resolved_model,
             resolved_effort=row.resolved_effort,
+            acts_on_hub=bool(row.acts_on_hub),
         )
 
     def session_invocation_count(self, session: SessionReference) -> int:

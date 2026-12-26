@@ -92,6 +92,8 @@ class SessionResolver:
         """A bare, un-pooled resume's latest session, with its owner checked exactly as a named
         pool's head is."""
         session = self.leases.latest_session(chunk_id, node.session_source)
+        if session is not None and self._crosses_access(chunk_id, node, session):
+            return resume_target(node)
         exc = self._unresolvable_owner(session.harness_id) if session is not None else None
         if session is not None and exc is not None:
             _log.error(
@@ -100,6 +102,13 @@ class SessionResolver:
                 detail=str(exc),
             )
         return resume_target(node, candidate=session, owner_exc=exc)
+
+    def _crosses_access(self, chunk_id: str, node: EnvelopeNode, session: SessionReference) -> bool:
+        lease = self.leases.lease_for_session(session)
+        if lease is None or not access_differs(node, opened_acting=lease.acts_on_hub):
+            return False
+        _log_access_change(chunk_id, node, session)
+        return True
 
     def resumption(self, resume_from: SessionReference | None) -> ResumedSession | None:
         """The session this spawn resumes with its newest recorded lease, or ``None`` for a
@@ -130,6 +139,9 @@ class SessionResolver:
         head = self.leases.pool_head(chunk_id, pool)
         if head is None:
             return resume_target(node)  # an empty pool — this member mints the head
+        if access_differs(node, opened_acting=head.acts_on_hub):
+            _log_access_change(chunk_id, node, head.session)
+            return resume_target(node)
         breach, owner_exc = self.pool_head_breach(head, node, spawn_cwd)
         if breach is not None:
             _log.info(
@@ -329,6 +341,22 @@ def resume_target(
     if breach is None:
         return ResumeTarget(session=candidate)
     return ResumeTarget(session=None, owner_unresolvable=unresolvable)
+
+
+def access_differs(node: EnvelopeNode, *, opened_acting: bool) -> bool:
+    """Whether a session was opened by a step whose access to the hub is not ``node``'s, so neither may resume the
+    other's: ``opened_acting`` is whether the step that opened it acts on the hub."""
+    return node.acts_on_hub != opened_acting
+
+
+def _log_access_change(chunk_id: str, node: EnvelopeNode, session: SessionReference) -> None:
+    _log.info(
+        "starting a fresh session across a change of hub access",
+        chunk_id=chunk_id,
+        node=node.node_name,
+        acts_on_hub=node.acts_on_hub,
+        old_session_id=session.session_id,
+    )
 
 
 def model_drifted(head_model: str | None, resolved: str | None) -> bool:

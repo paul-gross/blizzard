@@ -81,6 +81,7 @@ def _node_of(wire: NodeConfig) -> EnvelopeNode:
         produces=[ProducesSpec(name=p.name, kind=p.kind) for p in wire.produces],
         retries_max=wire.retries_max,
         nudges=wire.nudges,
+        acts_on_hub=wire.acts_on_hub,
         choices=[
             Choice(name=c.name, description=c.description, requires_checks=c.requires_checks) for c in wire.choices
         ],

@@ -27,6 +27,7 @@ class NewLeaseFields(TypedDict, total=False):
     resolved_compaction_window: str | None
     graph_name: str | None
     work_refs: tuple[WorkRefStamp, ...] | None
+    acts_on_hub: bool
 
 
 class LeaseFields(NewLeaseFields, total=False):

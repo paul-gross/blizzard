@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261225_1000_sign_in_checks",
+  "head_revision": "20261226_1000_lease_acts_on_hub",
   "store": "runner",
   "tables": {
     "asks": {
@@ -2393,6 +2393,12 @@
     "leases": {
       "checks": [],
       "columns": {
+        "acts_on_hub": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "Boolean"
+        },
         "chunk_id": {
           "deprecated": null,
           "nullable": false,

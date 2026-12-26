@@ -283,6 +283,7 @@ def test_envelope_of_carries_every_node_field() -> None:
         retries_max=5,
         nudges=3,
         choices=[EnvelopeChoice(name="ship", description="ship it", requires_checks=True)],
+        acts_on_hub=True,
     )
     wire = NodeEnvelope(chunk_id="ch_1", graph_id="gr_1", epoch=2, node=node, prompt="p", judgement_prompt="j")
 
@@ -307,6 +308,7 @@ def test_envelope_of_carries_every_node_field() -> None:
         retries_max=5,
         nudges=3,
         choices=[Choice(name="ship", description="ship it", requires_checks=True)],
+        acts_on_hub=True,
     )
 
 

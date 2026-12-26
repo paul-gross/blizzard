@@ -186,6 +186,7 @@ leases = Table(
     Column("created_at", UtcDateTime, nullable=False),
     Column("runner_id", String, nullable=False),
     Column("seq", Integer, nullable=True),  # the runner's fact append sequence, from fact_counters
+    Column("acts_on_hub", Boolean, nullable=False, server_default=false()),  # as the step's envelope said at mint
     info={"scope": "runner", "owner": "leases"},
 )
 Index("ix_leases_chunk_id_epoch", leases.c.chunk_id, leases.c.epoch)

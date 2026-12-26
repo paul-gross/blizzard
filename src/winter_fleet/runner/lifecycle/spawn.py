@@ -960,6 +960,7 @@ class Spawner:
                     harness_id=harness_id,
                     fact_kind=fact_kind,
                     fact_payload=fact_payload,
+                        acts_on_hub=node.acts_on_hub,
                     shell=node.mode == "shell",
                     shell_route_id=shell_route_id,
                 ),

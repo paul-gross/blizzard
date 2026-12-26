@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import TypedDict, Unpack
 from unittest.mock import Mock
@@ -171,6 +172,59 @@ def test_a_fresh_named_member_mints_the_head_a_later_resume_member_continues(tmp
     lease = store.active_lease_for_chunk("ch_1")
     assert lease is not None
     assert (lease.node_name, lease.session_id, lease.session_name) == ("verify", "sess-code-1", "code")
+
+
+@pytest.mark.parametrize("named", [False, True], ids=["plain", "named"])
+def test_a_chunk_migrated_between_builders_and_a_node_that_acts_on_the_hub_opens_a_new_session_each_way(
+    tmp_path: Path, named: bool
+) -> None:
+    """Every node is a resume, so only the change of access separates the sessions; the node after the return, whose
+    access is the same, resumes."""
+    store, hub, provider = _store(tmp_path), FakeHub(), FakeProvider({"e1": "/ws/e1"})
+    pool = "code" if named else None
+
+    def node(name: str, graph_id: str, *, acts_on_hub: bool = False) -> Envelope:
+        env = make_envelope(
+            "ch_1",
+            name,
+            node_id=f"nd_{graph_id}_{name}",
+            choices=_CHOICES,
+            session=SessionMode.RESUME,
+            session_source=pool,
+            session_name=pool,
+            acts_on_hub=acts_on_hub,
+        )
+        return replace(env, graph_id=graph_id)
+
+    entered = [
+        node("build", "gr_builders"),
+        node("operate", "gr_operators", acts_on_hub=True),
+        node("build", "gr_builders"),
+        node("verify", "gr_builders"),
+    ]
+    hub.queue = [QueueEntry(chunk_id="ch_1", graph_id="gr_builders", position=0)]
+    hub.claim_outcome = claimed_outcome("ch_1", entered[0])
+    first = FakeHarness(handle=WorkerHandle("sess-0", 100, "t0", 100), verdict="pass")
+    Fill(_ctx(store, hub, provider, first)).run()
+    resumed, held = [first.resume_froms], [store.active_lease_for_chunk("ch_1")]
+    for step, (left, following) in enumerate(pairwise(entered), start=1):
+        hub.envelopes["ch_1"] = left
+        hub.apply_responses = [ApplyReply(outcome=ApplyOutcome.NEXT, next_envelope=following)]
+        harness = FakeHarness(handle=WorkerHandle(f"sess-{step}", 100 + step, f"t{step}", 100 + step), verdict="pass")
+        ctx = _ctx(store, hub, provider, harness, minutes=step)
+        Advance(ctx).run()
+        Advance(ctx).run()
+        Pull(ctx).run()
+        resumed.append(harness.resume_froms)
+        held.append(store.active_lease_for_chunk("ch_1"))
+
+    assert resumed == [[None], [None], [None], ["sess-2"]]
+    assert [(lease.session_id, lease.acts_on_hub) for lease in held if lease is not None] == [
+        ("sess-0", False),
+        ("sess-1", True),
+        ("sess-2", False),
+        ("sess-2", False),
+    ]
 
 
 def test_an_empty_pool_falls_back_to_minting_rather_than_erroring(tmp_path: Path):

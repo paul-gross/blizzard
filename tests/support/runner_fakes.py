@@ -2209,6 +2209,7 @@ def make_envelope(
         executor=Executor.RUNNER,
         session=session if session is not None else SessionMode.FRESH,
         session_source=session_source,
+    acts_on_hub: bool = False,
         session_name=session_name,
         session_model=session_model or [],
         session_harnesses=session_harnesses or [],
@@ -2238,6 +2239,7 @@ def make_envelope(
     )
 
 
+        acts_on_hub=acts_on_hub,
 def claimed_outcome(
     chunk_id: str, envelope: Envelope, *, runner_id: str = "r1", route_token: str = "rtok_test"
 ) -> RouteClaimOutcome:

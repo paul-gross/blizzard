@@ -483,6 +483,7 @@ class LeaseRecordStore:
             chunk_id=lease.chunk_id,
             epoch=lease.epoch,
             created_at=lease.created_at,
+            acts_on_hub=lease.acts_on_hub,
         )
         conn.execute(
             self._store.insert(lease_context).values(
