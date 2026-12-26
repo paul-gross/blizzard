@@ -19,12 +19,14 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
 from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
+from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.projects.model import (
     IReadProjectRepository,
     Project,
@@ -32,6 +34,7 @@ from winter_fleet.hub.domain.projects.model import (
     ProjectRequired,
     sole_project,
 )
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.wire.project import ProjectRef, ProjectRequiredBody
 
 PROJECT_REQUIRED = "project_required"
@@ -127,6 +130,39 @@ def tenant_query_project(
 #: ``?project=`` on a runner route, which every project of the runner's tenant answers.
 TenantQueryProject = Annotated[ProjectId | None, Depends(tenant_query_project)]
 QueryProject = Annotated[ProjectId | None, Depends(query_project)]
+
+
+def viewed_query_project(access: RequestAccess, reads: Viewed, project: str | None = None) -> ProjectId | None:
+    """The project ``?project=`` narrows a view to, among those the caller views — ``None`` when the query names none;
+    ``422`` when it names no project, or one the caller does not see, so the two answer alike; ``403`` when it names
+    one they see but do not view."""
+    if project is None:
+        return None
+    found = reads.projects.resolve(project)
+    if found is not None:
+        return found.project_id
+    hidden = reads.projects.hidden(project)
+    if hidden is not None:
+        unknown = partial(problems.unknown_query_project_problem, project)
+        access.require(Permission.FLEET_VIEW, ProjectArea(hidden), not_found=unknown)
+    raise _unprocessable("query", "project", project)
+
+
+ViewedQueryProject = Annotated[ProjectId | None, Depends(viewed_query_project)]
+
+
+def viewed_project_of_call(reads: NarrowedReads) -> Project:
+    """The project a view naming none reads — the only one its caller views; :class:`ProjectRequired`, listing those
+    they view, otherwise. For a view that needs a project only for part of what it was asked."""
+    return sole_project(reads.projects.list_all())
+
+
+def viewed_call_project(reads: Viewed) -> Project:
+    """The project of a view that needs one (:func:`viewed_project_of_call`), as a dependency."""
+    return viewed_project_of_call(reads)
+
+
+ViewedCallProject = Annotated[Project, Depends(viewed_call_project)]
 
 
 def body_project(

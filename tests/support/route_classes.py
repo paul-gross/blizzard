@@ -486,42 +486,10 @@ def _owed(*paths: str) -> frozenset[tuple[str, str]]:
     return frozenset(("GET", path) for path in paths)
 
 
-#: The view routes still reading the tenant's ports rather than the request's narrowed reads: the garden's and the
-#: cadences', then the chunk's and the flows', then the event feeds' and the analytics', then the stream.
+#: The view routes still reading the tenant's ports rather than the request's narrowed reads: the chunk's
+#: and the flows', then the event feeds' and the analytics', then the stream.
 OWED_NARROWING: frozenset[tuple[str, str]] = (
     _owed(
-        "/api/cadences",
-        "/api/cadences/{cadence_id}",
-        "/api/cadences/{cadence_id}/errands",
-        "/api/findings",
-        "/api/findings/classes",
-        "/api/findings/{finding_id}",
-        "/api/garden-proposals",
-        "/api/garden-proposals/{proposal_id}",
-        "/api/projects/{project}/cadences",
-        "/api/projects/{project}/findings",
-        "/api/projects/{project}/findings/classes",
-        "/api/projects/{project}/garden-proposals",
-        "/api/projects/{project}/routines",
-        "/api/projects/{project}/runs",
-        "/api/projects/{project}/runs/{chunk_id}",
-        "/api/projects/{project}/scopes",
-        "/api/projects/{project}/scopes/{slug}",
-        "/api/projects/{project}/scopes/{slug}/routines",
-        "/api/routines",
-        "/api/routines/proposal-counts",
-        "/api/routines/trend",
-        "/api/routines/{routine_id}",
-        "/api/routines/{routine_id}/baselines",
-        "/api/routines/{routine_id}/scopes",
-        "/api/routines/{routine_id}/sweeps",
-        "/api/runs",
-        "/api/runs/{chunk_id}",
-        "/api/scopes",
-        "/api/scopes/{slug}",
-        "/api/scopes/{slug}/routines",
-    )
-    | _owed(
         "/api/backlog",
         "/api/chunk-counts",
         "/api/chunks",

@@ -72,7 +72,9 @@ class RunDetail:
         escalation = body.escalation
         if escalation is not None:
             yield f"  escalated at: {escalation.node_name or 'unknown node'}"
-            yield f"    takeover: {escalation.takeover_command}"
+            # The hub empties both commands for a caller without the tenant-wide view.
+            if escalation.takeover_command:
+                yield f"    takeover: {escalation.takeover_command}"
             if escalation.wrapped_takeover_command:
                 yield f"    takeover (wrapped): {escalation.wrapped_takeover_command}"
         for delivered in body.sets:
