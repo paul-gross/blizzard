@@ -27,18 +27,20 @@ from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.invitations import InvitationService
 from winter_fleet.hub.auth.memberships import TenantMembers
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
-from winter_fleet.hub.auth.permissions import permissions_for
-from winter_fleet.hub.auth.reach import TENANT, Area, Project
+from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, permissions_for
+from winter_fleet.hub.auth.reach import EMPTY_REACH, TENANT, Area, Principal, Project, Session
 from winter_fleet.hub.config import AUTH_MODE_OAUTH
 from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
 from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
 from winter_fleet.hub.store import schema
-from winter_fleet.hub.store.internal.invitation_store import InvitationStore
 from winter_fleet.hub.tenancy import TenantId
 
 #: The tables the roles and grants added, and the invitations that now name a role's id.
 _ADDED = (schema.roles, schema.role_verbs, schema.grant_facts, schema.invitations)
+
+#: A hub administrator who is no member of any tenant.
+_CREATOR = Principal("usr_creator", Session(), None, EMPTY_REACH, HUB_PERMISSIONS)
 
 
 @pytest.fixture
@@ -107,11 +109,9 @@ def test_a_tenant_founded_afterwards_holds_the_three_roles_and_its_first_admins_
 
 def test_a_new_invitation_names_its_roles_id(hub: HubHarness) -> None:
     tenant = _created(hub)
-    service = InvitationService(
-        tenant=lambda: tenant, invitations=InvitationStore(scoped_connections(hub.engine, tenant)), clock=hub.clock
-    )
+    service = hub.resolve(tenant, InvitationService)
 
-    issued = service.issue(email="ivy@example.com", role=Role.CONTRIBUTOR, lifetime_days=7, by="usr_creator")
+    issued = service.issue(email="ivy@example.com", role=Role.CONTRIBUTOR, lifetime_days=7, actor=_CREATOR)
 
     [row] = _rows(hub, schema.invitations, tenant)
     assert row.invitation_id == issued.record.invitation.invitation_id
@@ -127,12 +127,10 @@ def test_an_invitation_to_a_role_the_tenant_lacks_is_refused_and_writes_nothing(
     with hub.engine.begin() as conn:
         for table in (schema.role_verbs, schema.roles):
             conn.execute(hub_scoped(sa.delete(table).where(table.c.tenant_id == tenant)))
-    service = InvitationService(
-        tenant=lambda: tenant, invitations=InvitationStore(scoped_connections(hub.engine, tenant)), clock=hub.clock
-    )
+    service = hub.resolve(tenant, InvitationService)
 
     with pytest.raises(BuiltinRoleMissing):
-        service.issue(email="ivy@example.com", role=Role.GUEST, lifetime_days=7, by="usr_creator")
+        service.issue(email="ivy@example.com", role=Role.GUEST, lifetime_days=7, actor=_CREATOR)
 
     assert _rows(hub, schema.invitations, tenant) == []
 
@@ -141,9 +139,9 @@ def test_a_deleted_tenant_leaves_none_of_its_roles_verbs_grants_or_invitations(h
     founder = seed_user(hub, username="fay", role=Role.PENDING)
     tenant = _created(hub, founder)
     bystander = _created(hub, founder)
-    InvitationService(
-        tenant=lambda: tenant, invitations=InvitationStore(scoped_connections(hub.engine, tenant)), clock=hub.clock
-    ).issue(email="ivy@example.com", role=Role.GUEST, lifetime_days=7, by=founder.user_id)
+    hub.resolve(tenant, InvitationService).issue(
+        email="ivy@example.com", role=Role.GUEST, lifetime_days=7, actor=_actor(founder, tenant).principal()
+    )
     assert all(_rows(hub, table, tenant) for table in _ADDED)
     kept = {table.name: _rows(hub, table, bystander) for table in _ADDED}
 

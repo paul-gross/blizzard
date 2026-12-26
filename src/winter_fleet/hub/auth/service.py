@@ -37,7 +37,7 @@ from winter_fleet.hub.auth.invitations import (
     InvitationAlreadyResolved,
     InvitationOutcome,
     InvitationOutcomeKind,
-    IWriteInvitationRepository,
+    InvitationWriters,
     TenantInvitation,
 )
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository, MembershipFact, record_membership
@@ -55,7 +55,6 @@ from winter_fleet.hub.auth.pkce import Pkce
 from winter_fleet.hub.auth.sessions import IWriteSessionRepository
 from winter_fleet.hub.auth.superuser_bootstrap import IWriteSuperuserBootstrapRepository
 from winter_fleet.hub.auth.users import IWriteUserRepository
-from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _log = get_logger("winter_fleet.hub.auth")
@@ -135,10 +134,6 @@ class Slug:
         ``user`` for a handle that slugifies to nothing (one made entirely of symbols)."""
         slug = _SLUG_DISALLOWED.sub("-", self.handle.strip().lower()).strip("-")
         return slug or "user"
-
-
-#: Opens a tenant's invitation writer over its connections — what a sign-in accepting an invitation writes through.
-InvitationWriters = Callable[[ScopedConnections], IWriteInvitationRepository]
 
 
 class AuthService:

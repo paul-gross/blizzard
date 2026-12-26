@@ -14,7 +14,8 @@ A gate judges in one order:
 A gate ``at`` a :class:`Locator` runs all three before the route. A gate at :data:`anywhere`, :data:`in_body`, or
 :func:`each_of` runs the first alone: the route locates what its body or its listing names and asks
 :meth:`Access.require` (or narrows to :meth:`Access.where`) itself. A second verb an act needs beside its gate is asked
-for the same way. :class:`Access` is the only code that compares a verb with a reach.
+for the same way. :class:`Access` is the only code that compares a verb with a reach, but for the rules of granting
+(``src/winter_fleet/hub/auth/grants.py``), which weigh one reach against another.
 
 Runner and host credentials never pass a gate: a machine credential answers ``403 machine_credential_forbidden``."""
 
@@ -33,6 +34,7 @@ from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.auth_session import AdmittedTenant, caller_of, resolve_tenant
 from winter_fleet.hub.api.problem_exceptions import ProblemFactory, ProblemHTTPException
+from winter_fleet.hub.auth.grants import VerbLacked
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, TENANT_ONLY
 from winter_fleet.hub.auth.reach import ALL_PROJECTS, TENANT, AllProjects, Area, Project, Tenant
@@ -118,6 +120,12 @@ class Access:
         annotate_access(allowed=False, verb=verb)
         return answer
 
+    def lacking(self, refusal: VerbLacked) -> ProblemHTTPException:
+        """The ``403`` naming the verb and area a rule of granting refused the caller for. The gate's allowance on the
+        request's span stands."""
+        area = refusal.area
+        return _refusal(refusal.verb, TENANT_AREA if isinstance(area, Tenant) else self._slug(area.project_id))
+
     def refuse_unheld(self, verb: Permission, *, at_tenant: bool) -> None:
         """``403`` before anything is read when ``verb`` counts nowhere."""
         if not self.held_anywhere(verb):
@@ -184,7 +192,8 @@ def request_access(
     identity = tenant.identity
     if not isinstance(identity, ResolvedIdentity):
         raise ProblemHTTPException(problems.machine_credential_forbidden_problem)
-    annotate_caller(caller_of(request, config), automation_identity=identity.principal().identity)
+    acting_as = identity.principal().identity
+    annotate_caller(caller_of(request, config), automation_identity=None if acting_as is None else acting_as.name)
     return Access(identity, projects)
 
 

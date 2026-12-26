@@ -1,7 +1,7 @@
 """Memberships as facts over a migrated store: the newest fact per ``(tenant, user)`` is in force, a fact with no role
 revokes, a person's memberships span tenants while each tenant's members stay its own, and a membership's role is
-only ``guest``, ``contributor`` or ``admin``. Changing one: nobody changes their own role, a non-member is touched only
-under ``MEMBERSHIP_GRANT_ANY``, a tenant keeps its last admin, and a change to the role in force writes nothing."""
+only ``guest``, ``contributor`` or ``admin``. A change is judged by the rules of granting on what its own unit reads,
+and one to the role in force writes nothing."""
 
 from __future__ import annotations
 
@@ -19,9 +19,10 @@ from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.store.engine import create_engine_from_url
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.grants import GrantFact, LastAdmin, NotAMember, OwnGrant, VerbNeeded
 from winter_fleet.hub.auth.hub_admins import HubAdminFact
 from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
-from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository, TenantGrants
 from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
 from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
 from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
@@ -30,19 +31,14 @@ from winter_fleet.hub.auth.memberships import (
     SET_BY_BOOTSTRAP,
     SET_BY_MIGRATION,
     SET_BY_OPERATOR,
-    LastAdminKept,
-    Member,
     Membership,
-    MembershipChangeRefused,
     MembershipFact,
     MembershipRoleRefused,
-    NotAMember,
     TenantMembers,
-    assignable_roles,
-    membership_change_refusal,
 )
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
 from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.auth.reach import EMPTY_REACH, EVERY_VERB
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.errors import HubStoreErrorFactory
 from winter_fleet.hub.tenancy import TenantId
@@ -180,52 +176,12 @@ def _actor(user_id: str, role: Role | None, *, hub_admin: bool = False) -> Resol
         role=role,
         permissions=permissions_for(role, hub_admin),
         hub_admin=hub_admin,
+        reach=EVERY_VERB if role is Role.ADMIN else EMPTY_REACH,
     )
-
-
-def _subject(user_id: str, role: Role | None, *, hub_admin: bool = False) -> Member:
-    return Member(_user(user_id), _OTHER, role, hub_admin)
 
 
 _ADMIN = _actor("usr_a", Role.ADMIN)
 _GRANT_ANY = ResolvedIdentity("usr_h", "h", "usr_h", _OTHER, None, frozenset({Permission.MEMBERSHIP_GRANT_ANY}), True)
-
-
-@pytest.mark.parametrize(
-    ("actor", "subject", "to_role", "admins", "refused"),
-    [
-        pytest.param(_ADMIN, _subject("usr_b", Role.GUEST), Role.ADMIN, 1, None, id="tenant-admin-grants-admin"),
-        pytest.param(_ADMIN, _subject("usr_b", Role.ADMIN), Role.GUEST, 2, None, id="tenant-admin-demotes-an-admin"),
-        pytest.param(_ADMIN, _subject("usr_b", Role.GUEST, hub_admin=True), None, 1, None, id="hub-admin-subject"),
-        pytest.param(_ADMIN, _subject("usr_a", Role.ADMIN), Role.GUEST, 2, MembershipChangeRefused, id="self"),
-        pytest.param(_ADMIN, _subject("usr_b", None), Role.GUEST, 1, NotAMember, id="non-member"),
-        pytest.param(_GRANT_ANY, _subject("usr_b", None), Role.ADMIN, 0, None, id="grant-any-non-member"),
-        pytest.param(_GRANT_ANY, _subject("usr_h", None), Role.ADMIN, 0, MembershipChangeRefused, id="grant-any-self"),
-        pytest.param(_GRANT_ANY, _subject("usr_b", Role.ADMIN), Role.GUEST, 1, LastAdminKept, id="demote-last-admin"),
-        pytest.param(_GRANT_ANY, _subject("usr_b", Role.ADMIN), None, 1, LastAdminKept, id="revoke-last-admin"),
-        pytest.param(_ADMIN, _subject("usr_b", Role.GUEST), Role.PENDING, 1, MembershipRoleRefused, id="pending"),
-        pytest.param(
-            _ADMIN, _subject("usr_a", Role.ADMIN), Role.SUPERUSER, 1, MembershipRoleRefused, id="role-before-self"
-        ),
-        pytest.param(
-            _ADMIN, _subject("usr_b", None), Role.SUPERUSER, 1, MembershipRoleRefused, id="role-before-non-member"
-        ),
-    ],
-)
-def test_the_membership_change_rules(
-    actor: ResolvedIdentity, subject: Member, to_role: Role | None, admins: int, refused: type[Exception] | None
-) -> None:
-    refusal = membership_change_refusal(actor=actor, subject=subject, to_role=to_role, admins=admins)
-    assert (refusal is None) if refused is None else isinstance(refusal, refused)
-
-
-def test_a_non_member_is_refused_as_an_unknown_user_would_be() -> None:
-    refusal = membership_change_refusal(actor=_ADMIN, subject=_subject("usr_b", None), to_role=Role.GUEST, admins=1)
-    assert str(refusal) == "no such user"
-
-
-def test_the_last_admin_may_only_stay_admin() -> None:
-    assert assignable_roles(actor=_GRANT_ANY, subject=_subject("usr_b", Role.ADMIN), admins=1) == [Role.ADMIN]
 
 
 @pytest.fixture
@@ -237,12 +193,15 @@ def members(engine: sa.Engine, tenants: tuple[TenantId, TenantId]) -> TenantMemb
     for user_id in ("usr_a", "usr_b", "usr_c", "usr_h"):
         users.create(_user(user_id))
     repo = MembershipRepository(connections)
-    repo.record(_fact(_OTHER, "usr_a", Role.ADMIN, minute=0))
-    repo.record(_fact(_OTHER, "usr_b", Role.GUEST, minute=0))
+    grants = GrantRepository(scoped_connections(engine, _OTHER))
+    for user_id, role in (("usr_a", Role.ADMIN), ("usr_b", Role.GUEST)):
+        repo.record(_fact(_OTHER, user_id, role, minute=0))
+        grants.record(GrantFact(user_id, None, grants.builtin_role_id(role), _T0, "usr_a"))
     HubAdminRepository(connections).record(HubAdminFact("usr_h", True, _T0, SET_BY_BOOTSTRAP))
     clock = FixedClock(_T0 + timedelta(hours=1))
     return TenantMembers(
         memberships=repo,
+        grants=TenantGrants(connections),
         hub_admins=HubAdminRepository(connections),
         users=users,
         transactions=IdentityTransactions(connections, errors, HubStoreErrorFactory(structlog.get_logger("test"))),
@@ -299,12 +258,38 @@ def test_a_refused_change_writes_nothing(engine: sa.Engine, members: TenantMembe
 
     with pytest.raises(NotAMember):
         members.change(actor=_ADMIN, subject=members.member(_user("usr_c"), tenant=_OTHER), to_role=Role.GUEST)
-    with pytest.raises(LastAdminKept):
+    with pytest.raises(LastAdmin):
         members.change(actor=_GRANT_ANY, subject=members.member(_user("usr_a"), tenant=_OTHER), to_role=None)
     with pytest.raises(MembershipRoleRefused, match="superuser"):
         members.change(actor=_ADMIN, subject=members.member(_user("usr_b"), tenant=_OTHER), to_role=Role.SUPERUSER)
+    with pytest.raises(MembershipRoleRefused, match="pending"):
+        members.change(actor=_ADMIN, subject=members.member(_user("usr_a"), tenant=_OTHER), to_role=Role.PENDING)
+    with pytest.raises(OwnGrant):
+        members.change(actor=_ADMIN, subject=members.member(_user("usr_a"), tenant=_OTHER), to_role=Role.GUEST)
 
     assert _facts(engine) == before
+
+
+def test_an_admin_demoted_since_their_request_resolved_changes_nobody(
+    engine: sa.Engine, members: TenantMembers
+) -> None:
+    for user_id, role in (("usr_c", Role.ADMIN), ("usr_a", Role.GUEST)):
+        members.change(actor=_GRANT_ANY, subject=members.member(_user(user_id), tenant=_OTHER), to_role=role)
+    before = _facts(engine)
+
+    with pytest.raises(VerbNeeded):
+        members.change(actor=_ADMIN, subject=members.member(_user("usr_b"), tenant=_OTHER), to_role=Role.ADMIN)
+
+    assert _facts(engine) == before
+
+
+def test_a_grant_the_membership_role_does_not_show_is_still_changed(engine: sa.Engine, members: TenantMembers) -> None:
+    grants = GrantRepository(scoped_connections(engine, _OTHER))
+    grants.record(GrantFact("usr_b", None, None, _T0, "usr_a"))
+
+    members.change(actor=_ADMIN, subject=members.member(_user("usr_b"), tenant=_OTHER), to_role=Role.GUEST)
+
+    assert [g.role.builtin for g in grants.grants_of("usr_b")] == ["guest"]
 
 
 def test_the_listing_holds_the_tenants_members_alone(
