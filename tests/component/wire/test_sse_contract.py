@@ -91,15 +91,22 @@ _CASE_IDS = [f"{scope.name}:{kind}:{case_name}" for scope, kind, case_name, _ in
 #: carries them, the ``publish_*`` call does not.
 _BROKER_JUDGED: dict[str, frozenset[str]] = {"chunk-changed": frozenset({"terminal"})}
 
+#: What a hub ``publish_*`` takes beside the payload, to route the frame: it never reaches the golden.
+_ROUTED: dict[str, dict[str, Any]] = {
+    "queue-changed": {"projects": ["proj_1"]},
+    "flow-changed": {"project_id": "proj_1"},
+}
+
 
 def _publish(broker: _HubEventBroker | _RunnerEventBroker, kind: str, payload: dict[str, Any]) -> None:
     """Drive the real ``publish_*`` helper for ``kind`` with the case's own payload as
     its keyword arguments — every ``publish_*`` builds its payload from exactly the
-    kwargs the case names, less the fields the broker judges (:data:`_BROKER_JUDGED`),
+    kwargs the case names, less the fields the broker judges (:data:`_BROKER_JUDGED`) and plus
+    those that only route the frame (:data:`_ROUTED`),
     so the golden doubles as the call."""
     method = getattr(broker, "publish_" + kind.replace("-", "_"))
     judged = _BROKER_JUDGED.get(kind, frozenset())
-    method(**{name: value for name, value in payload.items() if name not in judged})
+    method(**{name: value for name, value in payload.items() if name not in judged}, **_ROUTED.get(kind, {}))
 
 
 class TestCorpusClosure:

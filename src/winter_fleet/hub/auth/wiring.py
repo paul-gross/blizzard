@@ -21,7 +21,7 @@ from winter_fleet.foundation.platform_tracing.handle import IInstrumentClient
 from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService
-from winter_fleet.hub.auth.grants import IReadTenantGrants
+from winter_fleet.hub.auth.grants import IReachListener, IReadTenantGrants
 from winter_fleet.hub.auth.hub_admins import HubAdministrators
 from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.identity_transaction import IIdentityTransactions
@@ -95,6 +95,7 @@ def auth_service(
     transactions: IdentityTransactions,
     invitations: InvitationWriters,
     source: HubConfigSource,
+    reach: IReachListener,
 ) -> AuthService:
     """Mint, resolve and slide sessions over the identity repositories, their lengths read live through ``source``."""
     return AuthService(
@@ -111,6 +112,7 @@ def auth_service(
         invitations=invitations,
         idle_ttl=lambda: source.current().auth.session_idle,
         absolute_max_age=lambda: source.current().auth.session_max_age,
+        reach=reach,
     )
 
 
@@ -121,6 +123,7 @@ def tenant_members(
     transactions: IdentityTransactions,
     facts: AuthFactsService,
     clock: IClock,
+    reach: IReachListener,
 ) -> TenantMembers:
     """Change a tenant's memberships in one identity unit of work."""
     return TenantMembers(
@@ -130,6 +133,7 @@ def tenant_members(
         transactions=transactions,
         auth_facts=facts,
         clock=clock,
+        reach=reach,
     )
 
 

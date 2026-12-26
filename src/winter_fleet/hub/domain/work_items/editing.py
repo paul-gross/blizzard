@@ -148,14 +148,15 @@ class CreatedWorkItem:
 @dataclass(frozen=True)
 class WithdrawnWorkItem:
     """The result of withdrawing a hub-owned work item — the item itself,
-    plus the cascade-deleted holder chunk's id, its pre-delete status, and the fresh
-    ``chunk_deleted.id`` when withdrawal cascaded into deleting an unacquired holder;
-    all three ``None`` when it did not."""
+    plus the cascade-deleted holder chunk's id, its pre-delete status, the fresh
+    ``chunk_deleted.id``, and its project when withdrawal cascaded into deleting an unacquired holder;
+    all four ``None`` when it did not."""
 
     item: HubWorkItem
     deleted_chunk_id: str | None = None
     deleted_chunk_status: str | None = None
     deleted_chunk_fact_id: int | None = None
+    deleted_chunk_project: ProjectId | None = None
 
 
 class WithdrawalLostToClosure(WorkItemNotEditable):
@@ -345,7 +346,11 @@ class WorkItemEditService:
         updated = self._items.get(item.source, item.ref)
         assert updated is not None
         withdrawn = WithdrawnWorkItem(
-            item=updated, deleted_chunk_id=holder, deleted_chunk_status=prev_status, deleted_chunk_fact_id=deleted_id
+            item=updated,
+            deleted_chunk_id=holder,
+            deleted_chunk_status=prev_status,
+            deleted_chunk_fact_id=deleted_id,
+            deleted_chunk_project=chunk.project_id,
         )
         if updated.closure is not WorkItemClosure.WITHDRAWN:
             raise WithdrawalLostToClosure(updated, withdrawn)

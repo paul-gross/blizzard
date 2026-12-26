@@ -33,8 +33,12 @@ ignores unknown `event:` kinds and unknown payload fields, which is what makes a
   golden's use of one or the other is exact and both sides must honor it.
 - **Comment frames carry no `data:` line and are never surfaced as events** — the reserved open-of-stream comment and
   the periodic keepalive comment, both named in `manifest.json`.
-- **`id` is monotonic and is the reconnect cursor** (`Last-Event-ID`); it is not part of any golden payload, since it is
+- **`id` is the reconnect cursor, and monotonic** (`Last-Event-ID`); it is not part of any golden payload, since it is
   assigned per-broadcast rather than per-kind.
+- **A hub viewer who sees only some projects gets a narrowed stream**: only the frames touching those projects, each
+  under a random `id` rather than a number, with `runner_id`, `runner_name` and `key` omitted. `Last-Event-ID` resumes
+  from such an `id`; a number is unknown there, and replays the ring like any unknown id. Every golden is the payload of
+  a viewer who sees the whole tenant.
 - **`?from=latest` joins at the latest event**: the stream skips the replay ring and sends exactly the events published
   after its subscription registered. A readable `Last-Event-ID` at or below the latest id still wins, so an
   `EventSource` reconnect resumes; a missing, malformed, or past-latest one joins at the latest. An unknown `from`
