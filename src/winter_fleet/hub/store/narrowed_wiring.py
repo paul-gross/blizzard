@@ -8,6 +8,7 @@ from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.scopes.narrowed import (
+    NarrowedActReads,
     NarrowedCheckReads,
     NarrowedChunkReads,
     NarrowedCredentialReads,
@@ -27,6 +28,7 @@ from winter_fleet.hub.scopes.narrowed import (
     NarrowedWorkSourceReads,
 )
 from winter_fleet.hub.store.errors import HubStoreConnections
+from winter_fleet.hub.store.internal.act_store import ActStore
 from winter_fleet.hub.store.internal.check_definitions import CheckDefinitionStore
 from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
@@ -88,6 +90,7 @@ class NarrowedReadsOpener:
             tenant_view=tenant_view,
             units=NarrowedReadUnits(HubReadUnits(store)),
             chunks=NarrowedChunkReads(ChunkRecordStore(store, self._clock)),
+            acts=NarrowedActReads(ActStore(store)),
             projects=NarrowedProjectReads(ProjectStore(store)),
             links=NarrowedLinkReads(ProjectLinkStore(store)),
             checks=NarrowedCheckReads(CheckDefinitionStore(store)),

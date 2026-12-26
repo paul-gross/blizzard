@@ -44111,7 +44111,7 @@
     },
     "/api/chunks/{chunk_id}/acts": {
       "get": {
-        "description": "Who did what to CHUNK, newest first, each person by their current username. ``cursor`` is a prior page's\n``next_cursor``; 422 for one that names no act on CHUNK. 404 for an unknown chunk or one the caller cannot see. A\nrunner's name is shown only to a caller holding ``fleet:view`` across the tenant.",
+        "description": "Who did what to CHUNK, newest first, each person by their current username. ``cursor`` is a prior page's\n``next_cursor``; 422 for one that names no act on CHUNK. 404 for an unknown chunk or one the caller cannot see. An\nact on something of a project the caller cannot see is left out. A runner's name is shown only to a caller\nholding ``fleet:view`` across the tenant.",
         "operationId": "list_chunk_acts_api_chunks__chunk_id__acts_get",
         "parameters": [
           {

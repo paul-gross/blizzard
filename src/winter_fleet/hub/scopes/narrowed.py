@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from winter_fleet.foundation.marks import Icon
+from winter_fleet.hub.domain.accountability.ports import ActPage, IReadActRepository
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import Chunk, HubWorkItem, WorkRef
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -91,6 +92,17 @@ class NarrowedChunkReads:
 
     def list_all(self) -> list[Chunk]:
         return self._records.list_all()
+
+
+class NarrowedActReads:
+    """The acts on what the projects a narrowed request may read hold. An act naming no project, or a hidden one, is
+    not among them, the chunk it was done to visible or not."""
+
+    def __init__(self, acts: IReadActRepository) -> None:
+        self._acts = acts
+
+    def chunk_acts(self, chunk_id: str, *, cursor: str | None, limit: int) -> ActPage:
+        return self._acts.chunk_acts(chunk_id, cursor=cursor, limit=limit)
 
 
 class NarrowedProjectReads:
@@ -416,6 +428,7 @@ class NarrowedReads:
     tenant_view: bool
     units: NarrowedReadUnits
     chunks: NarrowedChunkReads
+    acts: NarrowedActReads
     projects: NarrowedProjectReads
     links: NarrowedLinkReads
     checks: NarrowedCheckReads

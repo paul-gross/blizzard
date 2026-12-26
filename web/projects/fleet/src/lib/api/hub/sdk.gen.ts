@@ -595,8 +595,9 @@ export const patchChunkApiChunksChunkIdPatch = <ThrowOnError extends boolean = f
  * List Chunk Acts
  *
  * Who did what to CHUNK, newest first, each person by their current username. ``cursor`` is a prior page's
- * ``next_cursor``; 422 for one that names no act on CHUNK. 404 for an unknown chunk or one the caller cannot see. A
- * runner's name is shown only to a caller holding ``fleet:view`` across the tenant.
+ * ``next_cursor``; 422 for one that names no act on CHUNK. 404 for an unknown chunk or one the caller cannot see. An
+ * act on something of a project the caller cannot see is left out. A runner's name is shown only to a caller
+ * holding ``fleet:view`` across the tenant.
  */
 export const listChunkActsApiChunksChunkIdActsGet = <ThrowOnError extends boolean = false>(options: Options<ListChunkActsApiChunksChunkIdActsGetData, ThrowOnError>): RequestResult<ListChunkActsApiChunksChunkIdActsGetResponses, ListChunkActsApiChunksChunkIdActsGetErrors, ThrowOnError> => (options.client ?? client).get<ListChunkActsApiChunksChunkIdActsGetResponses, ListChunkActsApiChunksChunkIdActsGetErrors, ThrowOnError>({ url: '/api/chunks/{chunk_id}/acts', ...options });
 

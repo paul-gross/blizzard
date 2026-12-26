@@ -587,6 +587,29 @@ def test_the_list_is_missing_for_a_chunk_the_caller_cannot_see(tmp_path: Path) -
     assert hidden.json()["type"] == unknown.json()["type"]
 
 
+def test_the_list_leaves_out_an_act_on_something_of_a_project_the_caller_cannot_see(tmp_path: Path) -> None:
+    world = _World(tmp_path)
+    hub = world.hub
+    chunk_id = world.ready()
+    beta = seed_project(hub.engine, "beta")
+    with hub.engine.begin() as conn:
+        act = conn.execute(hub_scoped(sa.select(s.acts).limit(1))).mappings().one()
+        hidden = {**act, "act_id": "act_hidden", "project_id": beta, "subject_name": "beta's own"}
+        conn.execute(hub_scoped(sa.insert(s.acts).values(hidden)))
+    viewer = seed_role(hub, [Permission.FLEET_VIEW])
+    everywhere = seed_member_with(hub, "wide", {None: viewer})
+    in_project = seed_member_with(hub, "narrow", {world.project: viewer})
+    hub.client.cookies.clear()
+    path = f"/api/chunks/{chunk_id}/acts"
+
+    def listed(headers: dict[str, str]) -> set[str]:
+        return {entry["act_id"] for entry in hub.client.get(path, headers=headers).json()["entries"]}
+
+    assert listed(everywhere) - listed(in_project) == {"act_hidden"}
+    assert listed(in_project) == {row.act_id for row in world.acts()} - {"act_hidden"}
+    assert hub.client.get(f"{path}?cursor=act_hidden", headers=in_project).status_code == 422
+
+
 def test_a_runner_s_name_is_shown_only_with_the_tenant_wide_view(tmp_path: Path) -> None:
     world = _World(tmp_path)
     hub = world.hub
