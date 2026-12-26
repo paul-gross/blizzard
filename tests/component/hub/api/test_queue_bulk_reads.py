@@ -346,7 +346,9 @@ def _seed_ordered(tmp_path: Path, path: str, promote: bool, *, off_page_refs: in
         )
         for i in range(5)
     ]
-    assert hub.client.put(path, json={"chunk_ids": ids}).status_code == 200
+    # Reversed first: a reorder to the order already standing writes no position.
+    for order in (ids[::-1], ids):
+        assert hub.client.put(path, json={"chunk_ids": order}).status_code == 200
     return hub, ids
 
 
@@ -401,6 +403,12 @@ def test_whole_list_renderings_read_edges_only_for_the_chunks_they_render(
                 f"/api/chunks/{dependent}/dependencies", json={"prerequisite_chunk_id": prerequisite}
             )
             assert declared.status_code == 202, declared.text
+        # Chunks minted together rank in no fixed order, and a reorder that changes nothing writes nothing: reverse the
+        # list first, so standing the moved chunk last writes every member's position and each measured reorder writes.
+        standing = [*([] if ready else [prerequisite]), *rendered]
+        for order in (standing[::-1], standing):
+            stood = hub.client.put("/api/queue" if ready else "/api/backlog", json={"chunk_ids": order})
+            assert stood.status_code == 200, stood.text
         body = {
             "GET": None,
             "PUT": {"chunk_ids": [rendered[1]]},
