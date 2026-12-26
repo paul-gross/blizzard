@@ -22,6 +22,7 @@ from winter_fleet.hub.auth.facts import AuthFactsService
 from winter_fleet.hub.auth.grants import (
     GrantChoices,
     GrantFact,
+    IReachListener,
     IReadTenantGrants,
     TenantStanding,
     grant_refusal,
@@ -168,6 +169,7 @@ class TenantMembers:
         transactions: IIdentityTransactions,
         auth_facts: AuthFactsService,
         clock: IClock,
+        reach: IReachListener,
     ) -> None:
         self._memberships = memberships
         self._grants = grants
@@ -176,6 +178,7 @@ class TenantMembers:
         self._transactions = transactions
         self._auth_facts = auth_facts
         self._clock = clock
+        self._reach = reach
 
     def member(self, user: User, *, tenant: TenantId) -> Member:
         """``user`` as ``tenant`` sees them."""
@@ -212,7 +215,8 @@ class TenantMembers:
         ``subject`` names the user and tenant; everything the rules judge, the actor's own reach included, is read
         again inside the unit. The unit first takes the open tenant's lock, so a tenant closed or deleted meanwhile
         raises and nothing is written. Raises :class:`MembershipRoleRefused` or a ``GrantRefusal``. A change to the
-        role already in force writes nothing."""
+        role already in force writes nothing; one that commits is told
+        to the reach listener."""
         if to_role is not None and to_role not in MEMBERSHIP_ROLES:
             raise MembershipRoleRefused(to_role)
         with self._transactions.begin() as writes:
@@ -247,6 +251,7 @@ class TenantMembers:
                 to_role=to_role,
                 into=writes.auth_facts,
             )
+        self._reach.reach_changed(current.tenant, current.user.user_id)
         return replace(current, role=to_role)
 
 

@@ -143,6 +143,16 @@ DIRECT_PRODUCERS = {
             "problem_response(problems.runner_lifecycle_conflict_problem(exc, instance=http_request.url.path))",
         },
     },
+    ("POST", "/api/fleet/sign-ins/confirm"): {
+        "auth.RunnerAuth.demand": {
+            "ProblemHTTPException(problems.authentication_revoked_problem)",
+            "ProblemHTTPException(problem)",
+        },
+        **_TENANT,
+        "fleet_sign_ins.confirm": {
+            "problem_response(problems.sign_in_ended_problem(exc, instance=request.url.path))",
+        },
+    },
 }
 
 # Framework 422 validation and the generic unhandled-error 500 are not

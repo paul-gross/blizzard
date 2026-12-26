@@ -11,6 +11,9 @@
     [canPause]="canPause()"
     [pendingRunnerIds]="pendingRunnerIds()"
     [actionError]="actionError()"
+    [canMove]="order.allowed()"
+    [moving]="order.busy()"
+    (moveHost)="order.move($event)"
     (togglePause)="toggle($event)"
   />
 } @else {

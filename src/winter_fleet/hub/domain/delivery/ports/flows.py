@@ -160,8 +160,11 @@ class IFlowChangePublisher(Protocol):
         kind: FlowChangeKind,
         submission_id: str,
         chunk_id: str,
+        project_id: str | None,
         outcome: str | None = None,
-    ) -> int: ...
+    ) -> int:
+        """``project_id`` is the chunk's project, ``None`` when it is unknown."""
+        ...
 
 
 class IWriteFlows(IReadFlows, Protocol):

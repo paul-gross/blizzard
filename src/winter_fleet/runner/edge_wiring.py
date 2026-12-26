@@ -31,19 +31,24 @@ from winter_fleet.runner.composition import (
     app_jwks_cache,
     app_session_length,
     app_session_secret,
+    app_sign_in_confirmer,
     app_trusted_proxies,
     borrowed_runner_registry,
     build_host_settings_application,
     federation_settings,
     host_declared_subscriptions,
+    host_free_hub_answers,
     host_free_runner_config,
     host_free_runner_events,
     host_free_selftests,
     host_free_sign_in,
+    host_free_sign_in_credential,
     host_free_tool_profile,
+    host_hub_answers,
     host_readiness,
     host_served_workspaces,
     host_sign_in,
+    host_sign_in_credential,
     hub_proxies,
     open_app_hub_client,
     open_archived_transcript_client,
@@ -141,8 +146,8 @@ def register_hosted_runners(registry: Registry, *, store_hosts: bool, registered
 
 def register_app_edges(registry: Registry) -> None:
     """The app-level services every graph an app serves from derives from its config, clock, hub client and sign-in
-    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret and length, federation settings
-    and controlled clock."""
+    client: the hub auth mode, JWKS cache, trusted proxies, hub origin, session secret and length, federation settings,
+    the ask of the hub about a signed-in person and controlled clock."""
     registry.factory(app_hub_auth_mode, lifetime=Lifetime.PROCESS)
     registry.factory(app_jwks_cache, lifetime=Lifetime.PROCESS)
     registry.factory(app_trusted_proxies, lifetime=Lifetime.PROCESS)
@@ -150,6 +155,7 @@ def register_app_edges(registry: Registry) -> None:
     registry.factory(app_session_secret, lifetime=Lifetime.PROCESS)
     registry.factory(app_session_length, lifetime=Lifetime.PROCESS)
     registry.factory(federation_settings, lifetime=Lifetime.PROCESS)
+    registry.factory(app_sign_in_confirmer, lifetime=Lifetime.PROCESS)
     registry.factory(app_controlled_clock, lifetime=Lifetime.PROCESS)
 
 
@@ -161,6 +167,8 @@ def register_host_app(registry: Registry) -> None:
     registry.factory(served_runner_registry, lifetime=Lifetime.PROCESS)
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
     registry.factory(host_sign_in, lifetime=Lifetime.PROCESS)
+    registry.factory(host_sign_in_credential, lifetime=Lifetime.PROCESS)
+    registry.factory(host_hub_answers, lifetime=Lifetime.PROCESS)
     registry.factory(host_served_workspaces, lifetime=Lifetime.PROCESS)
     registry.factory(host_declared_subscriptions, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
@@ -206,6 +214,8 @@ def register_host_free_app(registry: Registry) -> None:
     registry.context(port(HostServedWorkspaces), lifetime=Lifetime.PROCESS)
     registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
     registry.factory(host_free_sign_in, lifetime=Lifetime.PROCESS)
+    registry.factory(host_free_sign_in_credential, lifetime=Lifetime.PROCESS)
+    registry.factory(host_free_hub_answers, lifetime=Lifetime.PROCESS)
     registry.factory(unsupplied(ReadinessService | None), lifetime=Lifetime.PROCESS)
     registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
     registry.optional(port(RunnerStartFailures), None, lifetime=Lifetime.PROCESS)

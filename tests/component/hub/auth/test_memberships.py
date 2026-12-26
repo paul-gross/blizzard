@@ -39,6 +39,7 @@ from winter_fleet.hub.auth.memberships import (
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
 from winter_fleet.hub.auth.permissions import permissions_for
 from winter_fleet.hub.auth.reach import EMPTY_REACH, EVERY_VERB
+from winter_fleet.hub.events.brokers import TenantBrokers
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.errors import HubStoreErrorFactory
 from winter_fleet.hub.tenancy import TenantId
@@ -207,6 +208,7 @@ def members(engine: sa.Engine, tenants: tuple[TenantId, TenantId]) -> TenantMemb
         transactions=IdentityTransactions(connections, errors, HubStoreErrorFactory(structlog.get_logger("test"))),
         auth_facts=AuthFactsService(facts=AuthFactsRepository(connections), clock=clock),
         clock=clock,
+        reach=TenantBrokers(),
     )
 
 

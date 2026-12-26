@@ -37,6 +37,7 @@ from winter_fleet.hub.auth.permissions import permissions_for
 from winter_fleet.hub.auth.service import PROVIDER_LOGIN_STATE_KIND, AuthService
 from winter_fleet.hub.config import AuthConfig
 from winter_fleet.hub.domain.kernel.locks import HubLock
+from winter_fleet.hub.events.brokers import TenantBrokers
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.tenancy import StoreScope, TenantId
 
@@ -317,6 +318,7 @@ def _service(
         hub_admins=identity.hub_admins,
         transactions=_FakeTransactions(writes),
         invitations=_no_invitations,
+        reach=TenantBrokers(),
         idle_ttl=idle_ttl if callable(idle_ttl) else lambda: idle_ttl,
         absolute_max_age=absolute_max_age if callable(absolute_max_age) else lambda: absolute_max_age,
         **kwargs,

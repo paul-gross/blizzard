@@ -17,6 +17,7 @@ from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.delivery.action_loop import ActionLoop
 from winter_fleet.hub.delivery.action_pass import ActionPassDriver
 from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.flow_driver import StepWake
 from winter_fleet.hub.delivery.flow_turn import ITurnPublisher, TurnRunner
 from winter_fleet.hub.delivery.hub_node import HubNodeRouter
@@ -56,6 +57,7 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     TurnRunner,
     ITurnPublisher,
     IFlowChangePublisher,
+    FlowAnnouncer,
 )
 
 
@@ -92,6 +94,7 @@ def register_tenant(registry: Registry) -> None:
     registry.factory(turn_runner, lifetime=Lifetime.TENANT)
     registry.factory(turn_publisher, lifetime=Lifetime.TENANT)
     registry.factory(flow_change_publisher, lifetime=Lifetime.TENANT)
+    registry.service(FlowAnnouncer, lifetime=Lifetime.TENANT)
 
 
 def register_tenant_absent(registry: Registry) -> None:
@@ -125,7 +128,7 @@ def turn_publisher(events: EventBroker) -> ITurnPublisher:
 
 
 def flow_change_publisher(events: EventBroker) -> IFlowChangePublisher:
-    """What the flow driver announces a flow's change through: the tenant's broker."""
+    """What a flow's change is announced through: the tenant's broker."""
     return events
 
 
@@ -187,6 +190,7 @@ def turn_runner(
     router: HubNodeRouter,
     events: EventLogService,
     publisher: ITurnPublisher,
+    flow_announcer: FlowAnnouncer,
     clock: IClock,
     repositories: IReadRepositoryRecordRepository,
     forge_records: IReadForgeRepository,
@@ -218,6 +222,7 @@ def turn_runner(
         router=router,
         events=events,
         publisher=publisher,
+        flow_announcer=flow_announcer,
         clock=clock,
         repositories=repositories,
         forge_records=forge_records,

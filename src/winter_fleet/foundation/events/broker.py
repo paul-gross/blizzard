@@ -1,31 +1,52 @@
 """The kind-agnostic SSE event broker.
-Every published event carries a **monotonic id** and reaches every open connection live,
-with a bounded tail (``history``) a reconnect replays from its ``Last-Event-ID``.
-Publishers run on worker threads, subscribers on the event loop, so :meth:`publish`
-crosses over with ``loop.call_soon_threadsafe``. A closed broker ends every connection it
-holds. Nothing here knows an event's kind."""
+Every published event carries a **monotonic id** and reaches every open connection live, with a bounded tail
+(``history``) a reconnect replays from its ``Last-Event-ID``. It also carries a random ``cursor`` and the projects it
+touches, neither in its payload, for a subscriber sent only some projects' events. Publishers run on worker threads and
+subscribers on the event loop, so :meth:`publish` crosses over with ``loop.call_soon_threadsafe``. A closed broker ends
+every connection it holds. Nothing here knows an event's kind."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import json
+import secrets
 import threading
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import final
 
 from winter_fleet.foundation.roles import domain_model
+
+#: The random bytes of an event's cursor.
+_CURSOR_BYTES = 16
+
+
+@final
+@domain_model
+@dataclass(frozen=True)
+class TenantOnly:
+    """What an event touching no project touches: a subscriber sent only some projects' events never gets it."""
+
+
+TENANT_ONLY = TenantOnly()
+
+#: The ids of the projects an event touches, or that it is the tenant's alone.
+type Touches = TenantOnly | frozenset[str]
 
 
 @domain_model
 @dataclass(frozen=True)
 class Event:
-    """One broadcast event: its monotonic id, its type, and its JSON payload."""
+    """One broadcast event: its monotonic id, its type, its JSON payload, the random cursor that names it without
+    counting, and what it touches."""
 
     id: int
     type: str
     data: str  # JSON-encoded payload
+    cursor: str
+    touches: Touches = TENANT_ONLY
 
     def framed(self) -> str:
         """The ``text/event-stream`` frame — ``id`` first so a reconnect resumes."""
@@ -36,8 +57,8 @@ class Event:
 @dataclass(eq=False, slots=True)
 class Subscriber:
     """One live SSE connection: its event queue, the loop that drains it, the principal it was opened
-    for (``None`` when its daemon names none), the session key it was opened under (``None`` when it names
-    none), and the signal that it has ended — its broker closed, or
+    for (``None`` when its daemon names none), the automation identity it acts as and the session key it was opened
+    under (each ``None`` when it names none), and the signal that it has ended — its broker closed, or
     its owner was ended — set after every event published before the end is queued. ``joined_at`` is the
     broker's latest event id when it registered: an event above it reaches the queue, one at or below never does."""
 
@@ -46,6 +67,7 @@ class Subscriber:
     owner: str | None = None
     joined_at: int = 0
     session: str | None = None
+    identity: str | None = None
     ended: asyncio.Event = field(default_factory=asyncio.Event, init=False)
 
 
@@ -61,15 +83,16 @@ class EventBroker:
 
     # --- publish -------------------------------------------------------------
 
-    def publish(self, event_type: str, payload: dict[str, object]) -> int:
-        """Record a typed event and fan it out live to every open connection.
+    def publish(self, event_type: str, payload: dict[str, object], *, touches: Touches = TENANT_ONLY) -> int:
+        """Record a typed event touching ``touches`` and fan it out live to every open connection.
 
         Returns the event's monotonic id. Minting the id, appending to the ring, and
         snapshotting the subscriber set happen under the lock; the handoff does not."""
         data = json.dumps(payload)
+        cursor = secrets.token_hex(_CURSOR_BYTES)
         with self._lock:
             self._next_id += 1
-            event = Event(id=self._next_id, type=event_type, data=data)
+            event = Event(id=self._next_id, type=event_type, data=data, cursor=cursor, touches=touches)
             self._history.append(event)
             subscribers = list(self._subscribers)
         for sub in subscribers:
@@ -81,15 +104,17 @@ class EventBroker:
 
     # --- subscription --------------------------------------------------------
 
-    def subscribe(self, owner: str | None = None, session: str | None = None) -> Subscriber:
-        """Register a live connection opened for ``owner`` under ``session``, capturing the running loop for
-        the handoff. A connection to a closed broker is ended from the start. The latest event id is recorded in
-        the same lock acquisition that registers the connection, so it splits events exactly into those the
+    def subscribe(
+        self, owner: str | None = None, session: str | None = None, *, identity: str | None = None
+    ) -> Subscriber:
+        """Register a live connection opened for ``owner``, acting as ``identity``, under ``session``, capturing the
+        running loop for the handoff. A connection to a closed broker is ended from the start. The latest event id is
+        recorded in the same lock acquisition that registers the connection, so it splits events exactly into those the
         connection was queued and those it was not."""
         queue: asyncio.Queue[Event] = asyncio.Queue()
         loop = asyncio.get_running_loop()
         with self._lock:
-            sub = Subscriber(queue, loop, owner, self._next_id, session)
+            sub = Subscriber(queue, loop, owner, self._next_id, session, identity)
             if self._closed:
                 sub.ended.set()
             else:
@@ -140,6 +165,11 @@ class EventBroker:
         """The buffered events newer than ``last_event_id`` — the reconnect replay tail."""
         with self._lock:
             return [e for e in self._history if e.id > last_event_id]
+
+    def id_at(self, cursor: str) -> int | None:
+        """The id of the buffered event ``cursor`` names, or ``None`` when the ring holds none."""
+        with self._lock:
+            return next((e.id for e in self._history if e.cursor == cursor), None)
 
     def latest_id(self) -> int:
         """The id of the most recently published event (0 before any publish)."""

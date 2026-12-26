@@ -188,3 +188,16 @@ export function resolveSelection(groups: HostGroups<RunnerRow>, id: string | nul
 export function firstFleetId(list: FleetList): string | null {
   return list.hosts[0]?.id ?? list.hostless[0]?.id ?? null;
 }
+
+export interface HostMove {
+  readonly hostId: string;
+  readonly position: { before: string } | { after: string };
+}
+
+/** Anchor to a visible neighbour, even when a project lens hides intervening hosts. */
+export function hostMove(ids: readonly string[], from: number, to: number): HostMove | null {
+  const hostId = ids[from];
+  const anchor = ids[to];
+  if (!hostId || !anchor || hostId === anchor) return null;
+  return { hostId, position: from < to ? { after: anchor } : { before: anchor } };
+}

@@ -16,6 +16,8 @@ from winter_fleet.cli.main import blizzard
 HERE = Path(__file__).parent
 # Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks `context`.
 LOCAL = {"help", "context"}
+# Direct peer coverage in work_commands.host_order; no Python registration.
+NATIVE_ONLY: dict[str, set[str]] = {"hub": {"runner-host move"}, "runner": set()}
 ROOT = HERE.parents[1]
 # Hub commands that call a project's route. Without --project the native client reads the tenant's projects first,
 # where the Python one calls the same path without its project.
@@ -185,13 +187,15 @@ def reconcile(role: str, cases: list[str]) -> None:
     assert probe(role, group, "lst", 2).startswith("error: unknown command 'lst'\ntip: did you mean 'list'?\n")
     saved = ledger(role)
     registrations = live(role)
-    assert set(registrations) == set(saved), set(registrations) ^ set(saved)
+    native = NATIVE_ONLY[role]
+    assert {key for key, row in saved.items() if row.get("native_only")} == native
+    assert set(registrations) == set(saved) - native, set(registrations) ^ (set(saved) - native)
     catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text(), object_pairs_hook=unique)[
         "commands"
     ]
     implemented = {k for k, v in saved.items() if v["state"] == "implemented"}
     assert implemented == set(catalog), implemented ^ set(catalog)
-    assert len(implemented) == (205 if role == "hub" else 60)
+    assert len(implemented) == (206 if role == "hub" else 60)
     excluded = {k for k, v in saved.items() if v["state"] == "excluded"}
     assert excluded == set(
         (
@@ -205,8 +209,9 @@ def reconcile(role: str, cases: list[str]) -> None:
     foundation = "status" if role == "hub" else "start"
     assert foundation in implemented and len(set(cases)) == len(cases) == (24 if role == "hub" else 26)
     for key, row in saved.items():
-        cmd, aliases = registrations[key]
-        assert (row["grammar"], row["hidden"], row["aliases"]) == (grammar(cmd), cmd.hidden, aliases), key
+        if key not in native:
+            cmd, aliases = registrations[key]
+            assert (row["grammar"], row["hidden"], row["aliases"]) == (grammar(cmd), cmd.hidden, aliases), key
         assert not row["enabled"], key
         if key in excluded:
             assert not row["owner"]
@@ -222,19 +227,22 @@ def reconcile(role: str, cases: list[str]) -> None:
             assert bool(row["evidence"]["peer"]) == ((role, key) != ("hub", "settings unset")), key
         meta = catalog[key]
         assert meta["area"] == row["owner"].replace("-", "_"), key
-        assert meta.get("hidden", False) == cmd.hidden and meta.get("aliases", []) == aliases, key
+        assert meta.get("hidden", False) == row["hidden"] and meta.get("aliases", []) == row["aliases"], key
         if key == foundation:
             assert row["owner"] == ("queue" if role == "hub" else "pause")
             assert set(row["branches"]) == set(row["cases"]) == set(cases) and cases, f"{role} {key}: coverage drift"
         parts = key.split()
         for i, name in enumerate(parts):
             children = groups.setdefault(" ".join(parts[:i]), set())
-            if not cmd.hidden:
+            if not row["hidden"]:
                 children.add(name)
         # `help` reads only the command's words, so a trailing valued option or `--` cannot make it run.
         valued = next(("--" + p["key"] for p in meta.get("params", []) if not p.get("argument")), "")
         for path in spellings(key, row):
-            check_leaf(role, path, cmd, meta, row)
+            if key in native:
+                assert probe(role, path, "--help").startswith(meta["summary"] + "\n")
+            else:
+                check_leaf(role, path, registrations[key][0], meta, row)
             assert probe(role, f"help {path} {valued}", "--") == probe(role, path, "--help"), (role, path)
     for path, children in groups.items():
         shown = probe(role, path, "--help")

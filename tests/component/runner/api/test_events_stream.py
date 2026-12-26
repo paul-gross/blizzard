@@ -18,10 +18,14 @@ from starlette.requests import Request
 from starlette.types import Message, Scope
 
 from tests.support.config_inputs import export_runner_app
+from winter_fleet.foundation.clock import SystemClock
 from winter_fleet.foundation.events.broker import EventBroker
 from winter_fleet.foundation.events.stream import DEFAULT_KEEPALIVE_SECONDS, Stream
 from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.runner.api.app_roles import SessionSecret
 from winter_fleet.runner.api.events import RESERVED_COMMENT, events_stream
+from winter_fleet.runner.api.federation import HumanLane
+from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
 from winter_fleet.runner.events.broker import EventBroker as RunnerEventBroker
 
 
@@ -38,7 +42,12 @@ class _Resolver:
 async def _stream(request: Request) -> StreamingResponse:
     """The route over ``request``, its broker resolved as the app resolves it and no shutdown signal."""
     handler = cast("Callable[..., Awaitable[StreamingResponse]]", events_stream)
-    return await handler(request=request, shutdown=None)
+    return await handler(request=request, shutdown=None, lane=_socket_lane(request))
+
+
+def _socket_lane(request: Request) -> HumanLane:
+    """The lane of a socket peer's request, which no sign-in gates: its session is always served."""
+    return HumanLane(request, cast("IHubAuthMode", None), None, cast("SessionSecret", None), SystemClock(), None)
 
 
 def _request(

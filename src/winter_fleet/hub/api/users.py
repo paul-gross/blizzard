@@ -28,7 +28,6 @@ from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.memberships import Member, TenantMembers
 from winter_fleet.hub.auth.models import Identity, ResolvedIdentity, wire_role
 from winter_fleet.hub.auth.users import IReadUserRepository
-from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.user import RoleAssignmentRequest, UserView
 
 router = APIRouter(
@@ -76,7 +75,6 @@ def assign_role(
     users: FromDishka[IReadUserRepository],
     members_of: FromDishka[TenantMembers],
     identity_reads: FromDishka[IReadIdentityRepository],
-    events: FromDishka[EventBroker],
     access: RequestAccess,
     actor: _Manager,
 ) -> UserView:
@@ -91,9 +89,7 @@ def assign_role(
         raise ProblemHTTPException(
             partial(problems_admin.role_not_assignable_problem, "superuser is not assignable through the API")
         )
-    member = change_membership(
-        users, members_of, events, access, actor, user_id, None if to_role is Role.PENDING else to_role
-    )
+    member = change_membership(users, members_of, access, actor, user_id, None if to_role is Role.PENDING else to_role)
     return _user_view(
         member,
         identities=identity_reads.list_for_user(user_id),

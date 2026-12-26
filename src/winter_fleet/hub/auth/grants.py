@@ -62,6 +62,14 @@ class BuiltinRoleMissing(LookupError):
         self.role = role
 
 
+class IReachListener(Protocol):
+    """Told of every change to what a person reaches in a tenant, once it has committed."""
+
+    def reach_changed(self, tenant: TenantId, user_id: str) -> None:
+        """``user_id``'s grants in ``tenant`` changed."""
+        ...
+
+
 class IReadGrantRepository(Protocol):
     """One tenant's roles and grants, read."""
 

@@ -145,14 +145,14 @@ async def test_dropping_a_tenants_broker_ends_its_open_stream_after_what_it_hold
     for frames in streams:
         assert await asyncio.wait_for(frames.__anext__(), timeout=1.0) == RESERVED_COMMENT.encode()
     try:
-        dropped.publish_queue_changed()
+        dropped.publish_queue_changed([])
         brokers.drop(TenantId("ten_A"))
 
         rest = await asyncio.wait_for(_rest(streams[0]), timeout=1.0)
 
         assert [frame["event"] for frame in parse_sse_frames(b"".join(rest).decode())] == ["queue-changed"]
         assert dropped.subscriber_count() == 0
-        kept.publish_queue_changed()
+        kept.publish_queue_changed([])
         assert b"queue-changed" in await asyncio.wait_for(streams[1].__anext__(), timeout=1.0)
     finally:
         kept_frames = streams[1]
@@ -166,7 +166,7 @@ async def _rest(frames: AsyncIterator[bytes]) -> list[bytes]:
 
 async def test_a_stream_opened_on_a_closed_broker_replays_its_tail_and_ends() -> None:
     broker = EventBroker()
-    broker.publish_queue_changed()
+    broker.publish_queue_changed([])
     broker.close()
 
     stream = Stream(broker, _ConnectedRequest(), Cursor(0), RESERVED_COMMENT)

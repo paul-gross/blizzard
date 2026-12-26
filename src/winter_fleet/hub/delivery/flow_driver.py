@@ -27,9 +27,9 @@ from winter_fleet.foundation.crash import crashpoint
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.config_defaults import DEFAULT_DELIVERY_INTERVAL_SECONDS
-from winter_fleet.hub.delivery.flow_changes import publish_flow_facts
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.domain.delivery.flows import RECONCILE_FLOOR, AdmittedTurn, Submission, Turn
-from winter_fleet.hub.domain.delivery.ports.flows import IFlowChangePublisher, IReadFlowLinesCorpus, LineSignature
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus, LineSignature
 from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
 from winter_fleet.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
@@ -76,7 +76,7 @@ class FlowLineStores:
     lines: Callable[[TenantId], FlowLineReconciler]
     turns: Callable[[TenantId], ITurnRunner]
     notices: Callable[[TenantId], INoticeDrain]
-    publishers: Callable[[TenantId], IFlowChangePublisher]
+    announcers: Callable[[TenantId], FlowAnnouncer]
 
 
 @domain_model
@@ -189,10 +189,10 @@ class FlowDriver:
             with bound_contextvars(tenant_id=tenant):
                 try:
                     lines = store.lines(tenant)
-                    publisher = store.publishers(tenant)
+                    announcer = store.announcers(tenant)
                     if forced or self._due(tenant, signature, now):
                         result = lines.reconcile(self._floors.get(tenant, 0))
-                        publish_flow_facts(publisher, result.written)
+                        announcer.announce(result.written)
                         self._floors[tenant] = result.floor
                         self._converged[tenant] = (signature, now)
                         reconciled.append(tenant)
@@ -204,11 +204,11 @@ class FlowDriver:
                         skipped.append(tenant)
                     if swept_before is not None:
                         ended = lines.end_unanswered(started_before=swept_before, running=running)
-                        publish_flow_facts(publisher, ended.written)
+                        announcer.announce(ended.written)
                         interrupted += ended.ended
                     admitted = lines.admit(self._floors.get(tenant, 0), now)
                     noticed += store.notices(tenant).drain(now)
-                    publish_flow_facts(publisher, (fact for turn in admitted for fact in turn.written))
+                    announcer.announce(fact for turn in admitted for fact in turn.written)
                 except (TenantClosed, UnknownTenant):
                     _log.info("flow driver skipped a closed tenant")
                     continue

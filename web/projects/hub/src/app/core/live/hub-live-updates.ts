@@ -185,7 +185,7 @@ const EVENT_INVALIDATION_REGISTRY = openLookup<HubEventKind, (data: HubEventData
     [HubEventKind.QUEUE_CHANGED]: () => [hubQueueKey, hubBacklogKey, hubUrgenciesKey],
     // A host's usage samples arrive only as its spenders' frames, so a runner frame re-reads the hosts too.
     [HubEventKind.RUNNER_CHANGED]: () => [hubRunnersKey, hubHostsKey, hubEnvTimelineLiveKey],
-    // Adopt, release and retire move runners between hosts, so a host frame re-reads both registries.
+    // Membership and host order both affect the runner list, so a host frame re-reads both registries.
     [HubEventKind.HOST_CHANGED]: () => [hubHostsKey, hubRunnersKey],
     // A flow fact moves the line every flow read and every card's place shows, and the named chunk's record.
     [HubEventKind.FLOW_CHANGED]: (data) => [hubFlowsKey, hubChunksKey, ...chunkDetailKeys(data)],

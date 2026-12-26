@@ -16832,6 +16832,7 @@
               "added",
               "reported",
               "adopted",
+              "moved",
               "released",
               "token-enrolled",
               "token-revoked",
@@ -17006,6 +17007,43 @@
         "description": "Revoke a host's token \u2014 records who did it.",
         "properties": {},
         "title": "HostLifecycleRequest",
+        "type": "object"
+      },
+      "HostMoveRequest": {
+        "additionalProperties": false,
+        "description": "Choose exactly one placement in the tenant's display order. Anchors are live host ids.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "front": {
+            "default": false,
+            "title": "Front",
+            "type": "boolean"
+          }
+        },
+        "title": "HostMoveRequest",
         "type": "object"
       },
       "HostNameTakenProblem": {
@@ -17186,7 +17224,7 @@
         "type": "object"
       },
       "HostRegistryListResponse": {
-        "description": "The host registry as operators list it \u2014 every added host, oldest first.",
+        "description": "The host registry as operators list it \u2014 hosts in tenant display order.",
         "properties": {
           "hosts": {
             "default": [],
@@ -28024,7 +28062,7 @@
         "type": "object"
       },
       "RunnerRegistryListResponse": {
-        "description": "The fleet registry as operators list it \u2014 every added runner, oldest first, each with its\nconnection condition. Two runners may share a name; each is listed under its own id.",
+        "description": "Runners in host order, oldest first within each host and unhosted last, with their connection condition.\nTwo runners may share a name; each is listed under its own id.",
         "properties": {
           "runners": {
             "default": [],
@@ -60347,7 +60385,7 @@
     },
     "/api/hosts": {
       "get": {
-        "description": "The host registry \u2014 every added host, oldest first; a retired host excluded by default, included and marked when\n``include_retired``. Not paged: a tenant has a handful of hosts, and callers read the whole roster.",
+        "description": "The host registry \u2014 hosts in tenant display order; a retired host excluded by default, included and marked when\n``include_retired``. Not paged: a tenant has a handful of hosts, and callers read the whole roster.",
         "operationId": "list_hosts_api_hosts_get",
         "parameters": [
           {
@@ -60943,6 +60981,131 @@
           }
         },
         "summary": "Enroll Host",
+        "tags": [
+          "hosts"
+        ]
+      }
+    },
+    "/api/hosts/{host_id}/move": {
+      "post": {
+        "description": "Move a host in the tenant's display order. A missing or retired host or anchor is not a live target (404).",
+        "operationId": "move_host_api_hosts__host_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "host_id",
+            "required": true,
+            "schema": {
+              "title": "Host Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostRegistryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TenantNotFoundProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HostNotFoundProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigFieldInvalidProblem"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Move Host",
         "tags": [
           "hosts"
         ]
@@ -72861,7 +73024,7 @@
     },
     "/api/runners": {
       "get": {
-        "description": "The fleet registry \u2014 every added runner, oldest first, with its connection condition and\npaused state; a retired runner excluded by default, included and marked when ``include_retired``. Not paged: a\ntenant has tens of runners, and callers read the whole roster.",
+        "description": "Runners in host order, oldest first within each host and unhosted last, with connection and pause state.\nRetired runners are excluded unless ``include_retired``. Not paged: a\ntenant has tens of runners, and callers read the whole roster.",
         "operationId": "list_runners_api_runners_get",
         "parameters": [
           {
